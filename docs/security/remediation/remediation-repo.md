@@ -23,7 +23,7 @@ git merge upstream/staging
 git push -u origin HEAD
 ```
 
-Open a PR into `staging` and merge it with **Create a merge commit**. Never squash, rebase, or force-push `staging`, because that would drop commits that exist only in this repo.
+Open a PR into `staging` and merge it with **Create a merge commit**. That is the only merge option GitHub offers for PRs into `staging`. Never force-push `staging`, because that would drop commits that exist only in this repo.
 
 ## Who can merge into `staging`
 
@@ -31,3 +31,4 @@ Open a PR into `staging` and merge it with **Create a merge commit**. Never squa
 - Only `mmarcotte` and `jimlerza` can merge.
 - The rule also applies to repo admins. There is no bypass.
 - Force pushes and branch deletion are blocked.
+- PRs into `staging` can only use merge commits. The `staging: merge commits only` ruleset enforces this, the same way upstream's `staging_reviews-gate` does. Squashing or rebasing a sync PR would rewrite upstream's commits, so the next sync would bring them in again and conflict.
