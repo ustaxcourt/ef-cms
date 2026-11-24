@@ -29,5 +29,5 @@ Open a PR into `staging` and merge it with **Create a merge commit**. Never squa
 
 - A PR with 1 approval is required.
 - Only `mmarcotte` and `jimlerza` can merge.
-- Repo admins can bypass the rule in an emergency.
+- The rule also applies to repo admins. There is no bypass.
 - Force pushes and branch deletion are blocked.
