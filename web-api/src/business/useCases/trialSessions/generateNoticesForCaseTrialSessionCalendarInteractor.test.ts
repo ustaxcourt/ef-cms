@@ -518,7 +518,7 @@ describe('generateNoticesForCaseTrialSessionCalendarInteractor', () => {
     ).not.toHaveBeenCalled();
   });
 
-  it('should persist the updated case and the job statuses inside of transactions', async () => {
+  it('should persist the job statuses inside of transactions', async () => {
     const writesInsideTransaction: string[] = [];
     let isInsideTransaction = false;
     withTransaction.mockImplementation(async callback => {
@@ -526,10 +526,6 @@ describe('generateNoticesForCaseTrialSessionCalendarInteractor', () => {
       const result = await callback();
       isInsideTransaction = false;
       return result;
-    });
-    updateCaseAndAssociations.mockImplementationOnce(({ caseToUpdate }) => {
-      if (isInsideTransaction) writesInsideTransaction.push('case');
-      return Promise.resolve(caseToUpdate);
     });
     const recordStatusWrite: typeof updateTrialSessionNotificationProcessingMock =
       ({ caseStatus }) => {
@@ -549,11 +545,7 @@ describe('generateNoticesForCaseTrialSessionCalendarInteractor', () => {
       interactorParamObject,
     );
 
-    expect(writesInsideTransaction).toEqual([
-      'processing',
-      'case',
-      'processed',
-    ]);
+    expect(writesInsideTransaction).toEqual(['processing', 'processed']);
   });
 
   describe('Reporting trial sessions', () => {
@@ -603,8 +595,8 @@ describe('generateNoticesForCaseTrialSessionCalendarInteractor', () => {
       );
 
       const expectedParams = {
-        docketNumber: MOCK_CASE.docketNumber,
-        trialSessionId: reportingTrialSession.trialSessionId,
+        caseDetail: MOCK_CASE,
+        trialSession: reportingTrialSession,
       };
       expect(
         applicationContext.getUseCases()

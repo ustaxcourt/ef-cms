@@ -1,17 +1,17 @@
-import '@web-api/persistence/postgres/cases/mocks.jest';
-import '@web-api/persistence/postgres/trialSessions/mocks.jest';
 jest.mock('@web-api/persistence/postgres/users/getUsersInSections');
 import { DbUser } from '@web-api/persistence/postgres/users/mapper';
 import { RawTrialSession } from '@shared/business/entities/trialSessions/TrialSession';
 import { TRIAL_SESSION_PROCEEDING_TYPES } from '@shared/business/entities/EntityConstants';
 import { applicationContext } from '@shared/business/test/createTestApplicationContext';
 import { generateStandingSchedulingOrderInteractor } from './generateStandingSchedulingOrderInteractor';
-import { getCaseByDocketNumber as getCaseByDocketNumberMock } from '@web-api/persistence/postgres/cases/getCaseByDocketNumber';
-import { getTrialSessionById as getTrialSessionByIdMock } from '@web-api/persistence/postgres/trialSessions/getTrialSessionById';
 import { getUsersInSections as getUsersInSectionsMock } from '@web-api/persistence/postgres/users/getUsersInSections';
 
 describe('generateStandingSchedulingOrderInteractor', () => {
-  const TRIAL_SESSION_ID = '959c4338-0fac-42eb-b0eb-d53b8d0195cc';
+  const CASE_DETAIL = {
+    caseCaption: 'Ryan Strehorn, Petitioner',
+    docketNumber: '1700-25',
+    docketNumberWithSuffix: '1700-25L',
+  } as RawCase;
   const REPORTING_TRIAL_SESSION = {
     chambersPhoneNumber: '2025210810',
     judge: { name: 'Buch' },
@@ -20,8 +20,6 @@ describe('generateStandingSchedulingOrderInteractor', () => {
     trialLocation: 'San Diego, California',
   } as RawTrialSession;
 
-  const getCaseByDocketNumber = getCaseByDocketNumberMock as jest.Mock;
-  const getTrialSessionById = jest.mocked(getTrialSessionByIdMock);
   const getUsersInSections = jest.mocked(getUsersInSectionsMock);
 
   const getGeneratorData = () =>
@@ -29,14 +27,6 @@ describe('generateStandingSchedulingOrderInteractor', () => {
       .calls[0][0].data;
 
   beforeEach(() => {
-    getCaseByDocketNumber.mockResolvedValue({
-      caseCaption: 'Ryan Strehorn, Petitioner',
-      docketNumber: '1700-25',
-      docketNumberWithSuffix: '1700-25L',
-    });
-
-    getTrialSessionById.mockResolvedValue(REPORTING_TRIAL_SESSION);
-
     getUsersInSections.mockResolvedValue([
       {
         judgeFullName: 'Ronald L. Buch',
@@ -46,39 +36,10 @@ describe('generateStandingSchedulingOrderInteractor', () => {
     ]);
   });
 
-  it('should throw a not found error when the trial session does not exist', async () => {
-    getTrialSessionById.mockResolvedValue(undefined);
-
-    await expect(
-      generateStandingSchedulingOrderInteractor(applicationContext, {
-        docketNumber: '1700-25',
-        trialSessionId: TRIAL_SESSION_ID,
-      }),
-    ).rejects.toThrow(`Trial session ${TRIAL_SESSION_ID} was not found.`);
-
-    expect(
-      applicationContext.getDocumentGenerators().standingSchedulingOrder,
-    ).not.toHaveBeenCalled();
-  });
-
-  it('should look up the trial session and case by the ids provided', async () => {
-    await generateStandingSchedulingOrderInteractor(applicationContext, {
-      docketNumber: '1700-25',
-      trialSessionId: TRIAL_SESSION_ID,
-    });
-
-    expect(getTrialSessionById).toHaveBeenCalledWith({
-      trialSessionId: TRIAL_SESSION_ID,
-    });
-    expect(getCaseByDocketNumber).toHaveBeenCalledWith({
-      docketNumber: '1700-25',
-    });
-  });
-
   it('should call the Standing Scheduling Order document generator with the case caption and formatted due date information', async () => {
     await generateStandingSchedulingOrderInteractor(applicationContext, {
-      docketNumber: '1700-25',
-      trialSessionId: TRIAL_SESSION_ID,
+      caseDetail: CASE_DETAIL,
+      trialSession: REPORTING_TRIAL_SESSION,
     });
 
     expect(getGeneratorData()).toEqual({
@@ -97,15 +58,15 @@ describe('generateStandingSchedulingOrderInteractor', () => {
   });
 
   it('should send empty strings for the chambers phone number and trial location when the trial session does not have them', async () => {
-    getTrialSessionById.mockResolvedValue({
+    const trialSession = {
       ...REPORTING_TRIAL_SESSION,
       chambersPhoneNumber: undefined,
       trialLocation: undefined,
-    });
+    } as RawTrialSession;
 
     await generateStandingSchedulingOrderInteractor(applicationContext, {
-      docketNumber: '1700-25',
-      trialSessionId: TRIAL_SESSION_ID,
+      caseDetail: CASE_DETAIL,
+      trialSession,
     });
 
     expect(getGeneratorData().trialInfo).toMatchObject({
@@ -119,8 +80,8 @@ describe('generateStandingSchedulingOrderInteractor', () => {
 
     await expect(
       generateStandingSchedulingOrderInteractor(applicationContext, {
-        docketNumber: '1700-25',
-        trialSessionId: TRIAL_SESSION_ID,
+        caseDetail: CASE_DETAIL,
+        trialSession: REPORTING_TRIAL_SESSION,
       }),
     ).rejects.toThrow('Judge Buch was not found');
   });
@@ -138,8 +99,8 @@ describe('generateStandingSchedulingOrderInteractor', () => {
     const result = await generateStandingSchedulingOrderInteractor(
       applicationContext,
       {
-        docketNumber: '1700-25',
-        trialSessionId: TRIAL_SESSION_ID,
+        caseDetail: CASE_DETAIL,
+        trialSession: REPORTING_TRIAL_SESSION,
       },
     );
 

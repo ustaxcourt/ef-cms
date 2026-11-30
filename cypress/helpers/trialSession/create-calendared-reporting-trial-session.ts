@@ -106,25 +106,47 @@ export function setCalendarAndWaitForNotices(): void {
 }
 
 /**
+ * Creates a Reporting trial session with the case manually added and marked QC
+ * complete. Finishes on the session detail page, logged in as the user provided
+ * by loginAsCalendarSetter.
+ */
+export function createReportingTrialSessionWithQcCompleteCase(
+  loginAsCalendarSetter: () => void,
+  {
+    docketNumber,
+    dueDate = REPORTING_DUE_DATE,
+  }: { docketNumber: string; dueDate?: string },
+): Cypress.Chainable<string> {
+  loginAsCalendarSetter();
+
+  return createReportingTrialSession({ dueDate }).then(trialSessionId => {
+    scheduleTrialSession(docketNumber, trialSessionId);
+    cy.get('[data-testid="success-alert"]').should('be.visible');
+
+    loginAsCalendarSetter();
+    cy.visit(`/trial-session-detail/${trialSessionId}`);
+    markCaseQcCompleteForTrial(docketNumber);
+
+    return cy.wrap(trialSessionId);
+  });
+}
+
+/**
  * Creates a new electronically filed case, a Reporting trial session with that
  * case manually added and marked QC complete, and then sets the Reporting
  * calendar. Finishes logged in as the user provided by loginAsCalendarSetter.
  */
 export function createCalendaredReportingTrialSession(
   loginAsCalendarSetter: () => void,
+  { dueDate = REPORTING_DUE_DATE }: { dueDate?: string } = {},
 ): Cypress.Chainable<CalendaredReportingTrialSession> {
   loginAsPetitioner();
 
   return externalUserCreatesElectronicCase().then(docketNumber => {
-    loginAsCalendarSetter();
-
-    return createReportingTrialSession().then(trialSessionId => {
-      scheduleTrialSession(docketNumber, trialSessionId);
-      cy.get('[data-testid="success-alert"]').should('be.visible');
-
-      loginAsCalendarSetter();
-      cy.visit(`/trial-session-detail/${trialSessionId}`);
-      markCaseQcCompleteForTrial(docketNumber);
+    return createReportingTrialSessionWithQcCompleteCase(
+      loginAsCalendarSetter,
+      { docketNumber, dueDate },
+    ).then(trialSessionId => {
       setCalendarAndWaitForNotices();
 
       return cy.wrap({ docketNumber, trialSessionId });

@@ -36,9 +36,7 @@ import { updateCaseAutomaticBlock } from '@web-api/business/useCaseHelper/automa
 import { getFeatureFlagValue } from '@web-api/persistence/postgres/featureFlag/getFeatureFlagValue';
 import { upsertCaseDeadlines } from '@web-api/persistence/postgres/caseDeadlines/upsertCaseDeadlines';
 
-const assertReportingCalendarCanBeSet = async (
-  trialSessionEntity: TrialSession,
-): Promise<void> => {
+const assertReportingCalendarsEnabled = async (): Promise<void> => {
   const isReportingCalendarsEnabled = await getFeatureFlagValue<boolean>(
     ALLOWLIST_FEATURE_FLAGS.REPORTING_CALENDARS.key,
   );
@@ -46,13 +44,14 @@ const assertReportingCalendarCanBeSet = async (
   if (!isReportingCalendarsEnabled) {
     throw new InvalidRequest('Setting a Reporting calendar is not enabled.');
   }
+};
 
-  // The documents served when a Reporting calendar is set are built from these
-  // fields, so they are enforced here and not only in the client.
-  const emptyFields = trialSessionEntity.getEmptyFields();
-  if (emptyFields.length) {
+// The documents served when a calendar is set are built from these fields, so
+// they are enforced here and not only in the client.
+const assertCanSetAsCalendared = (trialSessionEntity: TrialSession): void => {
+  if (!trialSessionEntity.canSetAsCalendared()) {
     throw new InvalidRequest(
-      `The following are required to set a Reporting calendar: ${emptyFields.join(', ')}.`,
+      `The following are required to set a calendar: ${trialSessionEntity.getEmptyFields().join(', ')}.`,
     );
   }
 };
@@ -86,8 +85,9 @@ export const setTrialSessionCalendarInteractor = async (
 
     const trialSessionEntity = new TrialSession(trialSession);
     if (trialSessionEntity.isReporting()) {
-      await assertReportingCalendarCanBeSet(trialSessionEntity);
+      await assertReportingCalendarsEnabled();
     }
+    assertCanSetAsCalendared(trialSessionEntity);
     trialSessionEntity.setAsCalendared();
     trialSessionEntity.validate();
 
@@ -235,7 +235,7 @@ export const setTrialSessionCalendarInteractor = async (
       : [];
 
     await withTransaction(async () => {
-      const updatesToPersist: Promise<void>[] = [
+      const updatesToPersist: Promise<unknown>[] = [
         upsertCases([...caseEntitiesToCalendar, ...caseEntitiesToNotCalendar]),
         createOrUpdateTrialSessionCases({
           trialSessionCases: caseOrdersToAdd.map(TCO => ({
@@ -263,11 +263,7 @@ export const setTrialSessionCalendarInteractor = async (
       }
 
       if (!isEmpty(pretrialMemorandumDeadlines)) {
-        updatesToPersist.push(
-          (async (): Promise<void> => {
-            await upsertCaseDeadlines(pretrialMemorandumDeadlines);
-          })(),
-        );
+        updatesToPersist.push(upsertCaseDeadlines(pretrialMemorandumDeadlines));
       }
 
       // Persist all case updates

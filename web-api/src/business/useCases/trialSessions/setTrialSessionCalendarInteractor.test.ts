@@ -470,6 +470,51 @@ describe('setTrialSessionCalendarInteractor', () => {
     expect(upsertCases).not.toHaveBeenCalled();
   });
 
+  it.each([
+    {
+      expectedFields: 'meetingId, judge',
+      overrides: { judge: undefined, meetingId: undefined },
+      proceedingType: TRIAL_SESSION_PROCEEDING_TYPES.remote,
+    },
+    {
+      expectedFields: 'address1, city, state, postalCode',
+      overrides: {
+        joinPhoneNumber: undefined,
+        meetingId: undefined,
+        password: undefined,
+      },
+      proceedingType: TRIAL_SESSION_PROCEEDING_TYPES.inPerson,
+    },
+  ])(
+    'should surface an error without writing when the $proceedingType session is missing $expectedFields',
+    async ({ expectedFields, overrides, proceedingType }) => {
+      getTrialSessionById.mockResolvedValue({
+        ...MOCK_TRIAL,
+        ...overrides,
+        proceedingType,
+      });
+
+      await setTrialSessionCalendarInteractor(
+        applicationContext,
+        {
+          clientConnectionId: 'test-connection',
+          trialSessionId: TRIAL_SESSION_ID,
+        },
+        mockPetitionsClerkUser,
+      );
+
+      expect(
+        applicationContext.getNotificationGateway().sendNotificationToUser.mock
+          .calls[0][0].message,
+      ).toEqual({
+        action: 'set_trial_session_calendar_error',
+        message: `Error setting trial session calendar: The following are required to set a calendar: ${expectedFields}.`,
+      });
+      expect(updateTrialSession).not.toHaveBeenCalled();
+      expect(upsertCases).not.toHaveBeenCalled();
+    },
+  );
+
   it('should not create case deadlines or check the Reporting calendars feature flag when the trial session is not a Reporting session', async () => {
     getCalendaredCasesForTrialSession.mockResolvedValue([]);
     getEligibleCasesForTrialSession.mockResolvedValue([
@@ -586,7 +631,7 @@ describe('setTrialSessionCalendarInteractor', () => {
       expect(getNotificationMessage()).toEqual({
         action: 'set_trial_session_calendar_error',
         message:
-          'Error setting trial session calendar: The following are required to set a Reporting calendar: judge.',
+          'Error setting trial session calendar: The following are required to set a calendar: judge.',
       });
       expect(updateTrialSession).not.toHaveBeenCalled();
       expect(upsertCases).not.toHaveBeenCalled();

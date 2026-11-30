@@ -3,33 +3,19 @@ import {
   formatDateString,
   formatNow,
 } from '@shared/business/utilities/DateHandler';
-import { NotFoundError } from '@web-api/errors/errors';
+import { RawTrialSession } from '@shared/business/entities/trialSessions/TrialSession';
 import { ServerApplicationContext } from '@web-api/applicationContext';
 import { formatTrialNoticePhoneNumber } from '@shared/business/utilities/formatPhoneNumber';
-import { getCaseByDocketNumber } from '@web-api/persistence/postgres/cases/getCaseByDocketNumber';
 import { getCaseCaptionMeta } from '@shared/business/utilities/getCaseCaptionMeta';
 import { getJudgeWithTitle } from '@web-api/business/utilities/getJudgeWithTitle';
-import { getTrialSessionById } from '@web-api/persistence/postgres/trialSessions/getTrialSessionById';
 
 export const generateStandingSchedulingOrderInteractor = async (
   applicationContext: ServerApplicationContext,
   {
-    docketNumber,
-    trialSessionId,
-  }: { docketNumber: string; trialSessionId: string },
+    caseDetail,
+    trialSession,
+  }: { caseDetail: RawCase; trialSession: RawTrialSession },
 ): Promise<Uint8Array> => {
-  const trialSession = await getTrialSessionById({
-    trialSessionId,
-  });
-
-  if (!trialSession) {
-    throw new NotFoundError(`Trial session ${trialSessionId} was not found.`);
-  }
-
-  const caseDetail = await getCaseByDocketNumber({
-    docketNumber,
-  });
-
   const { caseCaptionExtension, caseTitle } = getCaseCaptionMeta(caseDetail);
 
   const formattedJudgeName = await getJudgeWithTitle({
