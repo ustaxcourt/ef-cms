@@ -53,27 +53,22 @@ type StandingOrderDocument = {
  */
 const generateNoticeDocument = async ({
   applicationContext,
-  docketNumber,
+  caseRecord,
   trialSession,
   trialSessionEntity,
 }: {
   applicationContext: ServerApplicationContext;
-  docketNumber: string;
+  caseRecord: RawCase;
   trialSession: RawTrialSession;
   trialSessionEntity: TrialSession;
 }): Promise<NoticeDocument> => {
-  const generateParams = {
-    docketNumber,
-    trialSessionId: trialSessionEntity.trialSessionId,
-  };
-
   if (trialSessionEntity.isReporting()) {
     const file = await applicationContext
       .getUseCases()
-      .generateNoticeOfAssignmentOfJudgeInteractor(
-        applicationContext,
-        generateParams,
-      );
+      .generateNoticeOfAssignmentOfJudgeInteractor(applicationContext, {
+        caseDetail: caseRecord,
+        trialSession,
+      });
 
     const judgeWithTitle = await getJudgeWithTitle({
       judgeUserName: trialSessionEntity.judge?.name,
@@ -99,7 +94,10 @@ const generateNoticeDocument = async ({
 
   const file = await applicationContext
     .getUseCases()
-    .generateNoticeOfTrialIssuedInteractor(applicationContext, generateParams);
+    .generateNoticeOfTrialIssuedInteractor(applicationContext, {
+      docketNumber: caseRecord.docketNumber,
+      trialSessionId: trialSessionEntity.trialSessionId,
+    });
 
   const trialSessionStartDate = applicationContext
     .getUtilities()
@@ -124,17 +122,17 @@ const generateNoticeDocument = async ({
  */
 const generateStandingOrderDocument = async ({
   applicationContext,
-  docketNumber,
-  procedureType,
+  caseRecord,
+  trialSession,
   trialSessionEntity,
 }: {
   applicationContext: ServerApplicationContext;
-  docketNumber: string;
-  procedureType: string;
+  caseRecord: RawCase;
+  trialSession: RawTrialSession;
   trialSessionEntity: TrialSession;
 }): Promise<StandingOrderDocument> => {
   const generateParams = {
-    docketNumber,
+    docketNumber: caseRecord.docketNumber,
     trialSessionId: trialSessionEntity.trialSessionId,
   };
 
@@ -146,14 +144,14 @@ const generateStandingOrderDocument = async ({
         SYSTEM_GENERATED_DOCUMENT_TYPES.standingSchedulingOrder.eventCode,
       file: await applicationContext
         .getUseCases()
-        .generateStandingSchedulingOrderInteractor(
-          applicationContext,
-          generateParams,
-        ),
+        .generateStandingSchedulingOrderInteractor(applicationContext, {
+          caseDetail: caseRecord,
+          trialSession,
+        }),
     };
   }
 
-  if (procedureType === 'Small') {
+  if (caseRecord.procedureType === 'Small') {
     return {
       documentTitle:
         SYSTEM_GENERATED_DOCUMENT_TYPES.standingPretrialOrderForSmallCase
@@ -302,7 +300,7 @@ const setNoticeForCase = async ({
   const { docketEntryInfo: noticeDocketEntryInfo, file: noticeFile } =
     await generateNoticeDocument({
       applicationContext,
-      docketNumber: caseEntity.docketNumber,
+      caseRecord,
       trialSession,
       trialSessionEntity,
     });
@@ -378,8 +376,8 @@ const setNoticeForCase = async ({
     file: standingOrderFile,
   } = await generateStandingOrderDocument({
     applicationContext,
-    docketNumber: caseEntity.docketNumber,
-    procedureType,
+    caseRecord,
+    trialSession,
     trialSessionEntity,
   });
 
@@ -440,11 +438,9 @@ const setNoticeForCase = async ({
     standingOrderFile,
   });
 
-  await withTransaction(async () => {
-    await updateCaseAndAssociations({
-      authorizedUser: undefined,
-      caseToUpdate: caseEntity,
-    });
+  await updateCaseAndAssociations({
+    authorizedUser: undefined,
+    caseToUpdate: caseEntity,
   });
 
   const hasPages = newPdfDoc.getPageCount() > 0;

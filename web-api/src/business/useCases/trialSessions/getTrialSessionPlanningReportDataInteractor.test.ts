@@ -278,7 +278,7 @@ describe('getTrialSessionPlanningReportDataInteractor', () => {
       expect(previousTermsData).toEqual([['(S) Fried (RP)'], [], []]);
     });
 
-    it('should only add the "(RP)" suffix to the Reporting sessions when a city has several sessions in a term', async () => {
+    it('should add the "(RP)" suffix to a Reporting session, but not to the other sessions in the same city and term', async () => {
       getTrialSessions.mockResolvedValue([
         buildCalendaredSession({
           judge: { name: 'Judge Toro', userId: 'TEST_JUDGE_ID_2' },

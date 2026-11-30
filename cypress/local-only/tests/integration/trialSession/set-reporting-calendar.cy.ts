@@ -5,9 +5,16 @@ import {
   REPORTING_JUDGE,
   createCalendaredReportingTrialSession,
   createReportingTrialSession,
+  createReportingTrialSessionWithQcCompleteCase,
   enableReportingCalendars,
   restoreReportingCalendars,
 } from '../../../../helpers/trialSession/create-calendared-reporting-trial-session';
+import {
+  FORMATS,
+  calculateISODate,
+  formatDateString,
+} from '@shared/business/utilities/DateHandler';
+import { createAndServePaperPetition } from '../../../../helpers/fileAPetition/create-and-serve-paper-petition';
 import { externalUserCreatesElectronicCase } from '../../../../helpers/fileAPetition/petitioner-creates-electronic-case';
 import { goToCase } from '../../../../helpers/caseDetail/go-to-case';
 import {
@@ -55,15 +62,13 @@ describe('Set Reporting Calendar', { scrollBehavior: 'center' }, () => {
           cy.get('[data-testid="set-calendar-button"]').should('not.exist');
           cy.contains('a', docketNumber).should('be.visible');
 
-          // The session displays on the Calendared view without a 30 day notice reminder
+          // The session displays on the Calendared view
           cy.get('[data-testid="trial-session-link"]').click();
           cy.get('[data-testid="calendared-trial-sessions-tab"]').click();
           cy.get('[data-testid="proceedingType-Reporting"]').click();
           cy.get(`[data-testid="trial-sessions-row-${trialSessionId}"]`)
             .should('contain.text', 'Reporting')
-            .and('contain.text', REPORTING_DUE_DATE_SHORT)
-            .find('[data-icon="clock"]')
-            .should('not.exist');
+            .and('contain.text', REPORTING_DUE_DATE_SHORT);
 
           // The case is calendared and assigned to the session judge
           goToCase(docketNumber);
@@ -71,6 +76,9 @@ describe('Set Reporting Calendar', { scrollBehavior: 'center' }, () => {
             'contain.text',
             'Calendared',
           );
+          cy.get('.big-blue-header [data-icon="gavel"]')
+            .parent()
+            .should('contain.text', REPORTING_JUDGE);
 
           // A Notice of Assignment of Judge and a Standing Scheduling Order are docketed and served
           cy.contains('[data-testid^="docket-entry-eventCode-"]', /^\s*NAJ\s*$/)
@@ -118,6 +126,54 @@ describe('Set Reporting Calendar', { scrollBehavior: 'center' }, () => {
           );
         },
       );
+    });
+  });
+
+  it('should prompt for the paper service documents when the calendar is set with a case that has a paper service party', () => {
+    createAndServePaperPetition().then(({ docketNumber }) => {
+      createReportingTrialSessionWithQcCompleteCase(loginAsPetitionsClerk, {
+        docketNumber,
+      }).then(trialSessionId => {
+        cy.get('[data-testid="set-calendar-button"]').click();
+        cy.get('[data-testid="modal-button-confirm"]').click();
+
+        // The notices for the paper service parties must be printed
+        cy.location('pathname', { timeout: 120000 }).should(
+          'include',
+          'print-paper-trial-notices',
+        );
+        cy.get('[data-testid="printing-complete"]').click();
+        cy.location('pathname').should(
+          'eq',
+          `/trial-session-detail/${trialSessionId}`,
+        );
+
+        // The documents can be printed again from the session
+        cy.get('[data-testid="trial-session-open-paper-service-pdfs"]').click();
+        cy.get('[data-testid="trial-session-paper-pdf-options"]').should(
+          'contain.text',
+          'Initial Calendaring',
+        );
+      });
+    });
+  });
+
+  it('should not remind the user to serve 30 day notices for a Reporting session that is due in 30 days', () => {
+    const dueDateIso = calculateISODate({ howMuch: 30, units: 'days' });
+
+    createCalendaredReportingTrialSession(loginAsPetitionsClerk, {
+      dueDate: formatDateString(dueDateIso, FORMATS.MMDDYYYY),
+    }).then(({ trialSessionId }: CalendaredReportingTrialSession) => {
+      cy.contains('p.label', 'Due date').should('be.visible');
+      cy.contains('30-day trial notices are due by').should('not.exist');
+
+      cy.get('[data-testid="trial-session-link"]').click();
+      cy.get('[data-testid="calendared-trial-sessions-tab"]').click();
+      cy.get('[data-testid="proceedingType-Reporting"]').click();
+      cy.get(`[data-testid="trial-sessions-row-${trialSessionId}"]`)
+        .should('contain.text', formatDateString(dueDateIso, FORMATS.MMDDYY))
+        .find('[data-icon="clock"]')
+        .should('not.exist');
     });
   });
 
