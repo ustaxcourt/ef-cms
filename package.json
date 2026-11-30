@@ -285,7 +285,10 @@
     "ws": "$ws",
     "tar-fs": "$tar-fs",
     "uuid": "$uuid",
-    "puppeteer-core": "$puppeteer-core"
+    "puppeteer-core": "$puppeteer-core",
+    "cypress-axe": {
+      "cypress": "$cypress"
+    }
   },
   "devDependencies": {
     "@aws-sdk/client-rds": "3.1171.0",
