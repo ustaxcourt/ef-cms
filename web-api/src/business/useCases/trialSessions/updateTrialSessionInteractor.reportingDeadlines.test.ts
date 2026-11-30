@@ -22,16 +22,28 @@ describe('updateTrialSession: PTMs Due deadlines of a Reporting calendar', () =>
   const getTrialSessionById = jest.mocked(getTrialSessionByIdMock);
   const dueDate = calculateISODate({ howMuch: 1, units: 'days' });
   const newDueDate = calculateISODate({ howMuch: 5, units: 'days' });
-  const caseOrder = [
-    { docketNumber: '101-26' },
-    { docketNumber: '102-26', isManuallyAdded: true },
+  const caseOrder: TCaseOrder[] = [
+    {
+      docketNumber: '101-26',
+      isHearing: false,
+      isManuallyAdded: false,
+      removedFromTrial: false,
+    },
+    {
+      docketNumber: '102-26',
+      isHearing: false,
+      isManuallyAdded: true,
+      removedFromTrial: false,
+    },
     {
       disposition: 'Removed',
       docketNumber: '103-26',
+      isHearing: false,
+      isManuallyAdded: false,
       removedFromTrial: true,
       removedFromTrialDate: '2026-11-01T05:00:00.000Z',
     },
-  ] as TCaseOrder[];
+  ];
   const inPerson: RawTrialSession = {
     ...MOCK_TRIAL_INPERSON,
     caseOrder,
