@@ -180,6 +180,7 @@ export default defineConfig({
         },
       });
     },
+    excludeSpecPattern: '**/public/**',
     specPattern: 'cypress/local-only/tests/**/*.cy.ts',
     supportFile: 'cypress/local-only/support/index.ts',
     testIsolation: false,
