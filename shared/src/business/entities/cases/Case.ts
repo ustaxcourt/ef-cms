@@ -1545,7 +1545,7 @@ export class Case extends JoiValidationEntity {
     return this;
   }
 
-  static isStjEligible(caseDetail: Case) {
+  static isStjEligible(caseDetail: Case): boolean {
     const caseIsSmall = caseDetail.procedureType === PROCEDURE_TYPES_MAP.small;
 
     const caseIsAllowedType = (
@@ -1585,7 +1585,7 @@ export class Case extends JoiValidationEntity {
       (caseIsSmall || caseIsAllowedType || penaltiesBelowThreshold) &&
       !caseIsDisallowedType;
 
-    return isStjEligible;
+    return isStjEligible as boolean;
   }
 
   /**
