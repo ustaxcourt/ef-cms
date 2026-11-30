@@ -239,7 +239,7 @@ jobs:
       matrix:
         # Add an environment only once its scan role and image-scan-<env> GitHub Environment exist.
         # IMPORTANT/TODO: Pending environment creation, the workflow will fail with a 404 when it tries to use the environment.
-        environment: [staging]
+        environment: [stg]
     uses: ./.github/workflows/security-deployed-images.yml
     permissions:
       contents: read
