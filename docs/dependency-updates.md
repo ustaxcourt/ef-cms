@@ -700,7 +700,7 @@ error: too many arguments. Expected 0 arguments but got 2.
 **Installed Version: 16.4.0**
 
 - As of 11/18/2026: Attempted to update to **16.3.0** as part of routine dependency bumps, but reverted to **16.2.1**. On **16.3.0**, `cy.task()` calls made from inside the global `afterEach` hook (`cypress/local-only/support/index.ts`) and from `cypress-axe`'s `violationCallback` (`terminalLog` in `cypress/helpers/cypressTasks/logs.ts`) fail with `CypressError: cy.task() must only be invoked from the spec file or support file`, breaking every public-facing spec on CI: `integration/public/terminal-user.cy.ts`, `integration/public/caseDetail/amended-and-redacted-brief-visibility.cy.ts`, `accessibility/public/maintenance/no-user.cy.ts`, and `accessibility/public/trialSessions/trial-session-details.cy.ts`. Verified all 4 specs pass on **16.2.1**. Revisit upgrading past **16.2.1** once the `cy.task()` regression is fixed upstream.
-- 11/30/2026: Updated to **16.4.0**, this includes fixes for the `cy.task()` issue and another issue where on the second test of a spec cypress would throw an error `* is not a valid URL`.
+- 11/30/2026: Updated to **16.4.0**, this includes some fixes for the `cy.task()` issue and another issue where on the second test of a spec cypress would throw an error `* is not a valid URL`. `cy.task()` appears to still have issues particularly on the public accessibility tests when running the `assertCorrectNetworkData` task in the `afterEach` hook. This function can run outside of a task, so we are temporarily running it in the browser to prevent this issue.
 
 ### eslint-plugin-cypress
 **Installed Version: 6.4.4**
