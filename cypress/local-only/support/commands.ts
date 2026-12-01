@@ -1,10 +1,18 @@
 import type {
-  CapturedNetworkPayload,
   PublicDataValidationResult,
   UnauthorizedFieldFinding,
 } from '../../helpers/cypressTasks/network/assertCorrectNetworkData';
 import '../../support/commands/keepAliases';
 import 'cypress-file-upload';
+
+export type CapturedNetworkPayload = {
+  url: string;
+  method: string;
+  requestBody?: unknown;
+  responseBody?: unknown;
+  requestHeaders?: Record<string, unknown>;
+  responseHeaders?: Record<string, unknown>;
+};
 
 const capturedNetworkPayloads: CapturedNetworkPayload[] = [];
 
@@ -66,7 +74,6 @@ Cypress.Commands.add('capturePublicPageNetworkTraffic', () => {
             responseBody: res.body,
             requestHeaders: req.headers,
             responseHeaders: res.headers,
-            statusCode: res.statusCode,
           });
         }
       });
@@ -79,14 +86,14 @@ Cypress.Commands.add('capturePublicPageNetworkTraffic', () => {
 });
 
 Cypress.Commands.add('assertCorrectNetworkData', () => {
+  // Cypress 16.4.0 rejects cy.task when its arguments change after the call, so
+  // send a copy that late responses cannot change
+  const payloads = Cypress._.cloneDeep(capturedNetworkPayloads);
+
   return cy
-    .task<PublicDataValidationResult>(
-      'assertCorrectNetworkData',
-      capturedNetworkPayloads,
-      {
-        log: false,
-      },
-    )
+    .task<PublicDataValidationResult>('assertCorrectNetworkData', payloads, {
+      log: false,
+    })
     .then(result => {
       if (result.passed) {
         Cypress.log({

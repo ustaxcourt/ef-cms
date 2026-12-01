@@ -17,6 +17,14 @@ describe('Edit Docket Entry - Notice of Receipt of Petition', () => {
       cy.get(
         '[data-testid="edit-docket-entry-meta-document-type-search"]',
       ).contains('Notice of Receipt of Petition');
+      cy.get('#document-type-input').click();
+      cy.get('#document-type-input').type('Notice of Receipt of Petition');
+      cy.contains(
+        '.select-react-element__option',
+        /^Notice of Receipt of Petition$/,
+      )
+        .should('be.visible')
+        .click();
       cy.get(
         '[data-testid="edit-docket-entry-meta-docket-entry-preview"]',
       ).contains('Docket Entry preview: Notice of Receipt of Petition');
