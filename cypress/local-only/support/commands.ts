@@ -79,14 +79,14 @@ Cypress.Commands.add('capturePublicPageNetworkTraffic', () => {
 });
 
 Cypress.Commands.add('assertCorrectNetworkData', () => {
+  // Cypress 16.4.0 rejects cy.task when its arguments change after the call, so
+  // send a copy that late responses cannot change
+  const payloads = Cypress._.cloneDeep(capturedNetworkPayloads);
+
   return cy
-    .task<PublicDataValidationResult>(
-      'assertCorrectNetworkData',
-      capturedNetworkPayloads,
-      {
-        log: false,
-      },
-    )
+    .task<PublicDataValidationResult>('assertCorrectNetworkData', payloads, {
+      log: false,
+    })
     .then(result => {
       if (result.passed) {
         Cypress.log({
