@@ -8,6 +8,7 @@ import {
 import { MOCK_CASE } from '@shared/test/mockCase';
 import { MOCK_TRIAL_REGULAR } from '@shared/test/mockTrial';
 import { saveMinuteSheetToDraftsInteractor } from '@web-api/business/useCases/trialSessionMinutes/saveMinuteSheetToDraftsInteractor';
+import { TRIAL_SESSION_PROCEEDING_TYPES } from '@shared/business/entities/EntityConstants';
 import { UnauthorizedError } from '@web-api/errors/errors';
 import { getCaseByDocketNumber } from '@web-api/persistence/postgres/cases/getCaseByDocketNumber';
 import { createAndUploadMinuteSheet } from '@web-api/business/useCaseHelper/trialSessionMinutes/createAndUploadMinuteSheet';
@@ -64,6 +65,25 @@ describe('saveMinuteSheetToDraftsInteractor', () => {
         mockTrialClerkUser,
       ),
     ).rejects.toThrow('Case and trial session could not be retrieved');
+  });
+
+  it('throws an invalid request error without creating a draft when the trial session is a Reporting session', async () => {
+    mockGetTrialSessionById.mockResolvedValue({
+      ...MOCK_TRIAL_REGULAR,
+      proceedingType: TRIAL_SESSION_PROCEEDING_TYPES.reporting,
+    });
+
+    await expect(
+      saveMinuteSheetToDraftsInteractor(
+        applicationContext,
+        mockParams,
+        mockTrialClerkUser,
+      ),
+    ).rejects.toThrow(
+      'Minute sheets cannot be created for Reporting sessions.',
+    );
+    expect(mockCreateAndUploadMinuteSheet).not.toHaveBeenCalled();
+    expect(mockUpdateCaseAndAssociations).not.toHaveBeenCalled();
   });
 
   it('saves the minute sheet to drafts', async () => {
