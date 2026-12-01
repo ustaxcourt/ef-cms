@@ -1,6 +1,7 @@
-import type {
-  PublicDataValidationResult,
-  UnauthorizedFieldFinding,
+import {
+  assertCorrectNetworkData,
+  type PublicDataValidationResult,
+  type UnauthorizedFieldFinding,
 } from '../../helpers/cypressTasks/network/assertCorrectNetworkData';
 import '../../support/commands/keepAliases';
 import 'cypress-file-upload';
@@ -86,36 +87,38 @@ Cypress.Commands.add('capturePublicPageNetworkTraffic', () => {
 });
 
 Cypress.Commands.add('assertCorrectNetworkData', () => {
-  return cy
-    .task<PublicDataValidationResult>(
-      'assertCorrectNetworkData',
-      capturedNetworkPayloads,
-      {
-        log: false,
-      },
-    )
-    .then(result => {
-      if (result.passed) {
-        Cypress.log({
-          name: 'network scan',
-          message: 'passed',
-        });
-
-        return result;
-      }
-
-      const message = formatSensitiveNetworkFailure(result.findings);
-
-      Cypress.log({
-        name: 'network scan',
-        message: `${result.findings.length} finding(s)`,
-        consoleProps: () => ({
-          findings: result.findings,
-        }),
-      });
-
-      throw new Error(message);
+  const result = assertCorrectNetworkData(capturedNetworkPayloads);
+  // temporarily running this function in the browser as cy.task issues are resolved in cypress v16.4.0
+  // return cy
+  //   .task<PublicDataValidationResult>(
+  //     'assertCorrectNetworkData',
+  //     capturedNetworkPayloads,
+  //     {
+  //       log: false,
+  //     },
+  //   )
+  //   .then(result => {
+  if (result.passed) {
+    Cypress.log({
+      name: 'network scan',
+      message: 'passed',
     });
+
+    return cy.wrap(result);
+  }
+
+  const message = formatSensitiveNetworkFailure(result.findings);
+
+  Cypress.log({
+    name: 'network scan',
+    message: `${result.findings.length} finding(s)`,
+    consoleProps: () => ({
+      findings: result.findings,
+    }),
+  });
+
+  throw new Error(message);
+  // });
 });
 
 Cypress.Commands.add('showsErrorMessage', (shows = true) => {
