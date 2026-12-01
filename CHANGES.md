@@ -2,6 +2,17 @@
 
 ## Local
 
+#### Deploy Docker container `4.3.107` from dev
+
+```bash
+npm run deploy:ci-image:from dev
+```
+
+</details>
+<details><summary>Dependency Updates - Week of 2026-11-16</summary>
+
+## Local
+
 #### Upgrade Terraform to `1.17.2`
 
 Use either tfswitch or tfenv:
