@@ -210,6 +210,7 @@ function MessageAttachmentDocument({
         'tw:py-0',
         'tw:whitespace-normal',
         'tw:text-left',
+        'tw:mr-4',
       )}
       onClick={() => {
         const { docketNumber } = messageModalHelper;
