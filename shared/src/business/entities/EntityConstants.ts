@@ -12,6 +12,7 @@ import {
 } from 'lodash';
 import { COURT_ISSUED_EVENTS } from '@shared/business/entities/docketEntry/courtIssuedEventCodes';
 import { EXTERNAL_FILING_EVENTS } from '@shared/business/entities/docketEntry/externalFilingEvents';
+import { ProcessPaymentResponse } from 'node_modules/@ustaxcourt/payment-portal/dist';
 import {
   INTERNAL_FILING_EVENTS,
   InternalFilingEvent,
@@ -2436,3 +2437,17 @@ export const GRAPH_COLORS = {
   DARK_RED: '#B50909',
   GREEN: '#2E8540',
 };
+
+type PaymentMethod = NonNullable<
+  ProcessPaymentResponse['transactions'][number]['paymentMethod']
+>;
+
+export const DEFAULT_PAYMENT_DECLINED_MESSAGES: Record<PaymentMethod, string> =
+  {
+    ACH: 'ACH payment failed',
+    'Credit/Debit Card': 'Credit card payment failed',
+    PayPal: 'PayPal payment failed',
+  };
+
+export const DEFAULT_PAYMENT_FAILED_MESSAGE =
+  'Something went wrong when paying the filing fee';
