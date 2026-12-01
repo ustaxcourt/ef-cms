@@ -116,22 +116,6 @@ Cypress.Commands.add('assertCorrectNetworkData', () => {
 
       throw new Error(message);
     });
-
-    return cy.wrap(result);
-  }
-
-  const message = formatSensitiveNetworkFailure(result.findings);
-
-  Cypress.log({
-    name: 'network scan',
-    message: `${result.findings.length} finding(s)`,
-    consoleProps: () => ({
-      findings: result.findings,
-    }),
-  });
-
-  throw new Error(message);
-  // });
 });
 
 Cypress.Commands.add('showsErrorMessage', (shows = true) => {
