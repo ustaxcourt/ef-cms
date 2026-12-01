@@ -56,6 +56,20 @@ const assertCanSetAsCalendared = (trialSessionEntity: TrialSession): void => {
   }
 };
 
+const getTrialSessionEntity = async (
+  trialSessionId: string,
+): Promise<TrialSession> => {
+  const trialSession = await getTrialSessionById({
+    trialSessionId,
+  });
+
+  if (!trialSession) {
+    throw new NotFoundError(`Trial session ${trialSessionId} was not found.`);
+  }
+
+  return new TrialSession(trialSession);
+};
+
 export const setTrialSessionCalendarInteractor = async (
   applicationContext: ServerApplicationContext,
   {
@@ -67,6 +81,7 @@ export const setTrialSessionCalendarInteractor = async (
   let docketNumbersToLock: string[] = [];
   // default to no-op in case error is thrown before acquireLock is called
   let removeLockFunction: () => Promise<void> = async () => {};
+  let removeSessionLockFunction: () => Promise<void> = async () => {};
 
   try {
     if (
@@ -75,17 +90,21 @@ export const setTrialSessionCalendarInteractor = async (
       throw new UnauthorizedError('Unauthorized');
     }
 
-    const trialSession = await getTrialSessionById({
-      trialSessionId,
-    });
-
-    if (!trialSession) {
-      throw new NotFoundError(`Trial session ${trialSessionId} was not found.`);
-    }
-
-    const trialSessionEntity = new TrialSession(trialSession);
+    let trialSessionEntity = await getTrialSessionEntity(trialSessionId);
     if (trialSessionEntity.isReporting()) {
       await assertReportingCalendarsEnabled();
+
+      // Setting a Reporting calendar creates a deadline for each case, so the session is
+      // locked and read again to keep a repeated request from creating the deadlines twice.
+      removeSessionLockFunction = await acquireLock({
+        applicationContext,
+        authorizedUser,
+        identifiers: [`trial-session|${trialSessionId}`],
+      });
+      trialSessionEntity = await getTrialSessionEntity(trialSessionId);
+      if (trialSessionEntity.isCalendared) {
+        throw new InvalidRequest('This Reporting calendar is already set.');
+      }
     }
     assertCanSetAsCalendared(trialSessionEntity);
     trialSessionEntity.setAsCalendared();
@@ -299,6 +318,6 @@ export const setTrialSessionCalendarInteractor = async (
       userId: authorizedUser?.userId || '',
     });
   } finally {
-    await removeLockFunction();
+    await Promise.all([removeLockFunction(), removeSessionLockFunction()]);
   }
 };
