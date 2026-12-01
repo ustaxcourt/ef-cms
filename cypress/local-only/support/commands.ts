@@ -1,11 +1,18 @@
-import {
-  assertCorrectNetworkData,
-  type CapturedNetworkPayload,
-  type PublicDataValidationResult,
-  type UnauthorizedFieldFinding,
+import type {
+  PublicDataValidationResult,
+  UnauthorizedFieldFinding,
 } from '../../helpers/cypressTasks/network/assertCorrectNetworkData';
 import '../../support/commands/keepAliases';
 import 'cypress-file-upload';
+
+export type CapturedNetworkPayload = {
+  url: string;
+  method: string;
+  requestBody?: unknown;
+  responseBody?: unknown;
+  requestHeaders?: Record<string, unknown>;
+  responseHeaders?: Record<string, unknown>;
+};
 
 const capturedNetworkPayloads: CapturedNetworkPayload[] = [];
 
@@ -67,7 +74,6 @@ Cypress.Commands.add('capturePublicPageNetworkTraffic', () => {
             responseBody: res.body,
             requestHeaders: req.headers,
             responseHeaders: res.headers,
-            statusCode: res.statusCode,
           });
         }
       });
@@ -80,21 +86,35 @@ Cypress.Commands.add('capturePublicPageNetworkTraffic', () => {
 });
 
 Cypress.Commands.add('assertCorrectNetworkData', () => {
-  const result = assertCorrectNetworkData(capturedNetworkPayloads);
-  // temporarily running this function in the browser as cy.task issues are resolved in cypress v16.4.0
-  // return cy
-  //   .task<PublicDataValidationResult>(
-  //     'assertCorrectNetworkData',
-  //     capturedNetworkPayloads,
-  //     {
-  //       log: false,
-  //     },
-  //   )
-  //   .then(result => {
-  if (result.passed) {
-    Cypress.log({
-      name: 'network scan',
-      message: 'passed',
+  // Cypress 16.4.0 rejects cy.task when its arguments change after the call, so
+  // send a copy that late responses cannot change
+  const payloads = Cypress._.cloneDeep(capturedNetworkPayloads);
+
+  return cy
+    .task<PublicDataValidationResult>('assertCorrectNetworkData', payloads, {
+      log: false,
+    })
+    .then(result => {
+      if (result.passed) {
+        Cypress.log({
+          name: 'network scan',
+          message: 'passed',
+        });
+
+        return result;
+      }
+
+      const message = formatSensitiveNetworkFailure(result.findings);
+
+      Cypress.log({
+        name: 'network scan',
+        message: `${result.findings.length} finding(s)`,
+        consoleProps: () => ({
+          findings: result.findings,
+        }),
+      });
+
+      throw new Error(message);
     });
 
     return cy.wrap(result);
