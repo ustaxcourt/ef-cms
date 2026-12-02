@@ -247,6 +247,7 @@ export const setTrialSessionCalendarInteractor = async (
             description: REPORTING_CALENDAR_DEADLINE_DESCRIPTION,
             docketNumber: calendaredCase.docketNumber,
             leadDocketNumber: calendaredCase.leadDocketNumber,
+            trialSessionId,
           })
             .validate()
             .toRawObject(),
