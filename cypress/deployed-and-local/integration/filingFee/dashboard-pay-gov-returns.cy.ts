@@ -6,6 +6,7 @@ import {
   cancelTestPaymentOnPortal,
   clickDashboardPayNow,
   completeTestPaymentOnPortal,
+  filingFeeSmoketestLoginOptions,
   loginAsPetitionerForFilingFeeSmoketest,
   loginAsPrivatePractitionerForFilingFeeSmoketest,
   stripDocketSuffix,
@@ -27,6 +28,7 @@ import {
   formatDateString,
   createISODateAtStartOfDayEST,
 } from '@shared/business/utilities/DateHandler';
+import { loginAsPrivatePractitioner } from 'cypress/helpers/authentication/login-as-helpers';
 
 type LoginFn = () => void;
 
@@ -233,5 +235,19 @@ describe('My Cases pay.gov return flows', () => {
     runDashboardPaymentCancelScenario(() =>
       loginAsPrivatePractitionerForFilingFeeSmoketest(),
     );
+  });
+
+  it('should let a practitioner create a case after cancel payment as a private practitioner ', () => {
+    runDashboardPaymentCancelScenario(() => {
+      loginAsPrivatePractitioner(
+        'privatePractitioner1@example.com',
+        filingFeeSmoketestLoginOptions,
+      );
+    });
+    cy.intercept('PUT', '**/filing-fee/init-payment', {
+      statusCode: 500,
+      body: { message: 'payment unavailable' },
+    });
+    externalUserCreatesElectronicCase();
   });
 });
