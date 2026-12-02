@@ -16,6 +16,7 @@ export class CaseDeadline extends JoiValidationEntity {
   public docketNumber: string;
   public leadDocketNumber?: string;
   public sortableDocketNumber: number;
+  public trialSessionId?: string;
 
   constructor(rawProps) {
     super('CaseDeadline');
@@ -32,6 +33,7 @@ export class CaseDeadline extends JoiValidationEntity {
     this.sortableDocketNumber =
       rawProps.sortableDocketNumber ||
       Case.getSortableDocketNumber(this.docketNumber);
+    this.trialSessionId = rawProps.trialSessionId;
   }
 
   static VALIDATION_RULES = {
@@ -77,6 +79,9 @@ export class CaseDeadline extends JoiValidationEntity {
         'A sortable representation of the docket number of the case containing the Case Deadline.',
       )
       .messages({ '*': 'Sortable docket number is required' }),
+    trialSessionId: JoiValidationConstants.UUID.optional().description(
+      'The trial session that created this Case Deadline. Only a Reporting calendar sets it.',
+    ),
   };
 
   getValidationRules() {

@@ -12,6 +12,7 @@ export const caseDeadlineTableDefinition = {
   description: DEFAULT as string,
   docketNumber: DEFAULT as string,
   sortableDocketNumber: DEFAULT as number,
+  trialSessionId: DEFAULT as string | undefined,
 };
 
 export type CaseDeadlineTable = typeof caseDeadlineTableDefinition;

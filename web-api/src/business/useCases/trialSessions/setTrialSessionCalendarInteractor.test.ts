@@ -667,7 +667,7 @@ describe('setTrialSessionCalendarInteractor', () => {
       ]);
     });
 
-    it('should create a "PTMs Due" deadline on the session due date for each calendared case', async () => {
+    it('should create a "PTMs Due" deadline on the session due date, linked to the session, for each calendared case', async () => {
       await setCalendar();
 
       const expectedDeadline = {
@@ -677,6 +677,7 @@ describe('setTrialSessionCalendarInteractor', () => {
         deadlineDate: REPORTING_DUE_DATE,
         description: 'PTMs Due',
         entityName: 'CaseDeadline',
+        trialSessionId: TRIAL_SESSION_ID,
       };
       expect(upsertCaseDeadlines).toHaveBeenCalledTimes(1);
       expect(upsertCaseDeadlines.mock.calls[0][0]).toEqual([

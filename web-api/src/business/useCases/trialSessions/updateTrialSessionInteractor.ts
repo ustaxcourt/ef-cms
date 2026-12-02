@@ -395,6 +395,7 @@ export const updateTrialSession = async (
           .map(caseOrder => caseOrder.docketNumber),
         newDueDate: updatedTrialSessionEntity.startDate,
         previousDueDate: currentTrialSession.startDate,
+        trialSessionId: currentTrialSession.trialSessionId,
       });
     }
 
