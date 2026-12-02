@@ -17,7 +17,6 @@ describe('standingSchedulingOrder', () => {
             trialInfo: {
               chambersPhoneNumber: '(202) 521-0810',
               formattedDueDate: 'May 18, 2026',
-              formattedDueDateWithDayOfWeek: 'Monday, May 18, 2026',
               formattedJudgeName: 'Judge Test Judge',
               formattedServedDate: '05/15/26',
               trialLocation: 'San Diego, California',
