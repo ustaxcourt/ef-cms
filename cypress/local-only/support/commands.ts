@@ -1,4 +1,5 @@
 import type {
+  CapturedNetworkPayload,
   PublicDataValidationResult,
   UnauthorizedFieldFinding,
 } from '../../helpers/cypressTasks/network/assertCorrectNetworkData';
@@ -8,6 +9,7 @@ import 'cypress-file-upload';
 export type CapturedNetworkPayload = {
   url: string;
   method: string;
+  statusCode?: number;
   requestBody?: unknown;
   responseBody?: unknown;
   requestHeaders?: Record<string, unknown>;
@@ -70,6 +72,7 @@ Cypress.Commands.add('capturePublicPageNetworkTraffic', () => {
           capturedNetworkPayloads.push({
             url: req.url,
             method: req.method,
+            statusCode: res.statusCode,
             requestBody: req.body,
             responseBody: res.body,
             requestHeaders: req.headers,
