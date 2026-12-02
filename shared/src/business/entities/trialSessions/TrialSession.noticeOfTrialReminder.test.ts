@@ -1,7 +1,10 @@
 import { MOCK_TRIAL_REGULAR } from '../../../test/mockTrial';
 import { TRIAL_SESSION_PROCEEDING_TYPES } from '@shared/business/entities/EntityConstants';
 import { TrialSession } from './TrialSession';
-import { prepareDateFromString } from '../../utilities/DateHandler';
+import {
+  calculateISODate,
+  prepareDateFromString,
+} from '../../utilities/DateHandler';
 
 describe('TrialSession entity', () => {
   describe('Notice of trial reminder', () => {
@@ -36,7 +39,7 @@ describe('TrialSession entity', () => {
     });
 
     it('should return false for a calendared Reporting session even when the start date is within the reminder range', () => {
-      const startDate = today.plus({ ['days']: 30 }).toISO()!;
+      const startDate = calculateISODate({ howMuch: 30, units: 'days' });
 
       expect(
         TrialSession.isStartDateWithinNOTTReminderRange({
@@ -53,7 +56,7 @@ describe('TrialSession entity', () => {
     ])(
       'should return true for a calendared %s session when the start date is within the reminder range',
       proceedingType => {
-        const startDate = today.plus({ ['days']: 30 }).toISO()!;
+        const startDate = calculateISODate({ howMuch: 30, units: 'days' });
 
         expect(
           TrialSession.isStartDateWithinNOTTReminderRange({

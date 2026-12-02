@@ -564,7 +564,9 @@ describe('generateNoticesForCaseTrialSessionCalendarInteractor', () => {
     };
     const najPdf = testPdfDoc;
 
-    const getPersistedDocketEntry = (eventCode: string) =>
+    const getPersistedDocketEntry = (
+      eventCode: string,
+    ): RawDocketEntry | undefined =>
       updateCaseAndAssociations.mock.calls[0][0].caseToUpdate.docketEntries.find(
         entry => entry.eventCode === eventCode,
       );
@@ -718,7 +720,7 @@ describe('generateNoticesForCaseTrialSessionCalendarInteractor', () => {
       const savedNoticePdf = await PDFDocument.load(savedNotice.document);
       expect(savedNoticePdf.getPages().length).toBe(2);
       expect(savedNotice.key).toEqual(
-        getPersistedDocketEntry('NAJ').docketEntryId,
+        getPersistedDocketEntry('NAJ')?.docketEntryId,
       );
     });
 
@@ -753,8 +755,8 @@ describe('generateNoticesForCaseTrialSessionCalendarInteractor', () => {
         .sendServedPartiesEmails.mock.calls.map(call => call[0].docketEntryId);
 
       expect(emailedDocketEntryIds).toEqual([
-        getPersistedDocketEntry('NAJ').docketEntryId,
-        getPersistedDocketEntry('SSO').docketEntryId,
+        getPersistedDocketEntry('NAJ')?.docketEntryId,
+        getPersistedDocketEntry('SSO')?.docketEntryId,
       ]);
     });
 

@@ -4,7 +4,10 @@ import {
 } from '@shared/business/entities/EntityConstants';
 import { applicationContextForClient as applicationContext } from '@web-client/test/createClientTestApplicationContext';
 import { calculateISODate } from '@shared/business/utilities/DateHandler';
-import { formattedTrialSessionDetails as formattedTrialSessionDetailsComputed } from './formattedTrialSessionDetails';
+import {
+  FormatTrialSessionHelperType,
+  formattedTrialSessionDetails as formattedTrialSessionDetailsComputed,
+} from './formattedTrialSessionDetails';
 import { runCompute } from '@web-client/presenter/test.cerebral';
 import { trialClerkUser } from '@shared/test/mockUsers';
 import { withAppContextDecorator } from '../../withAppContext';
@@ -36,7 +39,9 @@ describe('formattedTrialSessionDetails for Reporting sessions', () => {
     trialSessionId: 'abc-123',
   };
 
-  const computeForProceedingType = (proceedingType: string) =>
+  const computeForProceedingType = (
+    proceedingType: string,
+  ): FormatTrialSessionHelperType =>
     runCompute(formattedTrialSessionDetails, {
       state: {
         trialSession: {

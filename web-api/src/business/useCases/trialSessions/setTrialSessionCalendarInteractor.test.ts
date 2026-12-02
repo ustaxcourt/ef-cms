@@ -19,6 +19,7 @@ import {
   TRIAL_SESSION_PROCEEDING_TYPES,
   AUTOMATIC_BLOCKED_REASONS,
 } from '@shared/business/entities/EntityConstants';
+import { NotificationMessage } from '@web-api/notifications/sendNotificationToUserTypes';
 import { applicationContext } from '@shared/business/test/createTestApplicationContext';
 import {
   mockPetitionerUser,
@@ -573,7 +574,7 @@ describe('setTrialSessionCalendarInteractor', () => {
       trialLocation: 'Birmingham, Alabama',
       trialSessionId: TRIAL_SESSION_ID,
     };
-    const setCalendar = () =>
+    const setCalendar = (): Promise<void> =>
       setTrialSessionCalendarInteractor(
         applicationContext,
         {
@@ -582,7 +583,7 @@ describe('setTrialSessionCalendarInteractor', () => {
         },
         mockPetitionsClerkUser,
       );
-    const getNotificationMessage = () =>
+    const getNotificationMessage = (): NotificationMessage =>
       applicationContext.getNotificationGateway().sendNotificationToUser.mock
         .calls[0][0].message;
 

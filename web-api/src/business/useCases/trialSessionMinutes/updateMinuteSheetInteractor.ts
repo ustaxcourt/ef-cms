@@ -12,6 +12,7 @@ import { UnknownAuthUser } from '@shared/business/entities/authUser/AuthUser';
 import { upsertMinuteSheet } from '@web-api/persistence/postgres/minuteSheets/updateMinuteSheet';
 import { getTrialSessionById } from '@web-api/persistence/postgres/trialSessions/getTrialSessionById';
 import { MinuteSheet } from '@shared/business/entities/trialSessionMinutes/MinuteSheet';
+import { withTransaction } from '@web-api/persistence/postgres/utils/transactions';
 
 export const updateMinuteSheetInteractor = async (
   { docketNumber, minuteSheet, trialSessionId }: MinuteSheetUpdateBody,
@@ -40,15 +41,15 @@ export const updateMinuteSheetInteractor = async (
     );
   }
 
-  const updatedMinuteSheet = await upsertMinuteSheet({
-    minuteSheetToUpsert: {
-      content: minuteSheet,
-      docketNumber,
-      trialSessionId,
-    },
-  });
-
-  return updatedMinuteSheet;
+  return await withTransaction(() =>
+    upsertMinuteSheet({
+      minuteSheetToUpsert: {
+        content: minuteSheet,
+        docketNumber,
+        trialSessionId,
+      },
+    }),
+  );
 };
 
 export type MinuteSheetUpdateBody = {

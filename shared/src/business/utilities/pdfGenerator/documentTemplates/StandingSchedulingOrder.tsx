@@ -21,14 +21,18 @@ export type StandingSchedulingOrderParams = {
   trialInfo: StandingSchedulingOrderTrialInfo;
 };
 
-const DueDate = ({ formattedDueDate }: { formattedDueDate: string }) => (
+const DueDate = ({
+  formattedDueDate,
+}: {
+  formattedDueDate: string;
+}): React.JSX.Element => (
   <span className="text-underline text-bold">{formattedDueDate}</span>
 );
 
 export const StandingSchedulingOrder = ({
   options,
   trialInfo,
-}: StandingSchedulingOrderParams) => {
+}: StandingSchedulingOrderParams): React.JSX.Element => {
   return (
     <div id="standing-scheduling-order">
       <div>

@@ -20,7 +20,7 @@ type SessionAssignmentsProps = {
 
 const IrsCalendarAdministrator = ({
   formattedTrialSession,
-}: SessionAssignmentsProps) => (
+}: SessionAssignmentsProps): React.JSX.Element => (
   <div className="assignments-row-content wrap-text-content">
     <div className="text-bold">IRS calendar administrator</div>
     {!formattedTrialSession.formattedIrsCalendarAdministratorInfo && (
@@ -54,7 +54,7 @@ const IrsCalendarAdministrator = ({
 // Reporting sessions do not have a trial clerk or court reporter
 export const SessionAssignmentsSection = ({
   formattedTrialSession,
-}: SessionAssignmentsProps) => {
+}: SessionAssignmentsProps): React.JSX.Element => {
   const { isReportingSession } = formattedTrialSession;
 
   return (
