@@ -97,7 +97,6 @@ describe('updateTrialSession: PTMs Due deadlines of a Reporting calendar', () =>
     expect(updateReportingCalendarDeadlineDates).toHaveBeenCalledWith({
       docketNumbers: ['101-26', '102-26'],
       newDueDate,
-      previousDueDate: dueDate,
       trialSessionId: reporting.trialSessionId,
     });
   });

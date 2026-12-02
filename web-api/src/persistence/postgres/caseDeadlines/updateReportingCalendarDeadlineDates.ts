@@ -3,20 +3,18 @@ import { calculateDate } from '@shared/business/utilities/DateHandler';
 import { pgUpdateTable } from '@web-api/persistence/postgres/utils/operation/pgUpdateTable';
 
 /**
- * Moves the deadlines that a Reporting calendar created to a new due date.
- * Only a deadline that this trial session created, with the Reporting calendar
- * description, that is still on the previous due date is changed. Deadlines that
- * users added or edited are left alone.
+ * Moves the deadlines that a Reporting calendar created to the new due date.
+ * Only deadlines that this trial session created are changed, so deadlines that
+ * users added are left alone. A user's edits to a created deadline are overwritten,
+ * so it always has the Reporting calendar description and the session due date.
  */
 export const updateReportingCalendarDeadlineDates = async ({
   docketNumbers,
   newDueDate,
-  previousDueDate,
   trialSessionId,
 }: {
   docketNumbers: string[];
   newDueDate: string;
-  previousDueDate: string;
   trialSessionId: string;
 }): Promise<void> => {
   if (!docketNumbers.length) {
@@ -25,16 +23,13 @@ export const updateReportingCalendarDeadlineDates = async ({
 
   await pgUpdateTable({
     table: 'dwCaseDeadline',
-    values: { deadlineDate: calculateDate({ dateString: newDueDate }) },
+    values: {
+      deadlineDate: calculateDate({ dateString: newDueDate }),
+      description: REPORTING_CALENDAR_DEADLINE_DESCRIPTION,
+    },
     where: db =>
       db
         .where('trialSessionId', '=', trialSessionId)
-        .where('docketNumber', 'in', docketNumbers)
-        .where('description', '=', REPORTING_CALENDAR_DEADLINE_DESCRIPTION)
-        .where(
-          'deadlineDate',
-          '=',
-          calculateDate({ dateString: previousDueDate }),
-        ),
+        .where('docketNumber', 'in', docketNumbers),
   });
 };
