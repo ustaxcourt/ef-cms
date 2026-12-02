@@ -11,7 +11,7 @@ const IrsCalendarAdmin = ({
   sessionDetail,
 }: {
   sessionDetail: TrialCalendarType['sessionDetail'];
-}) => (
+}): React.JSX.Element => (
   <div className="width-half wrap-text-content">
     <strong>IRS Calendar Admin</strong>
     {!sessionDetail.irsCalendarAdministratorInfo && (
@@ -37,7 +37,7 @@ const IrsCalendarAdmin = ({
 export const TrialCalendar = ({
   cases = [],
   sessionDetail,
-}: TrialCalendarType) => {
+}: TrialCalendarType): React.JSX.Element => {
   const isReportingSession =
     sessionDetail.proceedingType === TRIAL_SESSION_PROCEEDING_TYPES.reporting;
 

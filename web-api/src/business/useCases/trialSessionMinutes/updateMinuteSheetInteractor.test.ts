@@ -1,4 +1,5 @@
 import '@web-api/persistence/postgres/trialSessions/mocks.jest';
+import '@web-api/persistence/postgres/utils/mocks.jest';
 import { MOCK_TRIAL_REGULAR } from '@shared/test/mockTrial';
 import { TRIAL_SESSION_PROCEEDING_TYPES } from '@shared/business/entities/EntityConstants';
 import { UnauthorizedError } from '@web-api/errors/errors';
@@ -10,6 +11,7 @@ import {
 import { mockMinuteSheet } from '@shared/test/mockMinuteSheet';
 import { getTrialSessionById as getTrialSessionByIdMock } from '@web-api/persistence/postgres/trialSessions/getTrialSessionById';
 import { upsertMinuteSheet } from '@web-api/persistence/postgres/minuteSheets/updateMinuteSheet';
+import { withTransaction } from '@web-api/persistence/postgres/utils/transactions';
 
 jest.mock(
   '@web-api/persistence/postgres/minuteSheets/updateMinuteSheet',
@@ -76,6 +78,7 @@ describe('updateMinuteSheetInteractor', () => {
     );
 
     expect(result).toEqual(mockUpdatedMinuteSheet);
+    expect(withTransaction).toHaveBeenCalledTimes(1);
     expect(upsertMinuteSheet).toHaveBeenCalledWith({
       minuteSheetToUpsert: {
         content: mockParams.minuteSheet,

@@ -1,5 +1,6 @@
 jest.mock('@web-api/persistence/postgres/users/getUsersInSections');
 import { DbUser } from '@web-api/persistence/postgres/users/mapper';
+import type { standingSchedulingOrder } from '@web-api/business/utilities/documentGenerators/standingSchedulingOrder';
 import { RawTrialSession } from '@shared/business/entities/trialSessions/TrialSession';
 import { TRIAL_SESSION_PROCEEDING_TYPES } from '@shared/business/entities/EntityConstants';
 import { applicationContext } from '@shared/business/test/createTestApplicationContext';
@@ -22,7 +23,9 @@ describe('generateStandingSchedulingOrderInteractor', () => {
 
   const getUsersInSections = jest.mocked(getUsersInSectionsMock);
 
-  const getGeneratorData = () =>
+  const getGeneratorData = (): Parameters<
+    typeof standingSchedulingOrder
+  >[0]['data'] =>
     applicationContext.getDocumentGenerators().standingSchedulingOrder.mock
       .calls[0][0].data;
 

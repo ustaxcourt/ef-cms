@@ -1,5 +1,6 @@
 jest.mock('@web-api/persistence/postgres/users/getUsersInSections');
 import { DbUser } from '@web-api/persistence/postgres/users/mapper';
+import { NoticeOfAssignmentOfJudgeParams } from '@shared/business/utilities/pdfGenerator/documentTemplates/NoticeOfAssignmentOfJudge';
 import { RawTrialSession } from '@shared/business/entities/trialSessions/TrialSession';
 import { TRIAL_SESSION_PROCEEDING_TYPES } from '@shared/business/entities/EntityConstants';
 import { applicationContext } from '@shared/business/test/createTestApplicationContext';
@@ -24,7 +25,7 @@ describe('generateNoticeOfAssignmentOfJudgeInteractor', () => {
   const getFeatureFlagValues = jest.mocked(getFeatureFlagValuesMock);
   const getUsersInSections = jest.mocked(getUsersInSectionsMock);
 
-  const getGeneratorData = () =>
+  const getGeneratorData = (): NoticeOfAssignmentOfJudgeParams =>
     applicationContext.getDocumentGenerators().noticeOfAssignmentOfJudge.mock
       .calls[0][0].data;
 

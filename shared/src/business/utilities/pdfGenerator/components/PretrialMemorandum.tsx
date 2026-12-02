@@ -18,7 +18,7 @@ const StandingSchedulingOrderAttorneyFields = ({
   partyLabel,
 }: {
   partyLabel: string;
-}) => (
+}): React.JSX.Element => (
   <p
     className="margin-top-0"
     style={{
@@ -45,7 +45,7 @@ const SectionHeading = ({
 }: {
   children: string;
   underlineColon: boolean;
-}) =>
+}): React.JSX.Element =>
   underlineColon ? (
     <strong className="text-underline">{children}:</strong>
   ) : (
@@ -57,7 +57,7 @@ const SectionHeading = ({
 export const PretrialMemorandum = ({
   isStandingSchedulingOrder = false,
   trialInfo,
-}: PretrialMemorandumParams) => {
+}: PretrialMemorandumParams): React.JSX.Element => {
   const {
     formattedTrialLocation,
     formattedStartDate,

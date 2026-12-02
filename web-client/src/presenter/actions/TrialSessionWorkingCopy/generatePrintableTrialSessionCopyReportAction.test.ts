@@ -2,6 +2,7 @@ import { MOCK_CASE } from '../../../../../shared/src/test/mockCase';
 import { MOCK_TRIAL_REGULAR } from '../../../../../shared/src/test/mockTrial';
 import { applicationContextForClient as applicationContext } from '@web-client/test/createClientTestApplicationContext';
 import { generatePrintableTrialSessionCopyReportAction } from './generatePrintableTrialSessionCopyReportAction';
+import { RawTrialSession } from '@shared/business/entities/trialSessions/TrialSession';
 import { omit } from 'lodash';
 import { presenter } from '../../presenter-mock';
 import { runAction } from '@web-client/presenter/test.cerebral';
@@ -266,7 +267,7 @@ describe('generatePrintableTrialSessionCopyReportAction', () => {
   describe('end date and Reporting sessions', () => {
     const runActionWithTrialSession = async (
       formattedTrialSessionDetails: Record<string, unknown>,
-    ) => {
+    ): Promise<RawTrialSession> => {
       await runAction(generatePrintableTrialSessionCopyReportAction, {
         modules: {
           presenter,

@@ -13,6 +13,7 @@ import {
   SESSION_TYPES,
   TRIAL_SESSION_PROCEEDING_TYPES,
 } from '@shared/business/entities/EntityConstants';
+import { NotificationMessage } from '@web-api/notifications/sendNotificationToUserTypes';
 import { applicationContext } from '@shared/business/test/createTestApplicationContext';
 import { mockPetitionsClerkUser } from '@shared/test/mockAuthUsers';
 import { setTrialSessionCalendarInteractor } from './setTrialSessionCalendarInteractor';
@@ -74,7 +75,7 @@ describe('setTrialSessionCalendarInteractor repeated Reporting calendar', () => 
     trialLocation: 'Birmingham, Alabama',
     trialSessionId: TRIAL_SESSION_ID,
   };
-  const setCalendar = () =>
+  const setCalendar = (): Promise<void> =>
     setTrialSessionCalendarInteractor(
       applicationContext,
       {
@@ -83,7 +84,7 @@ describe('setTrialSessionCalendarInteractor repeated Reporting calendar', () => 
       },
       mockPetitionsClerkUser,
     );
-  const getNotificationMessage = () =>
+  const getNotificationMessage = (): NotificationMessage =>
     applicationContext.getNotificationGateway().sendNotificationToUser.mock
       .calls[0][0].message;
 

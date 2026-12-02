@@ -105,9 +105,11 @@ describe('serveThirtyDayNoticeInteractor', () => {
   });
 
   it('should throw an invalid request error and not generate or serve any notices when the trial session is a Reporting session', async () => {
+    const reportingTrialSessionId = 'a1b2c3d4-18d0-43ec-bafb-654e83405416';
     getTrialSessionById.mockResolvedValue({
       ...trialSession,
       proceedingType: TRIAL_SESSION_PROCEEDING_TYPES.reporting,
+      trialSessionId: reportingTrialSessionId,
     });
 
     await expect(
@@ -115,7 +117,7 @@ describe('serveThirtyDayNoticeInteractor', () => {
         applicationContext,
         {
           clientConnectionId: TEST_CLIENT_CONNECTION_ID,
-          trialSessionId: trialSession.trialSessionId!,
+          trialSessionId: reportingTrialSessionId,
         },
         mockPetitionsClerkUser,
       ),

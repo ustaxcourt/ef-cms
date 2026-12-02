@@ -261,9 +261,14 @@ describe('getTrialSessionPlanningReportDataInteractor', () => {
           mockPetitionsClerkUser,
         );
 
-      return trialLocationData.find(
+      const mobile = trialLocationData.find(
         location => location.trialCityState === 'Mobile, Alabama',
-      )!.previousTermsData;
+      );
+      if (!mobile) {
+        throw new Error('The report has no row for Mobile, Alabama.');
+      }
+
+      return mobile.previousTermsData;
     };
 
     it('should count a calendared Reporting session as a scheduled session for the city and mark it with the "(RP)" suffix', async () => {

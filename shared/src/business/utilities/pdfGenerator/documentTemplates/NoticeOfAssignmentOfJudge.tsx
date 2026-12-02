@@ -21,7 +21,7 @@ export const NoticeOfAssignmentOfJudge = ({
   judgeTitleWithFullName,
   nameOfClerk,
   titleOfClerk,
-}: NoticeOfAssignmentOfJudgeParams) => {
+}: NoticeOfAssignmentOfJudgeParams): React.JSX.Element => {
   return (
     <div id="notice-of-assignment-of-judge-pdf">
       <PrimaryHeader />
