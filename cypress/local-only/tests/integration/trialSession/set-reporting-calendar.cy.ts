@@ -1,13 +1,16 @@
 import { ALLOWLIST_FEATURE_FLAGS } from '@shared/business/entities/EntityConstants';
 import {
   CalendaredReportingTrialSession,
+  REPORTING_DUE_DATE,
   REPORTING_DUE_DATE_SHORT,
   REPORTING_JUDGE,
   createCalendaredReportingTrialSession,
   createReportingTrialSession,
   createReportingTrialSessionWithQcCompleteCase,
   enableReportingCalendars,
+  markCaseQcCompleteForTrial,
   restoreReportingCalendars,
+  setCalendarAndWaitForNotices,
 } from '../../../../helpers/trialSession/create-calendared-reporting-trial-session';
 import {
   FORMATS,
@@ -17,6 +20,7 @@ import {
 import { createAndServePaperPetition } from '../../../../helpers/fileAPetition/create-and-serve-paper-petition';
 import { externalUserCreatesElectronicCase } from '../../../../helpers/fileAPetition/petitioner-creates-electronic-case';
 import { goToCase } from '../../../../helpers/caseDetail/go-to-case';
+import { scheduleTrialSession } from '../../../../helpers/trialSession/schedule-trial-session';
 import {
   loginAsCaseServicesSupervisor,
   loginAsClerkOfCourt,
@@ -25,6 +29,26 @@ import {
   loginAsPetitionsClerk,
   loginAsTrialClerk,
 } from '../../../../helpers/authentication/login-as-helpers';
+
+/**
+ * Checks the date and description of each deadline on the Tracked Items tab of the
+ * displayed case, in any order.
+ */
+function assertCaseDeadlines(expected: [string, string][]): void {
+  cy.get('.case-deadline-row').should($rows => {
+    const actual = [...$rows]
+      .map(row => [
+        row
+          .querySelector('[data-testid="case-deadline-date"]')
+          ?.textContent?.trim(),
+        row
+          .querySelector('[data-testid="case-deadline-description"]')
+          ?.textContent?.trim(),
+      ])
+      .sort();
+    expect(actual).to.deep.equal([...expected].sort());
+  });
+}
 
 describe('Set Reporting Calendar', { scrollBehavior: 'center' }, () => {
   let previousFlag: boolean | number | string | null;
@@ -239,6 +263,86 @@ describe('Set Reporting Calendar', { scrollBehavior: 'center' }, () => {
         ).should('not.exist');
       },
     );
+  });
+
+  it('should move only the "PTMs Due" deadlines that the calendar created, for cases still on the calendar, when the due date changes', () => {
+    loginAsPetitioner();
+    externalUserCreatesElectronicCase().then(removedDocketNumber => {
+      loginAsPetitioner();
+      externalUserCreatesElectronicCase().then(docketNumber => {
+        createReportingTrialSessionWithQcCompleteCase(loginAsPetitionsClerk, {
+          docketNumber,
+        }).then(trialSessionId => {
+          scheduleTrialSession(removedDocketNumber, trialSessionId);
+          cy.get('[data-testid="success-alert"]').should('be.visible');
+          loginAsPetitionsClerk();
+          cy.visit(`/trial-session-detail/${trialSessionId}`);
+          markCaseQcCompleteForTrial(removedDocketNumber);
+          setCalendarAndWaitForNotices();
+
+          // A docket clerk edits the deadline that the calendar created, and adds their own
+          loginAsDocketClerk();
+          goToCase(docketNumber);
+          cy.get('[data-testid="tab-tracked-items"]').click();
+          cy.get('.case-deadline-row').should('have.length', 1);
+          cy.get('[data-testid="case-deadline-edit-button"]').click();
+          cy.get('#deadline-date-picker').clear();
+          cy.get('#deadline-date-picker').type('02/20/2099');
+          cy.get('[data-testid="case-deadline-description-input"]').clear();
+          cy.get('[data-testid="case-deadline-description-input"]').type(
+            'PTMs Due - edited',
+          );
+          cy.get('[data-testid="modal-button-confirm"]').click();
+          assertCaseDeadlines([['02/20/99', 'PTMs Due - edited']]);
+          cy.get('[data-testid="case-detail-menu-button"]').click();
+          cy.get('[data-testid="menu-button-create-deadline"]').click();
+          cy.get('#deadline-date-picker').type(REPORTING_DUE_DATE);
+          cy.get('[data-testid="case-deadline-description-input"]').type(
+            'PTMs Due',
+          );
+          cy.get('[data-testid="modal-button-confirm"]').click();
+          cy.get('[data-testid="success-alert"]').should(
+            'contain.text',
+            'Deadline saved.',
+          );
+
+          // A petitions clerk removes the other case, then changes the due date
+          loginAsPetitionsClerk();
+          goToCase(removedDocketNumber);
+          cy.get('[data-testid="tab-case-information"]').click();
+          cy.get('#edit-case-trial-information-btn').click();
+          cy.get('#remove-from-trial-session-btn').click();
+          cy.get(
+            '[data-testid="remove-from-trial-session-disposition-textarea"]',
+          ).type('Removed to test the Reporting deadline');
+          cy.get('[data-testid="modal-button-confirm"]').click();
+          cy.get('[data-testid="success-alert"]').should('be.visible');
+
+          cy.visit(`/trial-session-detail/${trialSessionId}`);
+          cy.get('[data-testid="edit-trial-session"]').click();
+          cy.get('#due-date-picker').clear();
+          cy.get('#due-date-picker').type('03/15/2099');
+          cy.get('[data-testid="submit-edit-trial-session"]').click();
+          cy.get('[data-testid="success-alert"]', { timeout: 60000 }).should(
+            'contain.text',
+            'Trial session updated',
+          );
+
+          // The created deadline moves and loses the user's edits. The user's own deadline stays.
+          goToCase(docketNumber);
+          cy.get('[data-testid="tab-tracked-items"]').click();
+          assertCaseDeadlines([
+            [REPORTING_DUE_DATE_SHORT, 'PTMs Due'],
+            ['03/15/99', 'PTMs Due'],
+          ]);
+
+          // The deadline of the removed case stays on the old due date
+          goToCase(removedDocketNumber);
+          cy.get('[data-testid="tab-tracked-items"]').click();
+          assertCaseDeadlines([[REPORTING_DUE_DATE_SHORT, 'PTMs Due']]);
+        });
+      });
+    });
   });
 
   it('should let a docket clerk manually add a case to a calendared Reporting session, which is marked "(RP)" in the trial session list', () => {
