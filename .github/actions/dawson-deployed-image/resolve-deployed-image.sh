@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 
-# Writes a digest-pinned reference to the latest IMAGE (ci-image | batch) for DEPLOY_ENV to $GITHUB_OUTPUT.
+# Writes a digest-pinned reference to the IMAGE (ci-image | batch) deployed from DEPLOY_BRANCH to $GITHUB_OUTPUT.
 
 set -euo pipefail
 
@@ -11,7 +11,6 @@ fail() {
   exit 1
 }
 
-# AWS errors contain the account ID, so print only the error code.
 aws_or_fail() {
   local err_file output code
   err_file="$(mktemp)"
@@ -23,17 +22,24 @@ aws_or_fail() {
   rm -f "$err_file"
   printf '%s' "$output"
 }
+dawson_env() {
+  case "$1" in
+    staging) echo "stg" ;;
+    *) fail "No DAWSON environment for branch '$1'" ;;
+  esac
+}
 
 [[ -n "${GITHUB_OUTPUT:-}" ]] || fail "GITHUB_OUTPUT is not set"
-[[ "${DEPLOY_ENV:-}" =~ ^[a-z0-9]+$ ]] || fail "DEPLOY_ENV must be a DAWSON environment name, got '${DEPLOY_ENV:-}'"
+[[ "${DEPLOY_BRANCH:-}" =~ ^[a-z0-9]+$ ]] || fail "DEPLOY_BRANCH must be a deploy branch name, got '${DEPLOY_BRANCH:-}'"
+DEPLOY_ENV="$(dawson_env "$DEPLOY_BRANCH")"
 
 case "${IMAGE:-}" in
   ci-image)
+    git fetch --quiet --no-tags --depth=1 origin "refs/heads/${DEPLOY_BRANCH}" >/dev/null 2>&1 ||
+      fail "Could not fetch branch $DEPLOY_BRANCH"
+    TAG="$(git show FETCH_HEAD:.container-version 2>/dev/null || true)"
+    [[ "$TAG" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || fail "$DEPLOY_BRANCH has no valid .container-version, got '$TAG'"
     REPO="ef-cms-us-east-1"
-    TAGS="$(aws_or_fail ecr describe-images --region "$REGION" --repository-name "$REPO" \
-      --filter tagStatus=TAGGED --query 'imageDetails[].imageTags[]' --output text)"
-    TAG="$(tr -s '[:space:]' '\n' <<<"$TAGS" | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -n 1 || true)"
-    [[ -n "$TAG" ]] || fail "No version tag in $REPO"
     ;;
   batch)
     PARAM="/DAWSON/${DEPLOY_ENV}/current-color"

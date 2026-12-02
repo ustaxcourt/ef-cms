@@ -1,12 +1,12 @@
 name: DAWSON Deployed Image
-description: Find the latest image an environment's ECR holds and return a digest-pinned reference to it. Needs AWS credentials and a checkout of this repository.
+description: Find the image deployed from a branch and return a digest-pinned reference to it. Needs AWS credentials for that branch's environment and a checkout of this repository.
 
 inputs:
   image:
-    description: ci-image (highest version tag) or batch (the live color's latest tag).
+    description: ci-image (the .container-version on the branch) or batch (the live color's latest tag).
     required: true
-  environment:
-    description: DAWSON environment name, e.g. prod or stg. Used by batch only; ci-image reads whichever account the AWS credentials belong to, so they must be this environment's.
+  branch:
+    description: Deploy branch, staging or test. The AWS credentials decide which account is read, so they must be for the environment this branch deploys.
     required: true
 
 outputs:
@@ -22,6 +22,6 @@ runs:
       shell: bash
       env:
         IMAGE: ${{ inputs.image }}
-        DEPLOY_ENV: ${{ inputs.environment }}
+        DEPLOY_BRANCH: ${{ inputs.branch }}
       # Not github.action_path: that is the host path, which containerized jobs cannot see.
       run: '$GITHUB_WORKSPACE/.github/actions/dawson-deployed-image/resolve-deployed-image.sh'

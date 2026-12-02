@@ -17,7 +17,7 @@ if [[ "$(date -u +%s)" -ge "$aws_expiration" ]]; then
   exit 1
 fi
 
-tag="$(grep 'docker-image:' .circleci/config.yml | awk -F':' '{print $3}')"
+tag="$(cat .container-version)"
 ecr_image_manifest="$(aws ecr batch-get-image \
   --repository-name ef-cms-us-east-1 \
   --image-ids imageTag="$tag" \

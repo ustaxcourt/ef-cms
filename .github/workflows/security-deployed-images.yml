@@ -1,12 +1,12 @@
 name: Security - Deployed Images
 
-# Scans the images an environment runs, read from its ECR. Called by security-containers.yml
+# Scans the images deployed from a branch, read from its environment's ECR. Called by security-containers.yml
 # weekly, and later by the GitHub Actions deploy after each color switch.
 on:
   workflow_call:
     inputs:
       environment:
-        description: DAWSON environment, e.g. prod. Needs a GitHub Environment image-scan-<environment>.
+        description: GitHub Environment holding AWS_IMAGE_SCAN_ROLE_ARN, named after its deploy branch, staging or test.
         type: string
         required: true
 
@@ -22,7 +22,7 @@ jobs:
     name: Trivy Deployed (${{ inputs.environment }}) — ${{ matrix.image }}
     runs-on: ubuntu-latest
     # Holds the role ARN secret; its branch rule decides which refs may scan.
-    environment: image-scan-${{ inputs.environment }}
+    environment: ${{ inputs.environment }}
     permissions:
       contents: read
       id-token: write
@@ -55,7 +55,7 @@ jobs:
         uses: ./.github/actions/dawson-deployed-image
         with:
           image: ${{ matrix.image }}
-          environment: ${{ inputs.environment }}
+          branch: ${{ inputs.environment }}
 
       - name: Trivy scan — ${{ matrix.image }} (${{ inputs.environment }})
         uses: ./.github/actions/dawson-trivy-image-scan
