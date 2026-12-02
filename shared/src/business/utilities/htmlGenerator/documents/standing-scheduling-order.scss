@@ -8,13 +8,19 @@
     line-height: 15px;
   }
 
+  // Keeps the Order on two pages; the Pretrial Memorandum is nested deeper
+  > div > p {
+    margin-top: 10px;
+    margin-bottom: 10px;
+  }
+
   h3 {
     font-size: 16px;
   }
 
   ol p {
-    margin-top: 5px;
-    margin-bottom: 5px;
+    margin-top: 4px;
+    margin-bottom: 4px;
   }
 
   .standing-scheduling-card {

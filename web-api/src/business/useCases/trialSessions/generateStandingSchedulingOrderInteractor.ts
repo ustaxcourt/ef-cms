@@ -38,10 +38,6 @@ export const generateStandingSchedulingOrderInteractor = async (
             trialSession.startDate,
             FORMATS.MONTH_DAY_YEAR,
           ),
-          formattedDueDateWithDayOfWeek: formatDateString(
-            trialSession.startDate,
-            FORMATS.MONTH_DAY_YEAR_WITH_DAY_OF_WEEK,
-          ),
           formattedJudgeName,
           formattedServedDate: formatNow(FORMATS.MMDDYY),
           trialLocation: trialSession.trialLocation || '',

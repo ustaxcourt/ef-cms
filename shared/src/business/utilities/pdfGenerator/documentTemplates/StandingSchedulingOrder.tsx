@@ -7,7 +7,6 @@ import React from 'react';
 export type StandingSchedulingOrderTrialInfo = {
   chambersPhoneNumber: string;
   formattedDueDate: string;
-  formattedDueDateWithDayOfWeek: string;
   formattedJudgeName: string;
   formattedServedDate: string;
   trialLocation: string;
@@ -46,10 +45,7 @@ export const StandingSchedulingOrder = ({
         >
           <p>
             Pretrial Memorandum Due Date – no later than{' '}
-            <span className="text-bold">
-              {trialInfo.formattedDueDateWithDayOfWeek}
-            </span>
-            .
+            <span className="text-bold">{trialInfo.formattedDueDate}</span>.
           </p>
           <p>
             Please refer to the Notice of Assignment of Judge for more
@@ -76,15 +72,6 @@ export const StandingSchedulingOrder = ({
         </p>
 
         <p>
-          <span className="text-underline text-bold">Contact Information</span>.
-          The parties must provide the Court with current contact information.
-          If your phone number, email, or mailing address changes, inform the
-          Court right away by filing a Notice of Change of Address form,
-          available on the Court&apos;s website,{' '}
-          <a href="https://www.ustaxcourt.gov">www.ustaxcourt.gov</a>.
-        </p>
-
-        <p>
           <span className="text-underline text-bold">
             Electronic Filing (eFiling)
           </span>
@@ -99,6 +86,15 @@ export const StandingSchedulingOrder = ({
           . eFiling will remain available to parties during the trial session.
           For more information, see{' '}
           <a href="https://www.ustaxcourt.gov">www.ustaxcourt.gov</a>.
+        </p>
+
+        <p>
+          <span className="text-underline text-bold">Contact Information</span>.
+          The parties must provide the Court with current contact information.
+          If your phone number, email, or mailing address changes, inform the
+          Court right away by updating your information in DAWSON, or filing a
+          Notice of Change of Address form, available on the Court&apos;s
+          website, <a href="https://www.ustaxcourt.gov">www.ustaxcourt.gov</a>.
         </p>
 
         <p>
@@ -135,8 +131,8 @@ export const StandingSchedulingOrder = ({
           <a href="https://www.ustaxcourt.gov">www.ustaxcourt.gov</a>).{' '}
           <span className="text-bold">
             If you have not settled your case and you do not participate in
-            conference calls and pretrial conferences, the Judge may dismiss
-            your case and enter a decision against you.
+            conference calls and pretrial conferences scheduled by the Court,
+            the Judge may dismiss your case and enter a decision against you.
           </span>{' '}
           Any failures may also be considered in relation to sanctions against
           and disciplinary proceedings involving counsel. See Rule 202(a).
@@ -326,7 +322,7 @@ export const StandingSchedulingOrder = ({
                     . If a party has been unresponsive and has failed to
                     cooperate in preparing the case for trial or resolution or
                     to participate in preparing a Stipulation of Facts, the
-                    opposing party should file a Motion to Dismiss for Lack of
+                    opposing party may file a Motion to Dismiss for Lack of
                     Prosecution no later than{' '}
                   </span>
                   <DueDate formattedDueDate={trialInfo.formattedDueDate} />
@@ -360,7 +356,7 @@ export const StandingSchedulingOrder = ({
         <div style={{ pageBreakAfter: 'always' }}></div>
 
         <PretrialMemorandum
-          showTrialCalendarLabel={false}
+          isStandingSchedulingOrder
           trialInfo={{
             chambersPhoneNumber: trialInfo.chambersPhoneNumber,
             formattedJudgeName: trialInfo.formattedJudgeName,

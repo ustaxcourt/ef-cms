@@ -8,12 +8,54 @@ export type PretrialMemorandumTrialInfo = {
 };
 
 export type PretrialMemorandumParams = {
-  showTrialCalendarLabel?: boolean;
+  isStandingSchedulingOrder?: boolean;
   trialInfo: PretrialMemorandumTrialInfo;
 };
 
+const ATTORNEY_FIELD_LINE = '_'.repeat(35);
+
+const StandingSchedulingOrderAttorneyFields = ({
+  partyLabel,
+}: {
+  partyLabel: string;
+}) => (
+  <p
+    className="margin-top-0"
+    style={{
+      float: 'left',
+      lineHeight: '20px',
+      marginRight: '1%',
+      width: '49%',
+    }}
+  >
+    {[partyLabel, 'Tel No.', 'Email'].map(label => (
+      <React.Fragment key={label}>
+        {label}:
+        <br />
+        {ATTORNEY_FIELD_LINE}
+        <br />
+      </React.Fragment>
+    ))}
+  </p>
+);
+
+const SectionHeading = ({
+  children,
+  underlineColon,
+}: {
+  children: string;
+  underlineColon: boolean;
+}) =>
+  underlineColon ? (
+    <strong className="text-underline">{children}:</strong>
+  ) : (
+    <>
+      <strong className="text-underline">{children}</strong>:
+    </>
+  );
+
 export const PretrialMemorandum = ({
-  showTrialCalendarLabel = true,
+  isStandingSchedulingOrder = false,
   trialInfo,
 }: PretrialMemorandumParams) => {
   const {
@@ -25,7 +67,7 @@ export const PretrialMemorandum = ({
   return (
     <div>
       <p style={{ marginBottom: '20px', textAlign: 'right' }}>
-        {showTrialCalendarLabel && 'Trial Calendar: '}
+        {!isStandingSchedulingOrder && 'Trial Calendar: '}
         {formattedTrialLocation}
         <br />
         <span>Date: {formattedStartDate}</span>
@@ -51,26 +93,35 @@ export const PretrialMemorandum = ({
         <span className="text-bold text-underline">ATTORNEYS</span>:
       </p>
       <div style={{ marginBottom: '23px' }}>
-        <p
-          className="margin-top-0"
-          style={{ float: 'left', marginRight: '1%', width: '49%' }}
-        >
-          Petitioner: ___________________________________
-          <br />
-          Tel No.: _____________________________________
-          <br />
-          Email: ______________________________________
-        </p>
-        <p
-          className="margin-top-0"
-          style={{ float: 'left', marginRight: '1%', width: '49%' }}
-        >
-          Respondent: __________________________________
-          <br />
-          Tel No.: _____________________________________
-          <br />
-          Email: ______________________________________
-        </p>
+        {isStandingSchedulingOrder ? (
+          <>
+            <StandingSchedulingOrderAttorneyFields partyLabel="Petitioner" />
+            <StandingSchedulingOrderAttorneyFields partyLabel="Respondent" />
+          </>
+        ) : (
+          <>
+            <p
+              className="margin-top-0"
+              style={{ float: 'left', marginRight: '1%', width: '49%' }}
+            >
+              Petitioner: ___________________________________
+              <br />
+              Tel No.: _____________________________________
+              <br />
+              Email: ______________________________________
+            </p>
+            <p
+              className="margin-top-0"
+              style={{ float: 'left', marginRight: '1%', width: '49%' }}
+            >
+              Respondent: __________________________________
+              <br />
+              Tel No.: _____________________________________
+              <br />
+              Email: ______________________________________
+            </p>
+          </>
+        )}
         <div className="clear"></div>
       </div>
 
@@ -101,9 +152,10 @@ export const PretrialMemorandum = ({
         <span style={{ marginLeft: '30px' }}>Definite Trial________</span>
       </p>
       <p style={{ marginBottom: '30px' }}>
-        <strong className="text-underline">
-          CURRENT ESTIMATE OF TRIAL TIME:
-        </strong>
+        <SectionHeading underlineColon={!isStandingSchedulingOrder}>
+          CURRENT ESTIMATE OF TRIAL TIME
+        </SectionHeading>
+        {isStandingSchedulingOrder && ' '}
         __________________________________________hour(s)
       </p>
       <p style={{ marginBottom: '53px' }}>
@@ -112,9 +164,9 @@ export const PretrialMemorandum = ({
         (Title and brief description)
       </p>
       <p style={{ marginBottom: '2px' }}>
-        <strong className="text-underline">
-          STATUS OF STIPULATION OF FACTS:
-        </strong>
+        <SectionHeading underlineColon={!isStandingSchedulingOrder}>
+          STATUS OF STIPULATION OF FACTS
+        </SectionHeading>
       </p>
 
       <p className="margin-top-0" style={{ marginBottom: '45px' }}>
@@ -139,9 +191,9 @@ export const PretrialMemorandum = ({
       </p>
 
       <p style={{ marginBottom: '88px' }}>
-        <strong className="text-underline">
-          WITNESS(ES) YOU EXPECT TO CALL:
-        </strong>
+        <SectionHeading underlineColon={!isStandingSchedulingOrder}>
+          WITNESS(ES) YOU EXPECT TO CALL
+        </SectionHeading>
         <br />
         (Name and brief summary of expected testimony)
       </p>
@@ -153,9 +205,9 @@ export const PretrialMemorandum = ({
       </p>
 
       <p style={{ marginBottom: '91px' }}>
-        <strong className="text-underline">
-          BRIEF SYNOPSIS OF LEGAL AUTHORITIES:
-        </strong>
+        <SectionHeading underlineColon={!isStandingSchedulingOrder}>
+          BRIEF SYNOPSIS OF LEGAL AUTHORITIES
+        </SectionHeading>
         <br />
         (Attach separate pages, if necessary, to fully discuss your legal
         position)

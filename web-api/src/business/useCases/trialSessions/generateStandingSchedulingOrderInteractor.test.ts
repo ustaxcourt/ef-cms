@@ -49,7 +49,6 @@ describe('generateStandingSchedulingOrderInteractor', () => {
       trialInfo: {
         chambersPhoneNumber: '(202) 521-0810',
         formattedDueDate: 'May 18, 2026',
-        formattedDueDateWithDayOfWeek: 'Monday, May 18, 2026',
         formattedJudgeName: 'Judge Buch',
         formattedServedDate: expect.stringMatching(/^\d{2}\/\d{2}\/\d{2}$/),
         trialLocation: 'San Diego, California',
