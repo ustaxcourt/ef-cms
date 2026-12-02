@@ -6,7 +6,6 @@ import { updateReportingCalendarDeadlineDates } from '@web-api/persistence/postg
 
 describe('updateReportingCalendarDeadlineDates', () => {
   const pgUpdateTable = jest.mocked(pgUpdateTableMock);
-  const previousDueDate = '2027-03-21T04:00:00.000Z';
   const newDueDate = '2027-03-25T04:00:00.000Z';
   const trialSessionId = '6805d1ab-18d0-43ec-bafb-654e83405416';
 
@@ -14,11 +13,10 @@ describe('updateReportingCalendarDeadlineDates', () => {
     jest.clearAllMocks();
   });
 
-  it('should move only the deadlines this Reporting calendar created that are still on the previous due date for the given cases', async () => {
+  it('should move the deadlines this Reporting calendar created for the given cases, and reset their description', async () => {
     await updateReportingCalendarDeadlineDates({
       docketNumbers: ['101-26', '102-26'],
       newDueDate,
-      previousDueDate,
       trialSessionId,
     });
 
@@ -26,6 +24,7 @@ describe('updateReportingCalendarDeadlineDates', () => {
     expect(table).toBe('dwCaseDeadline');
     expect(values).toEqual({
       deadlineDate: calculateDate({ dateString: newDueDate }),
+      description: REPORTING_CALENDAR_DEADLINE_DESCRIPTION,
     });
 
     const conditions: unknown[][] = [];
@@ -39,8 +38,6 @@ describe('updateReportingCalendarDeadlineDates', () => {
     expect(conditions).toEqual([
       ['trialSessionId', '=', trialSessionId],
       ['docketNumber', 'in', ['101-26', '102-26']],
-      ['description', '=', REPORTING_CALENDAR_DEADLINE_DESCRIPTION],
-      ['deadlineDate', '=', calculateDate({ dateString: previousDueDate })],
     ]);
   });
 
@@ -48,7 +45,6 @@ describe('updateReportingCalendarDeadlineDates', () => {
     await updateReportingCalendarDeadlineDates({
       docketNumbers: [],
       newDueDate,
-      previousDueDate,
       trialSessionId,
     });
 
