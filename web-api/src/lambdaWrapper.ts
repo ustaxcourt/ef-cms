@@ -12,6 +12,7 @@ import {
   getUserFromAuthHeader,
   sendError,
 } from '@web-api/middleware/apiGatewayHelper';
+import { isPublicSiteRequest } from '@web-api/middleware/publicDataSanitizer';
 
 export const getHeaderOverride = (): Record<string, string> => {
   return {
@@ -53,6 +54,7 @@ export const lambdaWrapper = (
 
     const event = {
       headers: req.headers,
+      httpMethod: req.method,
       isTerminalUser,
       path: req.path,
       pathParameters: req.params,
@@ -64,13 +66,15 @@ export const lambdaWrapper = (
 
     let user: UnknownAuthUser = undefined;
     let authErrorResponse: ReturnType<typeof sendError> | undefined;
-    try {
-      user = getUserFromAuthHeader(event);
-    } catch (error) {
-      if (!(error instanceof UnauthorizedError)) {
-        throw error;
+    if (!isPublicSiteRequest(event)) {
+      try {
+        user = getUserFromAuthHeader(event);
+      } catch (error) {
+        if (!(error instanceof UnauthorizedError)) {
+          throw error;
+        }
+        authErrorResponse = sendError(error);
       }
-      authErrorResponse = sendError(error);
     }
 
     if (shouldMimicApiGatewayAsyncEndpoint) {
