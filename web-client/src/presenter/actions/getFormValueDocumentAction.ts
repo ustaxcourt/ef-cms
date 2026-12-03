@@ -13,7 +13,7 @@ export const getFormValueDocumentAction = ({
   applicationContext,
   get,
   props,
-}: ActionProps) => {
+}: ActionProps): { documentType: string; key: string; value: File } => {
   const { documentType, file } = props;
   const fileKey = getInitialFilingFileKey({
     applicationContext,

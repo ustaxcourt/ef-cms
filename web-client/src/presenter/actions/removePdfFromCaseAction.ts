@@ -13,7 +13,10 @@ export const removePdfFromCaseAction = ({
   applicationContext,
   get,
   store,
-}: ActionProps) => {
+}: ActionProps): {
+  caseDetail: Record<string, unknown>;
+  documentUploadMode: string;
+} => {
   const form = get(state.form);
   const docketEntryId = get(state.docketEntryId);
 

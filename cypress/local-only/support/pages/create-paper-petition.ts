@@ -45,7 +45,7 @@ export const fillInCreateCaseFromPaperForm = (
     requestForPlaceOfTrialFile: 'sample.pdf',
     stinFile: 'sample.pdf',
   },
-) => {
+): void => {
   const petitionerName = `${faker.person.firstName()} ${faker.person.lastName()}`;
   cy.get('#party-type').select('Petitioner');
   cy.get('#name').type(petitionerName);
@@ -154,7 +154,7 @@ export const replacePaperPetitionPdf = ({
   filePath: string;
   onConfirmModalOpen?: () => void;
   tabSelector: string;
-}) => {
+}): void => {
   cy.get(tabSelector).click();
   cy.get('[data-testid="remove-pdf"]').should('exist').click();
   // Petition opens ConfirmReplacePetitionModal (modal-button-confirm).
@@ -183,7 +183,7 @@ export const expectPaperPetitionPdfToRemainAfterLeavingTab = ({
 }: {
   awayTabSelector: string;
   tabSelector: string;
-}) => {
+}): void => {
   cy.get(awayTabSelector).click();
   cy.get(tabSelector).click();
   cy.get('[data-testid="remove-pdf"]').should('exist');

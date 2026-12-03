@@ -5,7 +5,10 @@ export const getDocumentSelectedForPreviewAction = ({
   applicationContext,
   get,
   props,
-}: ActionProps) => {
+}: ActionProps): {
+  documentInS3?: RawDocketEntry;
+  fileFromBrowserMemory?: File;
+} => {
   const { documentId } = props;
   const { docketEntries = [] } = get(state.form);
 

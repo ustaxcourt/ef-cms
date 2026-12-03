@@ -9,7 +9,7 @@ import { state } from '@web-client/presenter/app.cerebral';
 export const removePetitionFromFormDocumentsAction = ({
   get,
   store,
-}: ActionProps) => {
+}: ActionProps): void => {
   const documents = get(state.form.docketEntries);
   const updatedDocuments = documents.filter(
     ({ documentType }) => documentType !== 'Petition',
