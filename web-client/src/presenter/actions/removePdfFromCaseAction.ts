@@ -1,34 +1,59 @@
+import { getInitialFilingFileKey } from './getInitialFilingFileKey';
 import { state } from '@web-client/presenter/app.cerebral';
 
 /**
- * Removes a document from state.caseDetail
+ * Removes a document from state.form
  * @param {object} providers the providers object
- * @param {object} providers.get the cerebral get function
- * @returns {object} the new documentUploadMode
+ * @param {object} providers.applicationContext the application context
+ * @param {Function} providers.get the cerebral get function
+ * @param {object} providers.store the cerebral store object
+ * @returns {object} the updated caseDetail (from state.form) and documentUploadMode
  */
-export const removePdfFromCaseAction = ({ get }: ActionProps) => {
+export const removePdfFromCaseAction = ({
+  applicationContext,
+  get,
+  store,
+}: ActionProps) => {
   const form = get(state.form);
   const docketEntryId = get(state.docketEntryId);
 
   if (docketEntryId) {
-    (form.docketEntries || []).some((document, idx) => {
-      if (document.docketEntryId === docketEntryId) {
-        form.docketEntries.splice(idx, 1);
-        return true;
+    const docketEntries = form.docketEntries || [];
+    const matchingEntry = docketEntries.find(
+      document => document.docketEntryId === docketEntryId,
+    );
+
+    if (matchingEntry) {
+      const fileKey = getInitialFilingFileKey({
+        applicationContext,
+        caseDetailDocketEntries: get(state.caseDetail.docketEntries),
+        documentType: docketEntryId,
+        formDocketEntries: docketEntries,
+      });
+
+      store.set(
+        state.form.docketEntries,
+        docketEntries.filter(
+          document => document.docketEntryId !== docketEntryId,
+        ),
+      );
+
+      if (fileKey && fileKey !== docketEntryId) {
+        store.unset(state.form[fileKey]);
       }
-    });
+    }
   } else {
     const fileKeyToRemove = get(
       state.currentViewMetadata.documentSelectedForPreview,
     );
 
     if (fileKeyToRemove && typeof fileKeyToRemove === 'string') {
-      delete form[fileKeyToRemove];
+      store.unset(state.form[fileKeyToRemove]);
     }
   }
 
   return {
-    caseDetail: form,
+    caseDetail: get(state.form),
     documentUploadMode: 'scan',
   };
 };

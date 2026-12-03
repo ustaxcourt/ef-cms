@@ -1,25 +1,20 @@
 import { state } from '@web-client/presenter/app.cerebral';
 
 /**
- * removes the petition document from the form.docketEntries array for replacement
+ * Removes the petition document from form.docketEntries and clears form.petitionFile for replacement
  * @param {object} providers the providers object
  * @param {Function} providers.get the cerebral get function
- * @param {object} store the cerebral store object
- * @returns {void} sets the new state for form.docketEntries
+ * @param {object} providers.store the cerebral store object
  */
-
 export const removePetitionFromFormDocumentsAction = ({
   get,
   store,
 }: ActionProps) => {
   const documents = get(state.form.docketEntries);
+  const updatedDocuments = documents.filter(
+    ({ documentType }) => documentType !== 'Petition',
+  );
 
-  documents.some(({ documentType }, idx) => {
-    if (documentType === 'Petition') {
-      documents.splice(idx, 1);
-      return true;
-    }
-  });
-
-  store.set(state.form.docketEntries, documents);
+  store.unset(state.form.petitionFile);
+  store.set(state.form.docketEntries, updatedDocuments);
 };

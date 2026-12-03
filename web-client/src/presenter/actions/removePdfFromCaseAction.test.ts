@@ -38,6 +38,38 @@ describe('removePdfFromCaseAction', () => {
     ]);
   });
 
+  it('should clear the initial filing file when the removed docket entry is replaced', async () => {
+    const { INITIAL_DOCUMENT_TYPES } = applicationContext.getConstants();
+    const { state } = await runAction(removePdfFromCaseAction, {
+      modules: {
+        presenter,
+      },
+      state: {
+        caseDetail: {
+          docketEntries: [
+            {
+              docketEntryId: mockDocketEntryId,
+              eventCode: INITIAL_DOCUMENT_TYPES.stin.eventCode,
+            },
+          ],
+        },
+        docketEntryId: mockDocketEntryId,
+        form: {
+          docketEntries: [
+            {
+              docketEntryId: mockDocketEntryId,
+              eventCode: INITIAL_DOCUMENT_TYPES.stin.eventCode,
+            },
+          ],
+          stinFile: { name: 'replacement' },
+        },
+      },
+    });
+
+    expect(state.form.docketEntries).toEqual([]);
+    expect(state.form.stinFile).toBeUndefined();
+  });
+
   it('should return case detail docket entries unchanged if requested docketEntryId is not found within', async () => {
     const docketEntries = [
       {
