@@ -416,7 +416,7 @@ describe('run-cypress', () => {
     expect(dependencies.exit).toHaveBeenCalledWith(0);
   });
 
-  it('falls back to Chrome after repeated Edge launch failures in CI when browser is not explicitly provided', async () => {
+  it('does not switch from Edge after repeated launch failures in CI when browser is not explicitly provided', async () => {
     const dependencies = createDependencies();
     dependencies.env.CI = 'true';
     dependencies.cypressRunner.run
@@ -429,20 +429,19 @@ describe('run-cypress', () => {
         failures: 1,
         message:
           'There was an error reconnecting to the Chrome DevTools protocol. Please restart the browser.',
-      })
-      .mockResolvedValueOnce({
-        runs: [],
-        totalFailed: 0,
       });
-    dependencies.getCypressTestFileTimes.mockReturnValue({});
 
-    await runCypressWithTiming({
-      configFile: 'cypress.config.ts',
-      current: false,
-      dependencies,
-      outputFilePath: 'timings.json',
-      specs: 'example.cy.ts',
-    });
+    await expect(
+      runCypressWithTiming({
+        configFile: 'cypress.config.ts',
+        current: false,
+        dependencies,
+        outputFilePath: 'timings.json',
+        specs: 'example.cy.ts',
+      }),
+    ).rejects.toThrow(
+      'There was an error reconnecting to the Chrome DevTools protocol. Please restart the browser.',
+    );
 
     expect(dependencies.cypressRunner.run).toHaveBeenNthCalledWith(1, {
       browser: 'edge',
@@ -454,13 +453,9 @@ describe('run-cypress', () => {
       configFile: 'cypress.config.ts',
       spec: 'example.cy.ts',
     });
-    expect(dependencies.cypressRunner.run).toHaveBeenNthCalledWith(3, {
-      browser: 'chrome',
-      configFile: 'cypress.config.ts',
-      spec: 'example.cy.ts',
-    });
-    expect(dependencies.sleep).toHaveBeenCalledTimes(2);
-    expect(dependencies.exit).toHaveBeenCalledWith(0);
+    expect(dependencies.cypressRunner.run).toHaveBeenCalledTimes(2);
+    expect(dependencies.sleep).toHaveBeenCalledTimes(1);
+    expect(dependencies.exit).not.toHaveBeenCalled();
   });
 
   it('does not fall back to Chrome when the browser was explicitly provided', async () => {
@@ -522,6 +517,39 @@ describe('run-cypress', () => {
 
     expect(dependencies.cypressRunner.run).toHaveBeenCalledTimes(2);
     expect(dependencies.exit).toHaveBeenCalledWith(0);
+  });
+
+  it('retries when Cypress cannot get the browser WebSocket debugger URL', async () => {
+    const dependencies = createDependencies();
+    dependencies.env.CI = 'true';
+    dependencies.cypressRunner.run
+      .mockRejectedValueOnce(
+        new TypeError(
+          "Cannot read properties of undefined (reading 'getWebSocketDebuggerUrl')",
+        ),
+      )
+      .mockResolvedValueOnce({
+        runs: [],
+        totalFailed: 0,
+      });
+    dependencies.getCypressTestFileTimes.mockReturnValue({});
+
+    await runCypressWithTiming({
+      configFile: 'cypress.config.ts',
+      current: false,
+      dependencies,
+      outputFilePath: 'timings.json',
+    });
+
+    expect(dependencies.cypressRunner.run).toHaveBeenCalledTimes(2);
+    expect(dependencies.cypressRunner.run).toHaveBeenNthCalledWith(1, {
+      browser: 'edge',
+      configFile: 'cypress.config.ts',
+    });
+    expect(dependencies.cypressRunner.run).toHaveBeenNthCalledWith(2, {
+      browser: 'edge',
+      configFile: 'cypress.config.ts',
+    });
   });
 
   it('retries when Cypress throws a retryable non-Error browser launch value', async () => {
@@ -756,6 +784,40 @@ describe('run-cypress', () => {
       });
     });
 
+    it('retries a missing Cypress result using Edge only', async () => {
+      jest.spyOn(fs, 'existsSync').mockReturnValue(true);
+      const dependencies = createDependencies();
+      dependencies.env.CI = 'true';
+      dependencies.cypressRunner.run
+        .mockResolvedValueOnce({
+          failures: 1,
+          message: 'Could not find Cypress test run results',
+        })
+        .mockResolvedValueOnce({
+          runs: [],
+          totalFailed: 0,
+        });
+
+      await onSpecs({
+        current: false,
+        dependencies,
+        file: 'cypress/local-only/tests/integration/private-a.cy.ts',
+      });
+
+      expect(dependencies.cypressRunner.run).toHaveBeenNthCalledWith(1, {
+        browser: 'edge',
+        configFile: 'cypress.config.ts',
+        spec: 'cypress/local-only/tests/integration/private-a.cy.ts',
+      });
+      expect(dependencies.cypressRunner.run).toHaveBeenNthCalledWith(2, {
+        browser: 'edge',
+        configFile: 'cypress.config.ts',
+        spec: 'cypress/local-only/tests/integration/private-a.cy.ts',
+      });
+      expect(dependencies.cypressRunner.run).toHaveBeenCalledTimes(2);
+      expect(dependencies.sleep).toHaveBeenCalledTimes(1);
+    });
+
     it('calls runCypressWithTiming with public suite and browser', async () => {
       jest.spyOn(fs, 'existsSync').mockReturnValue(true);
       const dependencies = createDependencies();
@@ -852,6 +914,37 @@ describe('run-cypress', () => {
         browser: 'edge',
         configFile: 'cypress.config.ts',
       });
+    });
+
+    it('retries a missing Cypress result using Edge only', async () => {
+      const dependencies = createDependencies();
+      dependencies.env.CI = 'true';
+      dependencies.cypressRunner.run
+        .mockResolvedValueOnce({
+          failures: 1,
+          message: 'Could not find Cypress test run results',
+        })
+        .mockResolvedValueOnce({
+          runs: [],
+          totalFailed: 0,
+        });
+
+      await onSuite({
+        current: false,
+        cypressSuite: 'integration',
+        dependencies,
+      });
+
+      expect(dependencies.cypressRunner.run).toHaveBeenNthCalledWith(1, {
+        browser: 'edge',
+        configFile: 'cypress.config.ts',
+      });
+      expect(dependencies.cypressRunner.run).toHaveBeenNthCalledWith(2, {
+        browser: 'edge',
+        configFile: 'cypress.config.ts',
+      });
+      expect(dependencies.cypressRunner.run).toHaveBeenCalledTimes(2);
+      expect(dependencies.sleep).toHaveBeenCalledTimes(1);
     });
 
     it('calls runCypressWithTiming for the given public suite', async () => {
