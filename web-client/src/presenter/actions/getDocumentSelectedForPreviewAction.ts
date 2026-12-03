@@ -1,3 +1,4 @@
+import { getInitialFilingFileKey } from './getInitialFilingFileKey';
 import { state } from '@web-client/presenter/app.cerebral';
 
 export const getDocumentSelectedForPreviewAction = ({
@@ -9,6 +10,18 @@ export const getDocumentSelectedForPreviewAction = ({
   const { docketEntries = [] } = get(state.form);
 
   if (documentId) {
+    const fileKey = getInitialFilingFileKey({
+      applicationContext,
+      caseDetailDocketEntries: get(state.caseDetail.docketEntries),
+      documentType: documentId,
+      formDocketEntries: docketEntries,
+    });
+    const replacementFile = get(state.form[fileKey]);
+
+    if (replacementFile) {
+      return { fileFromBrowserMemory: replacementFile };
+    }
+
     const selectedDocument = docketEntries.find(
       docketEntry => docketEntry.docketEntryId === documentId,
     );
