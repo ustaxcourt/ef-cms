@@ -40,7 +40,22 @@ if [[ -z "$CI" ]] || [[ "$CI" == "false" ]]; then
     deploy_now_prompt="Please select an environment that already has image version ${tag}, "
     deploy_now_prompt+="or choose to build the image locally or exit."
     echo "$deploy_now_prompt"
-    options=("exp1" "exp2" "exp3" "exp4" "exp5" "exp6" "exp7" "exp8" "exp9" "test" "build locally now" "quit")
+    options=(
+      "exp1"
+      "exp2"
+      "exp3"
+      "exp4"
+      "exp5"
+      "exp6"
+      "exp7"
+      "exp8"
+      "exp9"
+      "dev"
+      "staging"
+      "test"
+      "build locally now"
+      "quit"
+    )
     select choice in "${options[@]}"; do
       [[ "$choice" == "quit" ]] && exit 0
       [[ "$choice" == "build locally now" ]] && break
