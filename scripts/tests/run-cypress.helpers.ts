@@ -70,6 +70,8 @@ const RETRYABLE_CYPRESS_LAUNCH_FAILURE_PATTERNS: RegExp[] = [
   /timed out waiting for the browser to connect/i,
   /browser.*failed to start/i,
   /error:\s*connect\s+econnrefused\s+127\.0\.0\.1:\d+/i,
+  /could not find cypress test run results/i,
+  /cannot read properties of undefined \(reading 'getWebSocketDebuggerUrl'\)/i,
 ];
 
 type BrowserLaunchAttempt = {
@@ -94,11 +96,9 @@ export const isRetryableCypressLaunchFailure = (message: string): boolean => {
 
 const getBrowserLaunchAttempts = ({
   browser,
-  browserWasExplicitlyProvided,
   isCi,
 }: {
   browser: string;
-  browserWasExplicitlyProvided: boolean;
   isCi: boolean;
 }): BrowserLaunchAttempt[] => {
   const attempts: BrowserLaunchAttempt[] = [
@@ -118,34 +118,22 @@ const getBrowserLaunchAttempts = ({
     waitBeforeMs: BROWSER_CONNECT_RETRY_DELAY_MS,
   });
 
-  if (!browserWasExplicitlyProvided && browser === 'edge') {
-    attempts.push({
-      browser: 'chrome',
-      description:
-        'falling back to chrome after repeated Edge connection failures',
-      waitBeforeMs: BROWSER_CONNECT_RETRY_DELAY_MS,
-    });
-  }
-
   return attempts;
 };
 
 const runCypressWithBrowserRetries = async ({
   browser,
-  browserWasExplicitlyProvided,
   configFile,
   dependencies,
   specs,
 }: {
   browser: string;
-  browserWasExplicitlyProvided: boolean;
   configFile: string;
   dependencies: RunCypressTestsWithTimingDependencies;
   specs?: string;
 }): Promise<CypressSuccessfulRunResult> => {
   const attempts = getBrowserLaunchAttempts({
     browser,
-    browserWasExplicitlyProvided,
     isCi: Boolean(dependencies.env.CI),
   });
   let lastError: Error = new Error(
@@ -320,16 +308,10 @@ export const onSpecs = async ({
     throw new Error(`No matching spec files found: ${file}`);
   }
   const determinedSuite = determineSuiteFromSpecs({ extantSpecs });
-  const determinedBrowser =
-    browser && browser.length > 0
-      ? browser
-      : determinedSuite.toLowerCase().includes('public')
-        ? 'chrome'
-        : 'edge';
   const determinedOutputFilePath =
     outputFilePath ?? path.join(os.tmpdir(), `${determinedSuite}-results.json`);
   return await runCypressWithTiming({
-    browserArg: determinedBrowser,
+    browserArg: browser,
     configFile: cypressSuites[determinedSuite].config,
     current,
     dependencies,
@@ -357,16 +339,10 @@ export const onSuite = async ({
   if (!(cypressSuite in cypressSuites)) {
     throw new Error(`Invalid suite: ${cypressSuite}`);
   }
-  const determinedBrowser =
-    browser && browser.length > 0
-      ? browser
-      : cypressSuite.toLowerCase().includes('public')
-        ? 'chrome'
-        : 'edge';
   const determinedOutputFilePath =
     outputFilePath ?? path.join(os.tmpdir(), `${cypressSuite}-results.json`);
   return await runCypressWithTiming({
-    browserArg: determinedBrowser,
+    browserArg: browser,
     configFile: cypressSuites[cypressSuite].config,
     current,
     dependencies,
@@ -469,18 +445,15 @@ export const runCypressWithTiming = async ({
   specs?: string;
 }): Promise<void> => {
   setEnvironmentVariables({ configFile, current, dependencies });
-  const browserWasExplicitlyProvided = !!browserArg && browserArg.length > 0;
-  let browser: string;
-
-  if (browserWasExplicitlyProvided) {
-    browser = browserArg;
-  } else {
-    browser = dependencies.dawson.isPublic ? 'chrome' : 'edge';
-  }
+  const browser =
+    browserArg && browserArg.length > 0
+      ? browserArg
+      : dependencies.dawson.isPublic
+        ? 'chrome'
+        : 'edge';
 
   const results = await runCypressWithBrowserRetries({
     browser,
-    browserWasExplicitlyProvided,
     configFile,
     dependencies,
     specs,
