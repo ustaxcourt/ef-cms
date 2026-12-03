@@ -1,0 +1,145 @@
+import { loginAsPetitionsClerk } from 'cypress/helpers/authentication/login-as-helpers';
+import { clickAndExpectDownloadedPdfToMatchFixture } from '../../../../helpers/file/expect-downloaded-pdf';
+import { goToCase } from '../../../../helpers/caseDetail/go-to-case';
+import { getCreateACaseButton } from '../../../support/pages/document-qc';
+import {
+  expectPaperPetitionPdfToRemainAfterLeavingTab,
+  fillInCreateCaseFromPaperForm,
+  postPaperPetition,
+  replacePaperPetitionPdf,
+} from '../../../support/pages/create-paper-petition';
+
+const originalFiles = {
+  petitionFile: 'paper-petition/document-1.pdf',
+  stinFile: 'paper-petition/document-2.pdf',
+  attachmentToPetitionFile: 'paper-petition/document-3.pdf',
+  requestForPlaceOfTrialFile: 'paper-petition/document-4.pdf',
+};
+
+const petitionTab = '[data-testid="tabButton-Petition"]';
+const stinTab = '[data-testid="Statement of Taxpayer Identification"]';
+const attachmentTab = '[data-testid="Attachment to Petition"]';
+
+describe('Petitions clerk replaces paper petition PDFs before service', () => {
+  beforeEach(() => {
+    cy.on('uncaught:exception', err => {
+      if (err.message.includes('Scanner interface has not been initialized')) {
+        return false;
+      }
+    });
+  });
+
+  it('should save the replacement PDFs, show them on review, and serve them', () => {
+    loginAsPetitionsClerk();
+    cy.visit('/document-qc');
+    getCreateACaseButton().click();
+    fillInCreateCaseFromPaperForm(undefined, originalFiles);
+
+    cy.get('[data-testid="icon-petitionFile"]').should('be.visible');
+    cy.get('[data-testid="icon-stinFile"]').should('be.visible');
+    cy.get('[data-testid="icon-attachmentToPetitionFile"]').should(
+      'be.visible',
+    );
+    cy.get('[data-testid="icon-requestForPlaceOfTrialFile"]').should(
+      'be.visible',
+    );
+
+    postPaperPetition().then(({ docketNumber }) => {
+      cy.get('[data-testid="petitionFileButton"]').should('be.visible');
+      cy.get('[data-testid="stinFileDisplay"]').should('be.visible');
+      cy.get('[data-testid="stinFileDisplay"]').should('not.be.enabled');
+      cy.get('[data-testid="attachmentToPetitionFileButton"]').should(
+        'be.visible',
+      );
+      cy.get('[data-testid="requestForPlaceOfTrialFileButton"]').should(
+        'be.visible',
+      );
+
+      cy.get('#attachments-card').find('a').click();
+      cy.get('[data-testid="petition-qc-page-heading"]').should('exist');
+      cy.get('[data-testid="remove-pdf"]').should('exist');
+
+      replacePaperPetitionPdf({
+        filePath: 'paper-petition/document-7.pdf',
+        tabSelector: petitionTab,
+      });
+      cy.get('[data-testid="icon-Petition"]').should('be.visible');
+      expectPaperPetitionPdfToRemainAfterLeavingTab({
+        awayTabSelector: stinTab,
+        tabSelector: petitionTab,
+      });
+
+      replacePaperPetitionPdf({
+        filePath: 'paper-petition/document-8.pdf',
+        tabSelector: stinTab,
+      });
+      cy.get(
+        '[data-testid="icon-Statement of Taxpayer Identification"]',
+      ).should('be.visible');
+      expectPaperPetitionPdfToRemainAfterLeavingTab({
+        awayTabSelector: petitionTab,
+        tabSelector: stinTab,
+      });
+
+      replacePaperPetitionPdf({
+        filePath: 'paper-petition/document-9.pdf',
+        tabSelector: attachmentTab,
+      });
+      cy.get('[data-testid="icon-Attachment to Petition"]').should(
+        'be.visible',
+      );
+      expectPaperPetitionPdfToRemainAfterLeavingTab({
+        awayTabSelector: stinTab,
+        tabSelector: attachmentTab,
+      });
+
+      cy.get('[data-testid="submit-case"]').click();
+      cy.contains('h1', 'Review and Serve Petition').should('exist');
+      cy.window().then(win => {
+        cy.stub(win, 'open').as('windowOpen');
+      });
+
+      clickAndExpectDownloadedPdfToMatchFixture({
+        click: () => {
+          cy.get('[data-testid="petitionFileButton"]').click();
+        },
+        fixturePath: 'paper-petition/document-7.pdf',
+        request: 'download-policy-url',
+      });
+      clickAndExpectDownloadedPdfToMatchFixture({
+        click: () => {
+          cy.get('[data-testid="attachmentToPetitionFileButton"]').click();
+        },
+        fixturePath: 'paper-petition/document-9.pdf',
+        request: 'download-policy-url',
+      });
+
+      cy.url().then(reviewUrl => {
+        cy.visit(`/case-detail/${docketNumber}/petition-qc`);
+        cy.get('[data-testid="petition-qc-page-heading"]').should('exist');
+        cy.get('[data-testid="remove-pdf"]').should('exist');
+        clickAndExpectDownloadedPdfToMatchFixture({
+          click: () => {
+            cy.get(stinTab).click();
+          },
+          fixturePath: 'paper-petition/document-8.pdf',
+          request: 'document-download-url',
+        });
+        cy.visit(reviewUrl);
+      });
+      cy.contains('h1', 'Review and Serve Petition').should('exist');
+
+      cy.get('[data-testid="serve-case-to-irs"]').click();
+      cy.get('[data-testid="modal-confirm"]').click();
+      cy.get(
+        '[data-testid="done-viewing-paper-petition-receipt-button"]',
+      ).click();
+      cy.get('.usa-alert__text').should('have.text', 'Petition served to IRS.');
+
+      goToCase(docketNumber);
+      cy.get('[data-testid="document-viewer-link-P"]').should('be.visible');
+      cy.get('[data-testid="document-viewer-link-ATP"]').should('be.visible');
+      cy.get('[data-testid="document-viewer-link-RQT"]').should('be.visible');
+    });
+  });
+});
