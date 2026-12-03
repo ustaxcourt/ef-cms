@@ -1,4 +1,5 @@
 import { loginAsPetitionsClerk } from 'cypress/helpers/authentication/login-as-helpers';
+import { checkA11y } from '../../../support/generalCommands/checkA11y';
 import { clickAndExpectDownloadedPdfToMatchFixture } from '../../../../helpers/file/expect-downloaded-pdf';
 import { goToCase } from '../../../../helpers/caseDetail/go-to-case';
 import { getCreateACaseButton } from '../../../support/pages/document-qc';
@@ -45,6 +46,7 @@ describe('Petitions clerk replaces paper petition PDFs before service', () => {
     cy.get('[data-testid="icon-requestForPlaceOfTrialFile"]').should(
       'be.visible',
     );
+    checkA11y();
 
     postPaperPetition().then(({ docketNumber }) => {
       cy.get('[data-testid="petitionFileButton"]').should('be.visible');
@@ -70,9 +72,11 @@ describe('Petitions clerk replaces paper petition PDFs before service', () => {
         awayTabSelector: stinTab,
         tabSelector: petitionTab,
       });
+      checkA11y();
 
       replacePaperPetitionPdf({
         filePath: 'paper-petition/document-8.pdf',
+        onConfirmModalOpen: checkA11y,
         tabSelector: stinTab,
       });
       cy.get(
@@ -82,6 +86,7 @@ describe('Petitions clerk replaces paper petition PDFs before service', () => {
         awayTabSelector: petitionTab,
         tabSelector: stinTab,
       });
+      checkA11y();
 
       replacePaperPetitionPdf({
         filePath: 'paper-petition/document-9.pdf',
@@ -94,9 +99,11 @@ describe('Petitions clerk replaces paper petition PDFs before service', () => {
         awayTabSelector: stinTab,
         tabSelector: attachmentTab,
       });
+      checkA11y();
 
       cy.get('[data-testid="submit-case"]').click();
       cy.contains('h1', 'Review and Serve Petition').should('exist');
+      checkA11y();
       cy.window().then(win => {
         cy.stub(win, 'open').as('windowOpen');
       });
@@ -162,6 +169,7 @@ describe('Petitions clerk replaces paper petition PDFs before service', () => {
       awayTabSelector: startCaseStinTab,
       tabSelector: startCasePetitionTab,
     });
+    checkA11y();
 
     postPaperPetition();
     cy.contains('h1', 'Review and Serve Petition').should('exist');

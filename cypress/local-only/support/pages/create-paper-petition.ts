@@ -148,15 +148,23 @@ export const fillInCreateCaseFromPaperForm = (
 
 export const replacePaperPetitionPdf = ({
   filePath,
+  onConfirmModalOpen,
   tabSelector,
 }: {
   filePath: string;
+  onConfirmModalOpen?: () => void;
   tabSelector: string;
 }) => {
   cy.get(tabSelector).click();
   cy.get('[data-testid="remove-pdf"]').should('exist').click();
   // Petition opens ConfirmReplacePetitionModal (modal-button-confirm).
   // Every other document opens ConfirmDeletePDFModal (modal-confirm).
+  cy.get(
+    '[data-testid="modal-button-confirm"], [data-testid="modal-confirm"]',
+  ).should('be.visible');
+  if (onConfirmModalOpen) {
+    onConfirmModalOpen();
+  }
   cy.get(
     '[data-testid="modal-button-confirm"], [data-testid="modal-confirm"]',
   ).click();
