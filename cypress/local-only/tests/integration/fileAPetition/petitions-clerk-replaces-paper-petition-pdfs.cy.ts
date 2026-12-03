@@ -19,6 +19,8 @@ const originalFiles = {
 const petitionTab = '[data-testid="tabButton-Petition"]';
 const stinTab = '[data-testid="Statement of Taxpayer Identification"]';
 const attachmentTab = '[data-testid="Attachment to Petition"]';
+const startCasePetitionTab = '[data-testid="tabButton-petitionFile"]';
+const startCaseStinTab = '[data-testid="tabButton-stinFile"]';
 
 describe('Petitions clerk replaces paper petition PDFs before service', () => {
   beforeEach(() => {
@@ -140,6 +142,39 @@ describe('Petitions clerk replaces paper petition PDFs before service', () => {
       cy.get('[data-testid="document-viewer-link-P"]').should('be.visible');
       cy.get('[data-testid="document-viewer-link-ATP"]').should('be.visible');
       cy.get('[data-testid="document-viewer-link-RQT"]').should('be.visible');
+    });
+  });
+
+  it('should show the replacement petition PDF on review when the petition is replaced before the case is created', () => {
+    loginAsPetitionsClerk();
+    cy.visit('/document-qc');
+    getCreateACaseButton().click();
+    fillInCreateCaseFromPaperForm(undefined, originalFiles);
+
+    cy.get('[data-testid="icon-petitionFile"]').should('be.visible');
+
+    replacePaperPetitionPdf({
+      filePath: 'paper-petition/document-7.pdf',
+      tabSelector: startCasePetitionTab,
+    });
+    cy.get('[data-testid="icon-petitionFile"]').should('be.visible');
+    expectPaperPetitionPdfToRemainAfterLeavingTab({
+      awayTabSelector: startCaseStinTab,
+      tabSelector: startCasePetitionTab,
+    });
+
+    postPaperPetition();
+    cy.contains('h1', 'Review and Serve Petition').should('exist');
+    cy.window().then(win => {
+      cy.stub(win, 'open').as('windowOpen');
+    });
+
+    clickAndExpectDownloadedPdfToMatchFixture({
+      click: () => {
+        cy.get('[data-testid="petitionFileButton"]').click();
+      },
+      fixturePath: 'paper-petition/document-7.pdf',
+      request: 'download-policy-url',
     });
   });
 });
