@@ -78,6 +78,14 @@ export const getDownloadPolicyUrlInteractor = async (
       typeof rawDocumentVisibilityChangeDate === 'string'
         ? rawDocumentVisibilityChangeDate
         : '';
+    const rawMotionVisibilityChangeDate =
+      featureFlags[
+        ALLOWLIST_FEATURE_FLAGS.MOTION_VISIBILITY_POLICY_CHANGE_DATE.key
+      ];
+    const motionVisibilityChangeDate: string =
+      typeof rawMotionVisibilityChangeDate === 'string'
+        ? rawMotionVisibilityChangeDate
+        : '';
 
     if (
       !DocketEntry.isDownloadable(docketEntryEntity, {
@@ -85,6 +93,7 @@ export const getDownloadPolicyUrlInteractor = async (
         rawCase: caseData,
         user: authorizedUser,
         visibilityChangeDate: documentVisibilityChangeDate,
+        motionVisibilityChangeDate,
       })
     ) {
       throw new UnauthorizedError(UNAUTHORIZED_DOCUMENT_MESSAGE);

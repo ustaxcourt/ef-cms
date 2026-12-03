@@ -17,6 +17,8 @@ describe('FeatureFlagResponseDTO', () => {
       [ALLOWLIST_FEATURE_FLAGS.E_CONSENT_FIELDS_ENABLED_FEATURE_FLAG.key]: true,
       [ALLOWLIST_FEATURE_FLAGS.RESTRICTED_EVENT_CODES.key]: ['A', 'B'],
       [ALLOWLIST_FEATURE_FLAGS.DOCUMENT_VISIBILITY_POLICY_CHANGE_DATE.key]: '',
+      [ALLOWLIST_FEATURE_FLAGS.MOTION_VISIBILITY_POLICY_CHANGE_DATE.key]:
+        '2024-01-01T00:00:00.000Z',
     });
 
     expect(dto.isValid()).toBe(true);
@@ -29,6 +31,7 @@ describe('FeatureFlagResponseDTO', () => {
       [ALLOWLIST_FEATURE_FLAGS.CHIEF_JUDGE_NAME.key]: false,
       [ALLOWLIST_FEATURE_FLAGS.DOCUMENT_VISIBILITY_POLICY_CHANGE_DATE.key]:
         false,
+      [ALLOWLIST_FEATURE_FLAGS.MOTION_VISIBILITY_POLICY_CHANGE_DATE.key]: false,
       [ALLOWLIST_FEATURE_FLAGS.RESTRICTED_EVENT_CODES.key]: false,
     });
 
@@ -56,6 +59,7 @@ describe('FeatureFlagResponseDTO', () => {
     const dto = new FeatureFlagResponseDTO({
       [ALLOWLIST_FEATURE_FLAGS.AWS_BATCH_ZIPPER_MINIMUM_COUNT.key]: '25',
       [ALLOWLIST_FEATURE_FLAGS.RESTRICTED_EVENT_CODES.key]: ['A', 1],
+      [ALLOWLIST_FEATURE_FLAGS.MOTION_VISIBILITY_POLICY_CHANGE_DATE.key]: 25,
     });
 
     expect(dto.isValid()).toBe(false);
@@ -64,6 +68,8 @@ describe('FeatureFlagResponseDTO', () => {
         [ALLOWLIST_FEATURE_FLAGS.AWS_BATCH_ZIPPER_MINIMUM_COUNT.key]:
           expect.any(String),
         [ALLOWLIST_FEATURE_FLAGS.RESTRICTED_EVENT_CODES.key]:
+          expect.any(String),
+        [ALLOWLIST_FEATURE_FLAGS.MOTION_VISIBILITY_POLICY_CHANGE_DATE.key]:
           expect.any(String),
       }),
     );

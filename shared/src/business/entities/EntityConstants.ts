@@ -12,7 +12,11 @@ import {
 } from 'lodash';
 import { COURT_ISSUED_EVENTS } from '@shared/business/entities/docketEntry/courtIssuedEventCodes';
 import { EXTERNAL_FILING_EVENTS } from '@shared/business/entities/docketEntry/externalFilingEvents';
-import { INTERNAL_FILING_EVENTS } from '@shared/business/entities/docketEntry/internalFilingEvents';
+import { ProcessPaymentResponse } from 'node_modules/@ustaxcourt/payment-portal/dist';
+import {
+  INTERNAL_FILING_EVENTS,
+  InternalFilingEvent,
+} from '@shared/business/entities/docketEntry/internalFilingEvents';
 
 export const STATE_KEYS = {
   DOCKET_RECORD_TABLE_SORT: 'DOCKET_RECORD_TABLE_SORT',
@@ -176,6 +180,9 @@ export const ALLOWLIST_FEATURE_FLAGS = {
   },
   ENABLE_PAYMENT_PORTAL_INTEGRATION: {
     key: 'enable-payment-portal-integration',
+  },
+  MOTION_VISIBILITY_POLICY_CHANGE_DATE: {
+    key: 'motion-visibility-policy-change-date',
   },
   NEW_TRIAL_CITIES: {
     key: 'new-trial-cities',
@@ -696,6 +703,8 @@ export const POLICY_DATE_IMPACTED_EVENTCODES = [
   'SUPM',
 ];
 
+export const PUBLIC_SUPPORTING_EVENT_CODES_FOR_MOTIONS = ['BRF', 'MISP'];
+
 export const SCENARIOS = [
   'Standard',
   'Nonstandard A',
@@ -1075,18 +1084,24 @@ export const SYSTEM_GENERATED_DOCUMENT_TYPES = {
   ...AUTO_GENERATED_DEADLINE_DOCUMENT_TYPES_WITH_NAMES,
 };
 
-export const INTERNAL_DOCUMENT_TYPES_AND_NOTR = [
-  ...INTERNAL_DOCUMENTS_ARRAY.map(doc => ({
+export type InternalDocketEntryEditDocumentType = Pick<
+  InternalFilingEvent,
+  'documentTitle' | 'documentType' | 'eventCode'
+> &
+  Partial<InternalFilingEvent> & {
+    label: string;
+    value: string;
+  };
+
+export const INTERNAL_DOCKET_ENTRY_EDIT_FORM_DOCUMENT_TYPES: InternalDocketEntryEditDocumentType[] =
+  [
+    ...INTERNAL_DOCUMENTS_ARRAY,
+    SYSTEM_GENERATED_DOCUMENT_TYPES.noticeOfReceiptOfPetition,
+  ].map(doc => ({
     ...doc,
     label: doc.documentType,
     value: doc.eventCode,
-  })),
-  {
-    ...SYSTEM_GENERATED_DOCUMENT_TYPES.noticeOfReceiptOfPetition,
-    label:
-      SYSTEM_GENERATED_DOCUMENT_TYPES.noticeOfReceiptOfPetition.documentType,
-  },
-];
+  }));
 
 export const AUTO_GENERATED_DEADLINE_DOCUMENT_TYPES = flatten(
   Object.values(AUTO_GENERATED_DEADLINE_DOCUMENT_TYPES_WITH_NAMES),
@@ -2422,3 +2437,17 @@ export const GRAPH_COLORS = {
   DARK_RED: '#B50909',
   GREEN: '#2E8540',
 };
+
+type PaymentMethod = NonNullable<
+  ProcessPaymentResponse['transactions'][number]['paymentMethod']
+>;
+
+export const DEFAULT_PAYMENT_DECLINED_MESSAGES: Record<PaymentMethod, string> =
+  {
+    ACH: 'ACH payment failed',
+    'Credit/Debit Card': 'Credit card payment failed',
+    PayPal: 'PayPal payment failed',
+  };
+
+export const DEFAULT_PAYMENT_FAILED_MESSAGE =
+  'Something went wrong when paying the filing fee';

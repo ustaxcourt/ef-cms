@@ -64,10 +64,17 @@ export const getPublicDownloadPolicyUrlInteractor = async (
     featureFlags[
       ALLOWLIST_FEATURE_FLAGS.DOCUMENT_VISIBILITY_POLICY_CHANGE_DATE.key
     ];
-
   const documentVisibilityChangeDate: string =
     typeof rawDocumentVisibilityChangeDate === 'string'
       ? rawDocumentVisibilityChangeDate
+      : '';
+  const rawMotionVisibilityChangeDate =
+    featureFlags[
+      ALLOWLIST_FEATURE_FLAGS.MOTION_VISIBILITY_POLICY_CHANGE_DATE.key
+    ];
+  const motionVisibilityChangeDate: string =
+    typeof rawMotionVisibilityChangeDate === 'string'
+      ? rawMotionVisibilityChangeDate
       : '';
 
   if (
@@ -81,6 +88,7 @@ export const getPublicDownloadPolicyUrlInteractor = async (
         name: '',
       },
       visibilityChangeDate: documentVisibilityChangeDate,
+      motionVisibilityChangeDate,
     })
   ) {
     throw new UnauthorizedError('Unauthorized to access private document');
