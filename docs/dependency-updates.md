@@ -65,6 +65,8 @@ This command informs us of known security vulnerabilities. If transitive depende
 
 > **Why am I seeing 20 moderate severity vulnerabilities for `minimatch`, `jest`, `babel-jest`, `nodemon`, and `@ustaxcourt/payment-portal`?**
 > They all trace back to one advisory: `minimatch` >=7.0.0 <11.0.1 has a potential denial of service via globparts amplification ([GHSA-g3hv-75wg-m249](https://github.com/advisories/GHSA-g3hv-75wg-m249)). As of 11/19/2026 there is no patched 10.x release (latest is **10.2.6**), and the packages that pull it in still require `minimatch` 10: `test-exclude@8.0.0` (via `babel-plugin-istanbul` → `babel-jest`/`jest`) requires `^10.2.2`, and `nodemon@3.1.14` (via the payment-portal test server) requires `^10.2.1`. Forcing `minimatch` 11 with an override would be a major-version jump those packages haven't been tested against. Everything affected is dev and test tooling that only matches globs from our own configuration, and `npm ls minimatch --omit=dev` shows no affected versions in production dependencies. Each rotation, check whether `minimatch` 10.x gets a patch or `test-exclude`/`nodemon` move to `minimatch` 11.
+>
+> **As of 12/02/2026:** Resolved via scoped overrides in `package.json` (`minimatch@>=5` → `11.0.8` with `brace-expansion@5` → `5.0.12`, while keeping `minimatch@3` → `3.1.5` with `brace-expansion@1` → `1.1.22` for ESLint plugins). `npm audit` no longer reports `minimatch` vulnerabilities.
 
 #### 1.3 Approve or deny scripts as needed
 
@@ -645,6 +647,11 @@ Use the latest compatible `@types/node` release within Node’s major version. T
 
 - Ensure the pinned version of ts-node globally installed in `web-api/terraform/modules/batch/docker-image/Dockerfile` matches the project-wide version.
 
+### cross-spawn and zod overrides
+**Override Versions: cross-spawn 7.1.0, zod 4.6.7**
+
+- On 12/03/2026 we added root `package.json` `overrides` for `cross-spawn` and `zod` to resolve `npm audit` vulnerabilities in transitive dependencies.
+
 ### Commander override for s3rver
 **Current Installed Version: 12.1.0 (Override Version, see notes below)**
 
@@ -667,7 +674,7 @@ error: too many arguments. Expected 0 arguments but got 2.
 - July 13, 2026: it was decided to no longer update these packages outside of a vulnerability, due to the reasons above. Seeing as these packages are mostly CSS, it is unlikely any vulnerabilities will come up.
 
 ### minimatch, a 3rd party dependency of several of our packages
-**Installed Versions: <10.0.0**
+**Installed Versions: 3.1.5 and 11.0.8**
 - A high severity vulnerability was found affecting all minimatch versions below 10.2.2 outlined [here](https://github.com/advisories/GHSA-3ppc-4f35-3m26). This significantly increased the number of vulnerabilities counted when running npm i
 - minimatch is a dependency for glob which is a dependency of a handful of packages in our code base. The full list can be found by running:
 ```bash
@@ -679,6 +686,7 @@ error: too many arguments. Expected 0 arguments but got 2.
 - As of June 25, 2026: minimatch 10.2.5 is the latest. Still blocked since upstream packages have not yet migrated to minimatch 10.x.
 - July 13, 2026: An earlier note incorrectly stated that `npm audit` no longer reported this vulnerability.
 - As of July 27, 2026: `npm audit` still flags `minimatch` 2.0.0–10.0.2 (high) via the `brace-expansion` advisory ([GHSA-7r86-64r9-qc3w](https://github.com/advisories/GHSA-7r86-64r9-qc3w), DoS via unbounded expansion length). A `brace-expansion` override above 5.0.7 clears most of the cascade through `minimatch`, `glob`, and the Jest/Babel/ESLint dependency trees. Upstream packages migrating to minimatch 10.x remains the long-term fix.
+- As of 12/02/2026: Scoped overrides resolve `minimatch@>=5` requests to **11.0.8** (with `brace-expansion@5` → **5.0.12**), clearing [GHSA-g3hv-75wg-m249](https://github.com/advisories/GHSA-g3hv-75wg-m249) (`>=7.0.0 <11.0.1`). Consumers that request 3.x, including ESLint and its React and accessibility plugins, stay on **3.1.5** with `brace-expansion@1` → **1.1.22** because those plugins depend on the callable CommonJS export from minimatch 3.x. `npm audit` reports 0 `minimatch`/`brace-expansion` vulnerabilities. Revisit the overrides once upstream consumers support minimatch 11.
 
 ### eslint and @eslint/js
 **Installed Versions:**
@@ -791,10 +799,11 @@ The issue is with Jest. Jest doesn't work with mjs, so in our config we need to 
 - As of 10/13/2026: upgraded from 7.2.0 to **8.0.0**. The API is unchanged, but v8 compares colors with a new metric (OKLab/HyAB instead of YIQ), so pixel-difference counts differ from v7 at the same `threshold`. If visual PDF tests start failing right after a pixelmatch upgrade, compare against the previous version before re-baselining the expected images.
 
 ### stylelint
-**Installed Version: 17.16.0**
+**Installed Version: 18.1.0**
 
 - As of 11/03/2026, the next major version of `stylelint` `18.0.0` is available. `stylelint-config-standard` has an update to `41.0.0` that lists the new version of `stylelint` as a peer dependency, however, `stylelint-config-standard-scss` still lists version `17` as a peer, so they upgrade needs to wait until this package is updated as well. It appears to be updated often so we shouldn't have to wait too long. `stylelint-config-idiomatic-order` does not receive frequent updates, but it does not list a specific version of `stylelint` as a peer, so it shouldn't block the upgrade.
 - As of 11/09/2026: `stylelint` **18.0.0** is available. Still blocked — `stylelint-config-standard-scss@17.0.0` still peers `stylelint ^17.0.0`. Held at **17.16.0**.
+- As of 12/01/2026: Unblocked. `stylelint-config-standard-scss@18.0.0` supports `stylelint` 18, so we upgraded to `stylelint` **18.1.0**, `stylelint-config-standard` **41.1.0**, and `stylelint-config-standard-scss` **18.0.0**, and removed `stylelint` and `stylelint-config-standard` from the `caveats` array in `scripts/npm/upgrade-npm-packages.ts`. We also removed the redundant `'stylelint-config-recommended'` entry from `extends` in `stylelint.config.js` because placing it after `'stylelint-config-standard-scss'` re-enabled `value-no-invalid` from `stylelint-config-recommended@19.0.0`.
 
 ## Troubleshooting
 
