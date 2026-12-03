@@ -27,7 +27,7 @@ import { petitionsClerkQcsAndServesElectronicCase } from 'cypress/helpers/docume
 import { DocketEntry } from '@shared/business/entities/DocketEntry';
 import { DEFAULT_PAYMENT_DECLINED_MESSAGES } from '@shared/business/entities/EntityConstants';
 
-describe('Pay Filing Fee Through pay.gov', () => {
+describe('Pay Filing Fee Through pay.gov', { testIsolation: true }, () => {
   const VALID_FILE = 'sample.pdf';
 
   before(skipUnlessPaymentPortalIntegrationEnabled);
