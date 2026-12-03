@@ -62,6 +62,7 @@ Cypress.Commands.add('capturePublicPageNetworkTraffic', () => {
           capturedNetworkPayloads.push({
             url: req.url,
             method: req.method,
+            statusCode: res.statusCode,
             requestBody: req.body,
             responseBody: res.body,
             requestHeaders: req.headers,
