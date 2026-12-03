@@ -1,3 +1,5 @@
+import type { PublicDataValidationResult } from '../../../../helpers/cypressTasks/network/assertCorrectNetworkData';
+
 describe('Public user verifies not found error pages are displayed', function () {
   describe('case detail', () => {
     it('should display the not found error page when routing to a case that does not exist', () => {
@@ -16,7 +18,7 @@ describe('Public user verifies not found error pages are displayed', function ()
     const publicApiBaseUrl = 'http://localhost:4001';
 
     it('accepts the expected not-found response for public case endpoints', () => {
-      cy.task('assertCorrectNetworkData', [
+      cy.task<PublicDataValidationResult>('assertCorrectNetworkData', [
         {
           method: 'GET',
           responseBody: expectedMessage,
@@ -36,7 +38,7 @@ describe('Public user verifies not found error pages are displayed', function ()
     });
 
     it('rejects unexpected public case not-found response messages', () => {
-      cy.task('assertCorrectNetworkData', [
+      cy.task<PublicDataValidationResult>('assertCorrectNetworkData', [
         {
           method: 'GET',
           responseBody: 'The case was not found.',
@@ -53,7 +55,7 @@ describe('Public user verifies not found error pages are displayed', function ()
     });
 
     it('does not exempt other 404 endpoints or request methods', () => {
-      cy.task('assertCorrectNetworkData', [
+      cy.task<PublicDataValidationResult>('assertCorrectNetworkData', [
         {
           method: 'POST',
           responseBody: {
@@ -83,7 +85,7 @@ describe('Public user verifies not found error pages are displayed', function ()
     });
 
     it('continues to reject restricted fields in a not-found response', () => {
-      cy.task('assertCorrectNetworkData', [
+      cy.task<PublicDataValidationResult>('assertCorrectNetworkData', [
         {
           method: 'GET',
           responseBody: {
@@ -108,7 +110,7 @@ describe('Public user verifies not found error pages are displayed', function ()
     });
 
     it('continues to validate other non-successful response statuses', () => {
-      cy.task('assertCorrectNetworkData', [
+      cy.task<PublicDataValidationResult>('assertCorrectNetworkData', [
         {
           method: 'GET',
           responseBody: {
