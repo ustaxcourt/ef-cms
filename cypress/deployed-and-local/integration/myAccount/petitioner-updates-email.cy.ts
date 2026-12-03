@@ -19,7 +19,7 @@ import { v4 } from 'uuid';
 import { verifyPetitionerAccount } from '../../../helpers/authentication/verify-petitioner-account';
 import { goToCase } from '../../../helpers/caseDetail/go-to-case';
 
-describe('Petitioner Updates e-mail', () => {
+describe('Petitioner Updates e-mail', { testIsolation: true }, () => {
   beforeEach(() => {
     Cypress.session.clearCurrentSessionData();
   });

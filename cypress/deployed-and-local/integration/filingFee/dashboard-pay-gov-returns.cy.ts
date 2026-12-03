@@ -185,7 +185,7 @@ const dashboardPaymentReturnScenarios: DashboardPaymentReturnScenario[] = [
   },
 ];
 
-describe('My Cases pay.gov return flows', () => {
+describe('My Cases pay.gov return flows', { testIsolation: true }, () => {
   before(skipUnlessPaymentPortalIntegrationEnabled);
 
   it('should open the payment portal from Pay now before completing payment', () => {
