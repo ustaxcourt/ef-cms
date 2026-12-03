@@ -8,13 +8,11 @@ import { logout } from 'cypress/helpers/authentication/logout';
 import { petitionsClerkServesPetition } from 'cypress/helpers/documentQC/petitionsclerk-serves-petition';
 import { selectTypeaheadInput } from 'cypress/helpers/components/typeAhead/select-typeahead-input';
 
-const SLOW_CI_TIMEOUT = 120000;
 /**
  * Given a case
  * When a docket clerk QCs a paper filing, changing the event code
  * Then they should see the document title was updated
  */
-
 describe('Docket clerk QC-ing a paper filing', () => {
   it('should see the document title was updated when they change the event code while QC-ing', () => {
     loginAsPetitioner();
@@ -83,19 +81,15 @@ describe('Docket clerk QC-ing a paper filing', () => {
         'Motion for Leave to File Answer',
       );
       cy.get('[data-testid="modal-button-confirm"]').click();
-      cy.get('[data-testid="loading-overlay"]').should('not.exist');
+      cy.contains('[data-testid="success-alert"]', 'Document served.', {
+        timeout: 60000,
+      }).should('be.visible');
+      cy.location('pathname').should('eq', `/case-detail/${docketNumber}`);
 
       // Paper-filed M115 + sample.pdf (1 page) gets exactly 1 coversheet
       // through the QC-and-serve flow. A regression that drops or
       // duplicates the coversheet shows up as a page-count change here.
-      cy.get('[data-testid="docket-number-search-input"]').type(docketNumber);
-      cy.get('[data-testid="search-docket-number"]').click();
-      cy.get('[data-testid="docket-record-table"]', {
-        timeout: SLOW_CI_TIMEOUT,
-      }).should('exist');
-      cy.contains('[data-testid^="docket-entry-eventCode-"]', 'M115', {
-        timeout: SLOW_CI_TIMEOUT,
-      })
+      cy.contains('[data-testid^="docket-entry-eventCode-"]', 'M115')
         .parents('tr')
         .find('.number-of-pages')
         .should('have.text', '2');
