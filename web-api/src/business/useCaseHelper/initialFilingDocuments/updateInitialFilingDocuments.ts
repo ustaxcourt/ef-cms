@@ -1,5 +1,7 @@
-import { deleteDocketEntry } from '@web-api/persistence/postgres/docketEntries/deleteDocketEntry';
+import { Case } from '../../../../../shared/src/business/entities/cases/Case';
 import { DocketEntry } from '../../../../../shared/src/business/entities/DocketEntry';
+import { UnknownAuthUser } from '@shared/business/entities/authUser/AuthUser';
+import { deleteDocketEntry } from '@web-api/persistence/postgres/docketEntries/deleteDocketEntry';
 import {
   INITIAL_DOCUMENT_TYPES,
   INITIAL_DOCUMENT_TYPES_MAP,
@@ -88,6 +90,29 @@ const deleteInitialFilingFromCase = async ({
 };
 
 /**
+ * A document the user cannot view is never sent back in the form, so its
+ * absence from the form does not mean the user removed it.
+ */
+const isDocketEntryVisibleToUser = ({
+  authorizedUser,
+  caseEntity,
+  docketEntryId,
+}: {
+  authorizedUser: UnknownAuthUser;
+  caseEntity: Case;
+  docketEntryId: string;
+}): boolean => {
+  const caseViewedByUser = new Case(caseEntity, {
+    authorizedUser,
+    filtered: true,
+  });
+
+  return caseViewedByUser.docketEntries.some(
+    docketEntry => docketEntry.docketEntryId === docketEntryId,
+  );
+};
+
+/**
  * updateInitialFilingDocuments
  *
  * @param {object} providers providers object
@@ -143,7 +168,15 @@ export const updateInitialFilingDocuments = async ({
         documentType,
         originalCaseDocument,
       });
-    } else if (originalCaseDocument && !currentCaseDocument) {
+    } else if (
+      originalCaseDocument &&
+      !currentCaseDocument &&
+      isDocketEntryVisibleToUser({
+        authorizedUser,
+        caseEntity,
+        docketEntryId: originalCaseDocument.docketEntryId,
+      })
+    ) {
       await deleteInitialFilingFromCase({
         applicationContext,
         caseEntity,

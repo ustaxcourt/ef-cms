@@ -9,7 +9,11 @@ import { Case, getContactPrimary } from '@shared/business/entities/cases/Case';
 import { MOCK_CASE } from '@shared/test/mockCase';
 import { MOCK_DOCUMENTS } from '@shared/test/mockDocketEntry';
 import { applicationContext } from '@shared/business/test/createTestApplicationContext';
-import { mockPetitionsClerkUser } from '@shared/test/mockAuthUsers';
+import { deleteDocketEntry } from '@web-api/persistence/postgres/docketEntries/deleteDocketEntry';
+import {
+  mockDocketClerkUser,
+  mockPetitionsClerkUser,
+} from '@shared/test/mockAuthUsers';
 import { updateInitialFilingDocuments } from './updateInitialFilingDocuments';
 
 describe('addNewInitialFilingToCase', () => {
@@ -223,6 +227,74 @@ describe('addNewInitialFilingToCase', () => {
       d => d.docketEntryId === mockRQT.docketEntryId,
     );
     expect(rqtFile).toBeUndefined();
+  });
+
+  describe('STIN visibility', () => {
+    const mockUnservedPetition = { ...mockPetition, servedAt: undefined };
+
+    beforeEach(() => {
+      jest.mocked(deleteDocketEntry).mockClear();
+      applicationContext.getPersistenceGateway().deleteDocumentFile.mockClear();
+    });
+
+    it('should not remove the STIN from the case when the authorized user cannot view the STIN and the form does not contain it', async () => {
+      mockOriginalCase = new Case(
+        {
+          ...MOCK_CASE,
+          docketEntries: [mockUnservedPetition, mockSTIN],
+        },
+        { authorizedUser: mockDocketClerkUser },
+      );
+      mockCaseToUpdate = { ...MOCK_CASE, docketEntries: [] };
+
+      await updateInitialFilingDocuments({
+        applicationContext,
+        authorizedUser: mockDocketClerkUser,
+        caseEntity: mockOriginalCase,
+        caseToUpdate: mockCaseToUpdate,
+      });
+
+      const stinFile = mockOriginalCase.docketEntries.find(
+        d => d.eventCode === INITIAL_DOCUMENT_TYPES.stin.eventCode,
+      );
+      expect(stinFile).toBeDefined();
+      expect(deleteDocketEntry).not.toHaveBeenCalled();
+      expect(
+        applicationContext.getPersistenceGateway().deleteDocumentFile,
+      ).not.toHaveBeenCalled();
+    });
+
+    it('should remove the STIN from the case when the authorized user can view the STIN and the form does not contain it', async () => {
+      mockOriginalCase = new Case(
+        {
+          ...MOCK_CASE,
+          docketEntries: [mockUnservedPetition, mockSTIN],
+        },
+        { authorizedUser: mockPetitionsClerkUser },
+      );
+      mockCaseToUpdate = { ...MOCK_CASE, docketEntries: [] };
+
+      await updateInitialFilingDocuments({
+        applicationContext,
+        authorizedUser: mockPetitionsClerkUser,
+        caseEntity: mockOriginalCase,
+        caseToUpdate: mockCaseToUpdate,
+      });
+
+      const stinFile = mockOriginalCase.docketEntries.find(
+        d => d.eventCode === INITIAL_DOCUMENT_TYPES.stin.eventCode,
+      );
+      expect(stinFile).toBeUndefined();
+      expect(deleteDocketEntry).toHaveBeenCalledWith({
+        docketEntryId: mockSTIN.docketEntryId,
+        docketNumber: mockOriginalCase.docketNumber,
+      });
+      expect(
+        applicationContext.getPersistenceGateway().deleteDocumentFile,
+      ).toHaveBeenCalledWith(
+        expect.objectContaining({ key: mockSTIN.documentStorageId }),
+      );
+    });
   });
 
   it('should remove the original document and add the new one to the case when the document has been re-added', async () => {
