@@ -1,6 +1,7 @@
 /* eslint-disable complexity */
 import type { CapturedNetworkPayload } from '../../../local-only/support/commands';
 import { getHeaderValue } from '@shared/utils/headers';
+import { Case } from '@shared/business/entities/cases/Case';
 import { PublicCaseDTO } from '@shared/business/dto/cases/PublicCaseDTO';
 import { RestrictedCaseDTO } from '@shared/business/dto/cases/RestrictedCaseDTO';
 import { PublicCase } from '@shared/business/entities/cases/PublicCase';
@@ -39,6 +40,8 @@ const NON_API_ASSET_PATH_REGEX =
 const FEATURE_FLAG_PATH_REGEX = /\/system\/feature-flag\/?$/i;
 const DOWNLOAD_URL_PATH_REGEX = /\/public-document-download-url\/?$/i;
 const HEALTH_CHECK_PATH_REGEX = /\/health\/?$/i;
+const PUBLIC_CASE_PATH_REGEX =
+  /^(?:https?:\/\/[^/]+)?\/public-api\/cases\/([^/?#]+)(?:\/docket-entries)?$/i;
 
 const PUBLIC_ENTITY_FACTORIES = {
   PublicCase: (): PublicCase =>
@@ -369,7 +372,13 @@ export function assertCorrectNetworkData(
   const findings: UnauthorizedFieldFinding[] = [];
 
   for (const payload of payloads) {
+    const notFoundResponseHandled = validatePublicCaseNotFoundResponse(
+      payload,
+      findings,
+    );
+
     if (
+      !notFoundResponseHandled &&
       shouldValidateJsonBody({
         body: payload.responseBody,
         headers: payload.responseHeaders,
@@ -408,6 +417,63 @@ export function assertCorrectNetworkData(
     passed: findings.length === 0,
     findings,
   };
+}
+
+function validatePublicCaseNotFoundResponse(
+  payload: CapturedNetworkPayload,
+  findings: UnauthorizedFieldFinding[],
+): boolean {
+  const expectedMessage = getExpectedPublicCaseNotFoundMessage(payload);
+  if (!expectedMessage) {
+    return false;
+  }
+
+  if (payload.responseBody === expectedMessage) {
+    return true;
+  }
+
+  if (
+    shouldValidateJsonBody({
+      body: payload.responseBody,
+      headers: payload.responseHeaders,
+      shouldRejectAssetUrls: true,
+      url: payload.url,
+    })
+  ) {
+    appendFindingsForBody({
+      body: payload.responseBody,
+      findings,
+      location: 'responseBody',
+      method: payload.method,
+      url: payload.url,
+    });
+  }
+
+  findings.push({
+    fieldName: 'responseBody',
+    location: 'responseBody',
+    matchPreview: '[invalid]',
+    method: payload.method,
+    url: payload.url,
+  });
+
+  return true;
+}
+
+function getExpectedPublicCaseNotFoundMessage(
+  payload: CapturedNetworkPayload,
+): string | undefined {
+  if (payload.method.toUpperCase() !== 'GET' || payload.statusCode !== 404) {
+    return undefined;
+  }
+
+  const path = payload.url.split(/[?#]/, 1)[0];
+  const match = path.match(PUBLIC_CASE_PATH_REGEX);
+  if (!match) {
+    return undefined;
+  }
+
+  return `Case ${Case.formatDocketNumber(match[1])} was not found.`;
 }
 
 function appendFindingsForBody(args: {
