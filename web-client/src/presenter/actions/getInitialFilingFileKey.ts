@@ -31,7 +31,9 @@ export function getInitialFilingFileKey({
     applicationContext.getConstants().INITIAL_DOCUMENT_TYPES,
   );
   const selectedDocument = initialDocuments.find(
-    document => document.fileName === documentType,
+    document =>
+      document.fileName === documentType ||
+      document.documentType === documentType,
   );
   if (selectedDocument) {
     return selectedDocument.fileName;

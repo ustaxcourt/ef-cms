@@ -123,6 +123,30 @@ describe('removePdfFromCaseAction', () => {
     expect(state.form.applicationForWaiverOfFilingFeeFile).toBeUndefined();
   });
 
+  it('should delete the pdf from the form when documentSelectedForPreview is the document type of an initial filing document that is not on the case', async () => {
+    const { INITIAL_DOCUMENT_TYPES } = applicationContext.getConstants();
+    const { state } = await runAction(removePdfFromCaseAction, {
+      modules: {
+        presenter,
+      },
+      state: {
+        caseDetail: {
+          docketEntries: [],
+        },
+        currentViewMetadata: {
+          documentSelectedForPreview: INITIAL_DOCUMENT_TYPES.stin.documentType,
+        },
+        form: {
+          docketEntries: [],
+          stinFile: { name: 'replacement' },
+          stinFileSize: 2,
+        },
+      },
+    });
+
+    expect(state.form.stinFile).toBeUndefined();
+  });
+
   it('should handle undefined documentSelectedForPreview gracefully when docketEntryId is not set', async () => {
     const formData = {
       applicationForWaiverOfFilingFeeFile: {},

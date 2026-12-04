@@ -106,6 +106,33 @@ describe('getDocumentSelectedForPreviewAction', () => {
     expect(output).toEqual({ fileFromBrowserMemory: replacementFile });
   });
 
+  it('should return the uploaded file when the selected document is an initial filing document that is not on the case', async () => {
+    const replacementFile = {
+      name: 'stin-replacement',
+      size: 100,
+    };
+
+    const { output } = await runAction(getDocumentSelectedForPreviewAction, {
+      modules: {
+        presenter,
+      },
+      state: {
+        caseDetail: {
+          docketEntries: [],
+        },
+        currentViewMetadata: {
+          documentSelectedForPreview: INITIAL_DOCUMENT_TYPES.stin.documentType,
+        },
+        form: {
+          docketEntries: [],
+          stinFile: replacementFile,
+        },
+      },
+    });
+
+    expect(output).toEqual({ fileFromBrowserMemory: replacementFile });
+  });
+
   it('should return an empty object when no selected preview document exists', async () => {
     const { output } = await runAction(getDocumentSelectedForPreviewAction, {
       modules: {

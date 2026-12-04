@@ -32,6 +32,32 @@ describe('getFormValueDocumentAction', () => {
     });
   });
 
+  it('should store an upload for an initial filing document that is not on the case on its initial filing file key', async () => {
+    const result = await runAction(getFormValueDocumentAction, {
+      modules: {
+        presenter,
+      },
+      props: {
+        documentType: INITIAL_DOCUMENT_TYPES.stin.documentType,
+        file: fakeFile,
+      },
+      state: {
+        caseDetail: {
+          docketEntries: [],
+        },
+        form: {
+          docketEntries: [],
+        },
+      },
+    });
+
+    expect(result.output).toMatchObject({
+      documentType: 'stinFile',
+      key: 'stinFile',
+      value: fakeFile,
+    });
+  });
+
   it('should store a docket entry upload on its initial filing file key', async () => {
     const result = await runAction(getFormValueDocumentAction, {
       modules: {

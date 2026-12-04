@@ -51,7 +51,14 @@ export const removePdfFromCaseAction = ({
     );
 
     if (fileKeyToRemove && typeof fileKeyToRemove === 'string') {
-      store.unset(state.form[fileKeyToRemove]);
+      const fileKey = getInitialFilingFileKey({
+        applicationContext,
+        caseDetailDocketEntries: get(state.caseDetail.docketEntries),
+        documentType: fileKeyToRemove,
+        formDocketEntries: form.docketEntries,
+      });
+
+      store.unset(state.form[fileKey]);
     }
   }
 

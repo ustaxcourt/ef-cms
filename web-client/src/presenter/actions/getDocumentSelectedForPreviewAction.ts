@@ -53,7 +53,13 @@ export const getDocumentSelectedForPreviewAction = ({
     };
   }
 
-  const file = get(state.form[documentSelectedForPreview]);
+  const selectedFileKey = getInitialFilingFileKey({
+    applicationContext,
+    caseDetailDocketEntries: get(state.caseDetail.docketEntries),
+    documentType: documentSelectedForPreview,
+    formDocketEntries: docketEntries,
+  });
+  const file = get(state.form[selectedFileKey]);
 
   if (file) {
     return { fileFromBrowserMemory: file };
