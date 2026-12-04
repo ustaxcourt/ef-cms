@@ -231,6 +231,7 @@
 "dw_case_deadline","description","string","This is the explanation of what the deadline is for."
 "dw_case_deadline","docket_number","string","The docket number of the case that the deadline was created on."
 "dw_case_deadline","sortable_docket_number","number","The docket number in a sortable format. Example 3167-25 would be 2025003167."
+"dw_case_deadline","trial_session_id","string","The id of the trial session that created the deadline. Only a Reporting calendar sets this field, on the PTMs Due deadline of each case when the calendar is set. All other deadlines display as NULL."
 "dw_user","user_id","string","The id of the DAWSON user."
 "dw_user","pending_email_verification_token","string","This field populates with an ID when a Petitioner or Practitioner changes their email address in the UI. Tthis does not populate when creating new Practitioner or when a Petitioner creates a brand new account. If a user clicks on the resend verification token link a new ID is generated."
 "dw_user","pending_email_verification_token_timestamp","date","This field populates with a date + timestamp of when the user saves their new email address in the system and the email address is still pending and has not yet been verified. This does not populate when creating new Practitioner or when a Petitioner creates a brand new account. If a user clicks on the resend verification token link a new date/timestamp is generated."

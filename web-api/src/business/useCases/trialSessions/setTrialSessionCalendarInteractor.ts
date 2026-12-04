@@ -10,7 +10,12 @@ import {
   isAuthorized,
 } from '@shared/authorization/authorizationClientService';
 import { ServerApplicationContext } from '@web-api/applicationContext';
-import { HIGH_PRIORITY_SUFFIXES } from '@shared/business/entities/EntityConstants';
+import {
+  ALLOWLIST_FEATURE_FLAGS,
+  HIGH_PRIORITY_SUFFIXES,
+  REPORTING_CALENDAR_DEADLINE_DESCRIPTION,
+} from '@shared/business/entities/EntityConstants';
+import { CaseDeadline } from '@shared/business/entities/CaseDeadline';
 import {
   TCaseOrder,
   TrialSession,
@@ -28,6 +33,42 @@ import { createOrUpdateTrialSessionCases } from '@web-api/persistence/postgres/t
 import { deleteCasesFromTrialSession } from '@web-api/persistence/postgres/trialSessions/deleteCasesFromTrialSession';
 import { withTransaction } from '@web-api/persistence/postgres/utils/transactions';
 import { updateCaseAutomaticBlock } from '@web-api/business/useCaseHelper/automaticBlock/updateCaseAutomaticBlock';
+import { getFeatureFlagValue } from '@web-api/persistence/postgres/featureFlag/getFeatureFlagValue';
+import { upsertCaseDeadlines } from '@web-api/persistence/postgres/caseDeadlines/upsertCaseDeadlines';
+
+const assertReportingCalendarsEnabled = async (): Promise<void> => {
+  const isReportingCalendarsEnabled = await getFeatureFlagValue<boolean>(
+    ALLOWLIST_FEATURE_FLAGS.REPORTING_CALENDARS.key,
+  );
+
+  if (!isReportingCalendarsEnabled) {
+    throw new InvalidRequest('Setting a Reporting calendar is not enabled.');
+  }
+};
+
+// The documents served when a calendar is set are built from these fields, so
+// they are enforced here and not only in the client.
+const assertCanSetAsCalendared = (trialSessionEntity: TrialSession): void => {
+  if (!trialSessionEntity.canSetAsCalendared()) {
+    throw new InvalidRequest(
+      `The following are required to set a calendar: ${trialSessionEntity.getEmptyFields().join(', ')}.`,
+    );
+  }
+};
+
+const getTrialSessionEntity = async (
+  trialSessionId: string,
+): Promise<TrialSession> => {
+  const trialSession = await getTrialSessionById({
+    trialSessionId,
+  });
+
+  if (!trialSession) {
+    throw new NotFoundError(`Trial session ${trialSessionId} was not found.`);
+  }
+
+  return new TrialSession(trialSession);
+};
 
 export const setTrialSessionCalendarInteractor = async (
   applicationContext: ServerApplicationContext,
@@ -40,6 +81,7 @@ export const setTrialSessionCalendarInteractor = async (
   let docketNumbersToLock: string[] = [];
   // default to no-op in case error is thrown before acquireLock is called
   let removeLockFunction: () => Promise<void> = async () => {};
+  let removeSessionLockFunction: () => Promise<void> = async () => {};
 
   try {
     if (
@@ -48,18 +90,23 @@ export const setTrialSessionCalendarInteractor = async (
       throw new UnauthorizedError('Unauthorized');
     }
 
-    const trialSession = await getTrialSessionById({
-      trialSessionId,
-    });
-
-    if (!trialSession) {
-      throw new NotFoundError(`Trial session ${trialSessionId} was not found.`);
-    }
-
-    const trialSessionEntity = new TrialSession(trialSession);
+    let trialSessionEntity = await getTrialSessionEntity(trialSessionId);
     if (trialSessionEntity.isReporting()) {
-      throw new InvalidRequest('Reporting sessions cannot be calendared yet.');
+      await assertReportingCalendarsEnabled();
+
+      // Setting a Reporting calendar creates a deadline for each case, so the session is
+      // locked and read again to keep a repeated request from creating the deadlines twice.
+      removeSessionLockFunction = await acquireLock({
+        applicationContext,
+        authorizedUser,
+        identifiers: [`trial-session|${trialSessionId}`],
+      });
+      trialSessionEntity = await getTrialSessionEntity(trialSessionId);
+      if (trialSessionEntity.isCalendared) {
+        throw new InvalidRequest('This Reporting calendar is already set.');
+      }
     }
+    assertCanSetAsCalendared(trialSessionEntity);
     trialSessionEntity.setAsCalendared();
     trialSessionEntity.validate();
 
@@ -190,8 +237,25 @@ export const setTrialSessionCalendarInteractor = async (
       ...manuallyAddedQcIncompleteCaseEntities,
     ];
 
+    // Each case on a Reporting calendar gets a deadline for its Pretrial Memorandum on the session due date
+    const pretrialMemorandumDeadlines = trialSessionEntity.isReporting()
+      ? caseEntitiesToCalendar.map(calendaredCase =>
+          new CaseDeadline({
+            associatedJudge: calendaredCase.associatedJudge,
+            associatedJudgeId: calendaredCase.associatedJudgeId,
+            deadlineDate: trialSessionEntity.startDate,
+            description: REPORTING_CALENDAR_DEADLINE_DESCRIPTION,
+            docketNumber: calendaredCase.docketNumber,
+            leadDocketNumber: calendaredCase.leadDocketNumber,
+            trialSessionId,
+          })
+            .validate()
+            .toRawObject(),
+        )
+      : [];
+
     await withTransaction(async () => {
-      const updatesToPersist: Promise<void>[] = [
+      const updatesToPersist: Promise<unknown>[] = [
         upsertCases([...caseEntitiesToCalendar, ...caseEntitiesToNotCalendar]),
         createOrUpdateTrialSessionCases({
           trialSessionCases: caseOrdersToAdd.map(TCO => ({
@@ -216,6 +280,10 @@ export const setTrialSessionCalendarInteractor = async (
             trialSessionEntity,
           }),
         );
+      }
+
+      if (!isEmpty(pretrialMemorandumDeadlines)) {
+        updatesToPersist.push(upsertCaseDeadlines(pretrialMemorandumDeadlines));
       }
 
       // Persist all case updates
@@ -251,6 +319,6 @@ export const setTrialSessionCalendarInteractor = async (
       userId: authorizedUser?.userId || '',
     });
   } finally {
-    await removeLockFunction();
+    await Promise.all([removeLockFunction(), removeSessionLockFunction()]);
   }
 };
