@@ -442,11 +442,11 @@ export const formattedDocketEntries = (
       ALLOWLIST_FEATURE_FLAGS.DOCUMENT_VISIBILITY_POLICY_CHANGE_DATE.key
     ],
   );
+
   const DOCUMENT_VISIBILITY_POLICY_CHANGE_DATE =
     typeof rawDocumentVisibilityPolicyChangeDate === 'string'
       ? rawDocumentVisibilityPolicyChangeDate
       : undefined;
-
   const rawMotionVisibilityPolicyChangeDate = get(
     state.featureFlags[
       ALLOWLIST_FEATURE_FLAGS.MOTION_VISIBILITY_POLICY_CHANGE_DATE.key
