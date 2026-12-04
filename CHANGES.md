@@ -33,22 +33,6 @@ Do these in order, or open pull requests to `staging` will wait on checks that n
 4. Remove the "Scanning paused" docs notes.
 
 </details>
-
-<details><summary>10444 - Reporting Trial Sessions</summary>
-
-## Manual Deployment Steps
-
-### After Deployment
-
-`2026-11-04T16_36_54Z-add-reporting-calendars-flag.ts` creates the `reporting-calendars` flag and sets it to `false`. After deployment, set the flag to `true` to enable Reporting Trial Sessions.
-
-Script to add the flag and set it to `true`:
-
-```bash
-./scripts/postgres/featureFlags/setup-reporting-calendars.ts
-```
-
-</details>
 <details><summary>Dependency Updates - Week of 2026-11-16</summary>
 
 ## Local
