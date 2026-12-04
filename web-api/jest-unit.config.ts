@@ -50,6 +50,7 @@ const config: Config = {
     '!src/persistence/sqs/getMessages.ts',
     '!src/persistence/messages/*.ts',
     '!src/persistence/postgres/**/*.ts',
+    'src/persistence/postgres/cases/getCasesByDocketNumbers.ts',
     '!src/lambdas/websockets/websockets.ts',
     '!src/lambdas/websockets/switch-colors-cron.ts',
     '!src/lambdas/cognitoAuthorizer/worker-handler.ts',
