@@ -4,9 +4,11 @@ import { clickAndExpectDownloadedPdfToMatchFixture } from '../../../../helpers/f
 import { goToCase } from '../../../../helpers/caseDetail/go-to-case';
 import { getCreateACaseButton } from '../../../support/pages/document-qc';
 import {
+  addPaperPetitionPdf,
   expectPaperPetitionPdfToRemainAfterLeavingTab,
   fillInCreateCaseFromPaperForm,
   postPaperPetition,
+  removePaperPetitionPdf,
   replacePaperPetitionPdf,
 } from '../../../support/pages/create-paper-petition';
 
@@ -149,6 +151,53 @@ describe('Petitions clerk replaces paper petition PDFs before service', () => {
       cy.get('[data-testid="document-viewer-link-P"]').should('be.visible');
       cy.get('[data-testid="document-viewer-link-ATP"]').should('be.visible');
       cy.get('[data-testid="document-viewer-link-RQT"]').should('be.visible');
+    });
+  });
+
+  it('should save a STIN added after the original STIN was removed from the case before service', () => {
+    loginAsPetitionsClerk();
+    cy.visit('/document-qc');
+    getCreateACaseButton().click();
+    fillInCreateCaseFromPaperForm(undefined, originalFiles);
+
+    postPaperPetition().then(({ docketNumber }) => {
+      cy.get('[data-testid="stinFileDisplay"]').should('be.visible');
+
+      cy.get('#attachments-card').find('a').click();
+      cy.get('[data-testid="petition-qc-page-heading"]').should('exist');
+      removePaperPetitionPdf({ tabSelector: stinTab });
+      cy.get('[data-testid="submit-case"]').click();
+      cy.contains('h1', 'Review and Serve Petition').should('exist');
+      cy.get('[data-testid="stinFileDisplay"]').should('not.exist');
+
+      cy.get('#attachments-card').find('a').click();
+      cy.get('[data-testid="petition-qc-page-heading"]').should('exist');
+      addPaperPetitionPdf({
+        filePath: 'paper-petition/document-8.pdf',
+        tabSelector: stinTab,
+      });
+      cy.get(
+        '[data-testid="icon-Statement of Taxpayer Identification"]',
+      ).should('be.visible');
+      expectPaperPetitionPdfToRemainAfterLeavingTab({
+        awayTabSelector: petitionTab,
+        tabSelector: stinTab,
+      });
+      checkA11y();
+
+      cy.get('[data-testid="submit-case"]').click();
+      cy.contains('h1', 'Review and Serve Petition').should('exist');
+      cy.get('[data-testid="stinFileDisplay"]').should('be.visible');
+
+      cy.visit(`/case-detail/${docketNumber}/petition-qc`);
+      cy.get('[data-testid="petition-qc-page-heading"]').should('exist');
+      clickAndExpectDownloadedPdfToMatchFixture({
+        click: () => {
+          cy.get(stinTab).click();
+        },
+        fixturePath: 'paper-petition/document-8.pdf',
+        request: 'document-download-url',
+      });
     });
   });
 

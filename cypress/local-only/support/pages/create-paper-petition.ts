@@ -177,6 +177,34 @@ export const replacePaperPetitionPdf = ({
   });
 };
 
+export const removePaperPetitionPdf = ({
+  tabSelector,
+}: {
+  tabSelector: string;
+}): void => {
+  cy.get(tabSelector).click();
+  cy.get('[data-testid="remove-pdf"]').should('exist').click();
+  cy.get('[data-testid="modal-confirm"]').should('be.visible').click();
+  cy.get('[data-testid="remove-pdf"]').should('not.exist');
+};
+
+export const addPaperPetitionPdf = ({
+  filePath,
+  tabSelector,
+}: {
+  filePath: string;
+  tabSelector: string;
+}): void => {
+  cy.get(tabSelector).click();
+  cy.get('[data-testid="remove-pdf"]').should('not.exist');
+  cy.get('[data-testid="upload-pdf-button"]').click();
+  attachFile({
+    filePath,
+    selector: '.document-select-container input[type="file"]',
+    selectorToAwaitOnSuccess: '[data-testid="remove-pdf"]',
+  });
+};
+
 export const expectPaperPetitionPdfToRemainAfterLeavingTab = ({
   awayTabSelector,
   tabSelector,
