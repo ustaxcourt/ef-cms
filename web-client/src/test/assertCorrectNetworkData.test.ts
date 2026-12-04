@@ -131,7 +131,7 @@ describe('assertCorrectNetworkData', () => {
         responseHeaders: {
           'content-type': 'application/json',
         },
-        url: '/public-api/cases/not-found',
+        url: '/public-api/trial-sessions/not-found',
       },
     ]);
 
@@ -139,6 +139,96 @@ describe('assertCorrectNetworkData', () => {
       passed: true,
       findings: [],
     });
+  });
+
+  it('only exempts the expected public case not-found response', () => {
+    const acceptedResult = assertCorrectNetworkData([
+      {
+        method: 'GET',
+        statusCode: 404,
+        responseBody: 'Case 999-99 was not found.',
+        url: 'http://localhost:4001/public-api/cases/999-999999999?excludeDocketEntries=true',
+      },
+      {
+        method: 'GET',
+        statusCode: 404,
+        responseBody: 'Case 999-99 was not found.',
+        url: 'http://localhost:4001/public-api/cases/999-999999999/docket-entries?page=0',
+      },
+    ]);
+
+    expect(acceptedResult).toEqual({
+      passed: true,
+      findings: [],
+    });
+
+    const restrictedResponse = {
+      docketNumber: '999-99',
+      entityName: 'PublicCase',
+      ssn: 'do-not-leak',
+    };
+    const rejectedResult = assertCorrectNetworkData([
+      {
+        method: 'GET',
+        statusCode: 404,
+        responseBody: 'The case was not found.',
+        url: 'http://localhost:4001/public-api/cases/999-999999999',
+      },
+      {
+        method: 'GET',
+        statusCode: 404,
+        responseBody: null,
+        url: 'http://localhost:4001/public-api/cases/999-999999999',
+      },
+      {
+        method: 'POST',
+        statusCode: 404,
+        responseBody: restrictedResponse,
+        url: 'http://localhost:4001/public-api/cases/999-999999999',
+      },
+      {
+        method: 'GET',
+        statusCode: 404,
+        responseBody: restrictedResponse,
+        url: 'http://localhost:4001/public-api/trial-sessions/unknown',
+      },
+      {
+        method: 'GET',
+        statusCode: 500,
+        responseBody: restrictedResponse,
+        url: 'http://localhost:4001/public-api/cases/999-999999999',
+      },
+    ]);
+
+    expect(rejectedResult.passed).toBe(false);
+    expect(rejectedResult.findings).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          fieldName: 'responseBody',
+          url: 'http://localhost:4001/public-api/cases/999-999999999',
+        }),
+        expect.objectContaining({
+          fieldName: 'ssn',
+          url: 'http://localhost:4001/public-api/cases/999-999999999',
+          method: 'POST',
+        }),
+        expect.objectContaining({
+          fieldName: 'ssn',
+          url: 'http://localhost:4001/public-api/trial-sessions/unknown',
+        }),
+        expect.objectContaining({
+          fieldName: 'ssn',
+          url: 'http://localhost:4001/public-api/cases/999-999999999',
+          method: 'GET',
+        }),
+      ]),
+    );
+    expect(
+      rejectedResult.findings.filter(
+        ({ fieldName }) => fieldName === 'responseBody',
+      ),
+    ).toHaveLength(2);
+    expect(rejectedResult.findings).toHaveLength(5);
   });
 
   it('does not validate bodyless HEAD responses', () => {
