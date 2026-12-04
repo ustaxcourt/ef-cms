@@ -11,6 +11,25 @@ import { trialSessionDetailsHelper as trialSessionDetailsHelperComputed } from '
 import { withAppContextDecorator } from '../../withAppContext';
 
 describe('trialSessionDetailsHelper', () => {
+  it('should show Set Calendar for Reporting when permitted while keeping eligible-case QC', () => {
+    const result = runCompute(
+      withAppContextDecorator(
+        trialSessionDetailsHelperComputed,
+        applicationContext,
+      ),
+      {
+        state: {
+          permissions: {
+            SET_TRIAL_SESSION_CALENDAR: true,
+            TRIAL_SESSION_QC_COMPLETE: true,
+          },
+          trialSession: { ...MOCK_TRIAL_INPERSON, proceedingType: 'Reporting' },
+        },
+      },
+    );
+    expect(result.showSetCalendarButton).toBe(true);
+    expect(result.showQcComplete).toBe(true);
+  });
   const mockEligibleCases = [
     MOCK_CASE,
     {
@@ -217,6 +236,20 @@ describe('trialSessionDetailsHelper', () => {
         state: {
           permissions: { MANAGE_MINUTE_SHEET: false },
           trialSession: MOCK_TRIAL_INPERSON,
+        },
+      });
+
+      expect(result.showNewMinuteSheetButton).toEqual(false);
+    });
+
+    it('should be false for a Reporting session even when the current user has MANAGE_MINUTE_SHEET permission', () => {
+      const result = runCompute(trialSessionDetailsHelper, {
+        state: {
+          permissions: { MANAGE_MINUTE_SHEET: true },
+          trialSession: {
+            ...MOCK_TRIAL_INPERSON,
+            proceedingType: 'Reporting',
+          },
         },
       });
 

@@ -112,7 +112,9 @@ export const MULTI_SELECT_PLACEHOLDER = '- Select one or more -';
 export const TRIAL_SESSION_PROCEEDING_TYPES = {
   inPerson: 'In Person',
   remote: 'Remote',
+  reporting: 'Reporting',
 } as const;
+
 export type TrialSessionProceedingType =
   (typeof TRIAL_SESSION_PROCEEDING_TYPES)[keyof typeof TRIAL_SESSION_PROCEEDING_TYPES];
 
@@ -120,6 +122,7 @@ export const TRIAL_SESSION_SCOPE_TYPES = {
   locationBased: 'Location-based',
   standaloneRemote: 'Standalone Remote',
 } as const;
+
 export type TrialSessionScope =
   (typeof TRIAL_SESSION_SCOPE_TYPES)[keyof typeof TRIAL_SESSION_SCOPE_TYPES];
 
@@ -186,6 +189,9 @@ export const ALLOWLIST_FEATURE_FLAGS = {
   },
   NEW_TRIAL_CITIES: {
     key: 'new-trial-cities',
+  },
+  REPORTING_CALENDARS: {
+    key: 'reporting-calendars',
   },
   RESTRICTED_EVENT_CODES: {
     key: 'restricted-event-codes',
@@ -960,6 +966,16 @@ export const SPOS_DOCUMENT = COURT_ISSUED_EVENT_CODES.find(
   doc => doc.eventCode === 'SPOS',
 )!;
 
+export const SSO_DOCUMENT = COURT_ISSUED_EVENT_CODES.find(
+  doc => doc.eventCode === 'SSO',
+)!;
+
+export const NAJ_DOCUMENT = COURT_ISSUED_EVENT_CODES.find(
+  doc => doc.eventCode === 'NAJ',
+)!;
+
+export const REPORTING_CALENDAR_DEADLINE_DESCRIPTION = 'PTMs Due';
+
 export const AUTO_GENERATED_STATUS_REPORT_ORDER_DESCRIPTIONS = {
   statusReport: 'Status Report Due',
   statusReportStipulatedDecision:
@@ -1088,6 +1104,16 @@ export const SYSTEM_GENERATED_DOCUMENT_TYPES = {
     documentTitle: SPTO_DOCUMENT.documentTitle,
     documentType: SPTO_DOCUMENT.documentType,
     eventCode: SPTO_DOCUMENT.eventCode,
+  },
+  standingSchedulingOrder: {
+    documentTitle: SSO_DOCUMENT.documentTitle,
+    documentType: SSO_DOCUMENT.documentType,
+    eventCode: SSO_DOCUMENT.eventCode,
+  },
+  noticeOfAssignmentOfJudge: {
+    documentTitle: NAJ_DOCUMENT.documentTitle,
+    documentType: NAJ_DOCUMENT.documentType,
+    eventCode: NAJ_DOCUMENT.eventCode,
   },
   noticeOfChangeOfTrialJudge: {
     documentTitle: 'Notice of Change of Trial Judge',

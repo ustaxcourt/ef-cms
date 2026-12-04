@@ -5,6 +5,7 @@ import {
   formatNow,
 } from '@shared/business/utilities/DateHandler';
 import {
+  ALLOWLIST_FEATURE_FLAGS,
   SESSION_STATUS_TYPES,
   SESSION_TYPES,
   TRIAL_SESSION_PROCEEDING_TYPES,
@@ -33,6 +34,26 @@ const trialSessionsHelper = withAppContextDecorator(
 );
 
 describe('trialSessionsHelper', () => {
+  it.each([true, false])(
+    'should gate the Reporting filter with flag %s',
+    enabled => {
+      const result = runCompute(trialSessionsHelper, {
+        state: {
+          featureFlags: {
+            [ALLOWLIST_FEATURE_FLAGS.REPORTING_CALENDARS.key]: enabled,
+          },
+          judges: [],
+          permissions: getUserPermissions(docketClerk1User),
+          trialSessionsPage: {
+            ...trialSessionsPageState,
+            trialSessions: [],
+          },
+        },
+      });
+      expect(result.showReportingOption).toBe(!!enabled);
+    },
+  );
+
   let trialSessionsPageState: typeof initialTrialSessionPageState;
   let trialSession1: TrialSessionInfoDTO;
   let trialSession2: TrialSessionInfoDTO;
@@ -738,6 +759,32 @@ describe('trialSessionsHelper', () => {
           `The 30-day notice is due by ${formatNow(FORMATS.MMDDYY)}`,
         );
         expect(trialSessionsOnly[0].showAlertForNOTTReminder).toEqual(true);
+      });
+
+      it('should NOT show an alertMessage for NOTT reminders for a calendared Reporting session when the start day is within the reminder range', () => {
+        trialSession1.dismissedAlertForNott = false;
+        trialSession1.isCalendared = true;
+        trialSession1.proceedingType = TRIAL_SESSION_PROCEEDING_TYPES.reporting;
+        trialSession1.startDate = calculateISODate({
+          howMuch: 29,
+          units: 'days',
+        });
+        trialSessionsPageState.trialSessions = [trialSession1];
+        trialSessionsPageState.filters.currentTab = 'calendared';
+
+        const result = runCompute(trialSessionsHelper, {
+          state: {
+            judges: [judgeUser],
+            permissions: getUserPermissions(docketClerk1User),
+            trialSessionsPage: trialSessionsPageState,
+          },
+        });
+
+        const trialSessionsOnly =
+          result.trialSessionRows.filter(isTrialSessionRow);
+        expect(trialSessionsOnly).toHaveLength(1);
+        expect(trialSessionsOnly[0].alertMessageForNOTT).toEqual('');
+        expect(trialSessionsOnly[0].showAlertForNOTTReminder).toEqual(false);
       });
     });
 

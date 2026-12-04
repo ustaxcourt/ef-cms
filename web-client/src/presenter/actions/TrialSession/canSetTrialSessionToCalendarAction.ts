@@ -1,4 +1,8 @@
 import { state } from '@web-client/presenter/app.cerebral';
+import {
+  ALLOWLIST_FEATURE_FLAGS,
+  TRIAL_SESSION_PROCEEDING_TYPES,
+} from '@shared/business/entities/EntityConstants';
 
 /**
  * validates a trial session's eligibility to be calendared or not
@@ -20,6 +24,18 @@ export const canSetTrialSessionToCalendarAction = ({
     .canSetTrialSessionAsCalendaredInteractor(user, {
       trialSession,
     });
+
+  const isReportingCalendarDisabled =
+    trialSession.proceedingType === TRIAL_SESSION_PROCEEDING_TYPES.reporting &&
+    !get(state.featureFlags[ALLOWLIST_FEATURE_FLAGS.REPORTING_CALENDARS.key]);
+
+  if (isReportingCalendarDisabled) {
+    return path.no({
+      alertWarning: {
+        message: 'Setting a Reporting calendar is not enabled.',
+      },
+    });
+  }
 
   if (canSetAsCalendared) {
     return path.yes();
