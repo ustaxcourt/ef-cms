@@ -11,6 +11,7 @@ import { loginAs, setupTest, uploadPetition } from './helpers';
 import { markAllCasesAsQCed } from './journey/markAllCasesAsQCed';
 import { petitionsClerkSetsATrialSessionsSchedule } from './journey/petitionsClerkSetsATrialSessionsSchedule';
 import { petitionsClerkSubmitsCaseToIrs } from './journey/petitionsClerkSubmitsCaseToIrs';
+import type { CalendaredCaseItemType } from '@web-client/presenter/state/trialSessionState';
 
 describe('Trial Session Eligible Cases - Both small and regular cases get scheduled to the trial session that’s a hybrid session', () => {
   const cerebralTest = setupTest();
@@ -178,7 +179,7 @@ describe('Trial Session Eligible Cases - Both small and regular cases get schedu
 
       const calendaredDocketNumbers = cerebralTest
         .getState('trialSession.calendaredCases')
-        .map(caseInfo => caseInfo.docketNumber);
+        .map((c: CalendaredCaseItemType): string => c.docketNumber);
 
       expect(calendaredDocketNumbers).toHaveLength(2);
       expect(cerebralTest.getState('trialSession.isCalendared')).toEqual(true);
