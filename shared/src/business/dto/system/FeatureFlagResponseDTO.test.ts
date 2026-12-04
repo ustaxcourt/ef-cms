@@ -61,6 +61,7 @@ describe('FeatureFlagResponseDTO', () => {
     const dto = new FeatureFlagResponseDTO({
       [ALLOWLIST_FEATURE_FLAGS.AWS_BATCH_ZIPPER_MINIMUM_COUNT.key]: '25',
       [ALLOWLIST_FEATURE_FLAGS.RESTRICTED_EVENT_CODES.key]: ['A', 1],
+      [ALLOWLIST_FEATURE_FLAGS.MOTION_VISIBILITY_POLICY_CHANGE_DATE.key]: 25,
     });
 
     expect(dto.isValid()).toBe(false);
@@ -69,6 +70,8 @@ describe('FeatureFlagResponseDTO', () => {
         [ALLOWLIST_FEATURE_FLAGS.AWS_BATCH_ZIPPER_MINIMUM_COUNT.key]:
           expect.any(String),
         [ALLOWLIST_FEATURE_FLAGS.RESTRICTED_EVENT_CODES.key]:
+          expect.any(String),
+        [ALLOWLIST_FEATURE_FLAGS.MOTION_VISIBILITY_POLICY_CHANGE_DATE.key]:
           expect.any(String),
       }),
     );

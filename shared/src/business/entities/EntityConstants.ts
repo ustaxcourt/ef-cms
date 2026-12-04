@@ -12,11 +12,11 @@ import {
 } from 'lodash';
 import { COURT_ISSUED_EVENTS } from '@shared/business/entities/docketEntry/courtIssuedEventCodes';
 import { EXTERNAL_FILING_EVENTS } from '@shared/business/entities/docketEntry/externalFilingEvents';
+import { ProcessPaymentResponse } from 'node_modules/@ustaxcourt/payment-portal/dist';
 import {
   INTERNAL_FILING_EVENTS,
   InternalFilingEvent,
 } from '@shared/business/entities/docketEntry/internalFilingEvents';
-import { ProcessPaymentResponse } from 'node_modules/@ustaxcourt/payment-portal/dist';
 
 export const STATE_KEYS = {
   DOCKET_RECORD_TABLE_SORT: 'DOCKET_RECORD_TABLE_SORT',

@@ -66,15 +66,15 @@ export const lambdaWrapper = (
 
     let user: UnknownAuthUser = undefined;
     let authErrorResponse: ReturnType<typeof sendError> | undefined;
-    try {
-      user = isPublicSiteRequest(event)
-        ? undefined
-        : getUserFromAuthHeader(event);
-    } catch (error) {
-      if (!(error instanceof UnauthorizedError)) {
-        throw error;
+    if (!isPublicSiteRequest(event)) {
+      try {
+        user = getUserFromAuthHeader(event);
+      } catch (error) {
+        if (!(error instanceof UnauthorizedError)) {
+          throw error;
+        }
+        authErrorResponse = sendError(error);
       }
-      authErrorResponse = sendError(error);
     }
 
     if (shouldMimicApiGatewayAsyncEndpoint) {

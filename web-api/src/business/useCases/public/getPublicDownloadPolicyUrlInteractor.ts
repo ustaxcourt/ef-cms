@@ -64,16 +64,16 @@ export const getPublicDownloadPolicyUrlInteractor = async (
     featureFlags[
       ALLOWLIST_FEATURE_FLAGS.DOCUMENT_VISIBILITY_POLICY_CHANGE_DATE.key
     ];
-  const documentVisibilityChangeDate =
+
+  const documentVisibilityChangeDate: string =
     typeof rawDocumentVisibilityChangeDate === 'string'
       ? rawDocumentVisibilityChangeDate
       : '';
-
   const rawMotionVisibilityChangeDate =
     featureFlags[
       ALLOWLIST_FEATURE_FLAGS.MOTION_VISIBILITY_POLICY_CHANGE_DATE.key
     ];
-  const motionVisibilityChangeDate =
+  const motionVisibilityChangeDate: string =
     typeof rawMotionVisibilityChangeDate === 'string'
       ? rawMotionVisibilityChangeDate
       : '';
