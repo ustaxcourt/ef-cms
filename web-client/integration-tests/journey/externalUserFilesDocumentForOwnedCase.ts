@@ -5,13 +5,19 @@ import { contactPrimaryFromState } from '../helpers';
 export const externalUserFilesDocumentForOwnedCase = (
   cerebralTest,
   fakeFile,
-  fileAcrossConsolidatedGroup?,
+  fileAcrossConsolidatedGroup?: boolean,
+  docketNumber?: string | (() => string),
 ) => {
   const { OBJECTIONS_OPTIONS_MAP } = applicationContext.getConstants();
 
   return it('external user files a document for owned case', async () => {
+    const docketNumberToFile =
+      typeof docketNumber === 'function'
+        ? docketNumber()
+        : (docketNumber ?? cerebralTest.docketNumber);
+
     await cerebralTest.runSequence('gotoCaseDetailSequence', {
-      docketNumber: cerebralTest.docketNumber,
+      docketNumber: docketNumberToFile,
     });
 
     const docketEntriesBefore = cerebralTest.getState(
@@ -19,7 +25,7 @@ export const externalUserFilesDocumentForOwnedCase = (
     ).length;
 
     await cerebralTest.runSequence('gotoFileDocumentSequence', {
-      docketNumber: cerebralTest.docketNumber,
+      docketNumber: docketNumberToFile,
     });
 
     const documentToSelect = {
@@ -99,31 +105,30 @@ export const externalUserFilesDocumentForOwnedCase = (
     );
 
     const contactPrimary = contactPrimaryFromState(cerebralTest);
+    const isIrsPractitioner =
+      cerebralTest.getState('user.role') === 'irsPractitioner';
 
-    if (fileAcrossConsolidatedGroup) {
-      await cerebralTest.runSequence(
-        'updateFileDocumentWizardFormValueSequence',
-        {
-          key: 'partyIrsPractitioner',
-          value: true,
-        },
-      );
-      await cerebralTest.runSequence(
-        'updateFileDocumentWizardFormValueSequence',
-        {
-          key: `filersMap.${contactPrimary.contactId}`,
-          value: false,
-        },
-      );
-    } else {
-      await cerebralTest.runSequence(
-        'updateFileDocumentWizardFormValueSequence',
-        {
-          key: `filersMap.${contactPrimary.contactId}`,
-          value: true,
-        },
-      );
-    }
+    await cerebralTest.runSequence(
+      'updateFileDocumentWizardFormValueSequence',
+      {
+        key: 'partyIrsPractitioner',
+        value: isIrsPractitioner,
+      },
+    );
+    await cerebralTest.runSequence(
+      'updateFileDocumentWizardFormValueSequence',
+      {
+        key: `filersMap.${contactPrimary.contactId}`,
+        value: !isIrsPractitioner,
+      },
+    );
+    await cerebralTest.runSequence(
+      'updateFileDocumentWizardFormValueSequence',
+      {
+        key: 'fileAcrossConsolidatedGroup',
+        value: !!fileAcrossConsolidatedGroup,
+      },
+    );
 
     await cerebralTest.runSequence('reviewExternalDocumentInformationSequence');
 

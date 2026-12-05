@@ -178,11 +178,21 @@ export function externalUserCreatesElectronicCaseWithSpouseDifferentAddress(
 
   cy.get('[data-testid="filing-type-1"]').click();
   cy.get('[data-testid="is-spouse-deceased-1"]').click();
-  cy.get('body').then($body => {
-    if ($body.find('[data-testid="have-spouse-consent-label"]').length > 0) {
-      cy.get('[data-testid="have-spouse-consent-label"]').click();
-    }
-  });
+  cy.get(
+    '[data-testid="have-spouse-consent-label"], [data-testid="contact-secondary-name"]',
+  )
+    .should($fields => {
+      expect($fields.filter(':visible').length).to.be.greaterThan(0);
+    })
+    .then($fields => {
+      if (
+        $fields
+          .filter('[data-testid="have-spouse-consent-label"]')
+          .filter(':visible').length
+      ) {
+        cy.get('[data-testid="have-spouse-consent-label"]').click();
+      }
+    });
   cy.get('[data-testid="contact-primary-name"]').type(primaryFilerName);
   cy.get('[data-testid="contact-secondary-name"]').type(secondaryFilerName);
   cy.get('[data-testid="contactPrimary.address1"]').type('111 South West St.');

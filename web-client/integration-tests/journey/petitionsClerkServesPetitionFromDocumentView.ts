@@ -1,7 +1,7 @@
 import { documentViewerHelper as documentViewerHelperComputed } from '../../src/presenter/computeds/documentViewerHelper';
 import { formattedWorkQueue as formattedWorkQueueComputed } from '../../src/presenter/computeds/formattedWorkQueue';
 import { runCompute } from '@web-client/presenter/test.cerebral';
-import { waitForLoadingComponentToHide, waitForModalsToHide } from '../helpers';
+import { waitForCondition } from '../helpers';
 import { withAppContextDecorator } from '../../src/withAppContext';
 
 const formattedWorkQueue = withAppContextDecorator(formattedWorkQueueComputed);
@@ -55,10 +55,20 @@ export const petitionsClerkServesPetitionFromDocumentView = cerebralTest => {
 
     await cerebralTest.runSequence('openConfirmServeToIrsModalSequence');
 
+    await cerebralTest.runSequence('clearAlertSequence');
     await cerebralTest.runSequence('serveCaseToIrsSequence');
 
-    await waitForLoadingComponentToHide({ cerebralTest });
-    await waitForModalsToHide({ cerebralTest, maxWait: 120000 });
+    await waitForCondition({
+      booleanExpressionCondition: () =>
+        !cerebralTest.getState('progressIndicator.waitingForResponse') &&
+        !cerebralTest.getState('modal.showModal') &&
+        cerebralTest.getState('alertSuccess.message') ===
+          'Petition served to IRS.',
+      maxWait: 120000,
+    });
+    expect(cerebralTest.getState('alertSuccess.message')).toEqual(
+      'Petition served to IRS.',
+    );
 
     expect(cerebralTest.getState('currentPage')).toEqual('CaseDetailInternal');
 
@@ -71,6 +81,23 @@ export const petitionsClerkServesPetitionFromDocumentView = cerebralTest => {
     await cerebralTest.runSequence(
       'loadDefaultDocketViewerDocumentToDisplaySequence',
     );
+
+    await waitForCondition({
+      booleanExpressionCondition: (): boolean => {
+        const viewerDocument = cerebralTest.getState('viewerDocumentToDisplay');
+        if (viewerDocument?.docketEntryId !== petitionDocketEntryId) {
+          return false;
+        }
+
+        const currentHelper = runCompute(documentViewerHelper, {
+          state: cerebralTest.getState(),
+        });
+        return (
+          !currentHelper.showServePetitionButton && !currentHelper.showNotServed
+        );
+      },
+      maxWait: 30000,
+    });
 
     helper = runCompute(documentViewerHelper, {
       state: cerebralTest.getState(),
@@ -93,5 +120,5 @@ export const petitionsClerkServesPetitionFromDocumentView = cerebralTest => {
     expect(formattedWorkItem!.editLink).toContain(
       '/document-view?docketEntryId=',
     );
-  });
+  }, 180000);
 };

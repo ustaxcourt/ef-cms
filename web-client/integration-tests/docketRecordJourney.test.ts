@@ -1,5 +1,6 @@
 import { FORMATS } from '@shared/business/utilities/DateHandler';
 import {
+  DOCUMENT_SERVED_MESSAGES,
   PAYMENT_STATUS,
   SERVICE_INDICATOR_TYPES,
 } from '../../shared/src/business/entities/EntityConstants';
@@ -416,7 +417,17 @@ describe('Docket Clerk Verifies Docket Record Display', () => {
 
     await waitForCondition({
       booleanExpressionCondition: () =>
-        cerebralTest.getState('currentPage') === 'CaseDetailInternal',
+        !cerebralTest.getState('progressIndicator.waitingForResponse') &&
+        cerebralTest.getState('alertSuccess.message') ===
+          DOCUMENT_SERVED_MESSAGES.GENERIC &&
+        ['CaseDetailInternal', 'PrintPaperService'].includes(
+          cerebralTest.getState('currentPage'),
+        ),
+      maxWait: 20000,
+    });
+
+    await cerebralTest.runSequence('gotoCaseDetailSequence', {
+      docketNumber: cerebralTest.docketNumber,
     });
 
     const { formattedDocketEntriesOnDocketRecord } =
@@ -432,7 +443,7 @@ describe('Docket Clerk Verifies Docket Record Display', () => {
       showNotServed: false,
       showServed: true,
     });
-  });
+  }, 60000);
 
   it('verifies the docket record after filing a petition electronically', async () => {
     const caseDetail = await uploadPetition(cerebralTest, {

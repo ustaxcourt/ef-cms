@@ -768,7 +768,7 @@ export const viewCaseDetail = async ({ cerebralTest, docketNumber }) => {
   });
 };
 
-export const wait = time => {
+export const wait = (time: number): Promise<void> => {
   return new Promise(resolve => {
     setTimeout(resolve, time);
   });
@@ -778,12 +778,26 @@ export const waitForCondition = async ({
   booleanExpressionCondition,
   maxWait = 10000,
   refreshInterval = 500,
-}) => {
-  let waitTime = 0;
-  while (!booleanExpressionCondition() && waitTime < maxWait) {
-    waitTime += refreshInterval;
-    await wait(refreshInterval);
+}: {
+  booleanExpressionCondition: () => unknown;
+  maxWait?: number;
+  refreshInterval?: number;
+}): Promise<number> => {
+  if (refreshInterval <= 0) {
+    throw new Error('refreshInterval must be greater than zero');
   }
+
+  let waitTime = 0;
+  while (!booleanExpressionCondition()) {
+    if (waitTime >= maxWait) {
+      throw new Error(`Condition was not met within ${maxWait}ms`);
+    }
+
+    const interval = Math.min(refreshInterval, maxWait - waitTime);
+    await wait(interval);
+    waitTime += interval;
+  }
+
   return waitTime;
 };
 
@@ -871,11 +885,10 @@ export const waitUntil = cb => {
   });
 };
 
-export const refreshElasticsearchIndex = async (time = 2000) => {
+export const refreshElasticsearchIndex = async (): Promise<void> => {
   // https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-refresh.html#refresh-api-all-ex
   await axios.post('http://localhost:9200/_refresh');
   await axios.post('http://localhost:9200/_flush');
-  return await wait(time);
 };
 
 export const base64ToUInt8Array = b64 => {

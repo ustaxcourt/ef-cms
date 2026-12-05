@@ -8,7 +8,7 @@ export const practitionerViewsCaseDetailNoticeOfChangeOfAddress = (
   return it(`practitioner views case detail notice of change of address ${
     shouldExist ? 'exists' : 'does not exist'
   }`, async () => {
-    await refreshElasticsearchIndex(5000);
+    await refreshElasticsearchIndex();
 
     await cerebralTest.runSequence('gotoCaseDetailSequence', {
       docketNumber: cerebralTest.createdDocketNumbers[createdDocketNumberIndex],

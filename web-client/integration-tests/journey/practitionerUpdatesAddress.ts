@@ -45,7 +45,7 @@ export const practitionerUpdatesAddress = cerebralTest => {
 
     await waitForLoadingComponentToHide({ cerebralTest, maxWait: 60000 });
 
-    await refreshElasticsearchIndex(5000);
+    await refreshElasticsearchIndex();
 
     expect(cerebralTest.getState('alertSuccess')).toMatchObject({
       message: 'Changes saved.',
