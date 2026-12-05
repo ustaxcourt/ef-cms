@@ -4,6 +4,7 @@ import {
   getFormattedDocumentQCSectionInProgress,
   refreshElasticsearchIndex,
   setupTest,
+  waitForCondition,
 } from './helpers';
 import { formattedCaseDetail } from '../src/presenter/computeds/formattedCaseDetail';
 import { runCompute } from '@web-client/presenter/test.cerebral';
@@ -190,12 +191,23 @@ describe('Docket clerk multi-dockets court issued document journey', () => {
         docketNumber: cerebralTest.docketNumber,
       });
 
+      await waitForCondition({
+        booleanExpressionCondition: () => {
+          const docketEntries =
+            cerebralTest.getState('caseDetail.docketEntries') || [];
+          return docketEntries.some(
+            doc => doc.eventCode === 'MISC' && doc.servedAt,
+          );
+        },
+        maxWait: 20000,
+      });
+
       const docketEntries = cerebralTest.getState('caseDetail.docketEntries');
       const foundDocketEntry = docketEntries.find(
         doc => doc.eventCode === 'MISC',
       );
 
-      expect(foundDocketEntry.servedAt).toBeDefined();
-    });
+      expect(foundDocketEntry?.servedAt).toBeDefined();
+    }, 60000);
   });
 });

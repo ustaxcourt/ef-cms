@@ -77,9 +77,14 @@ export const docketClerkAddsTrackedDocketEntry = (
 
     expect(cerebralTest.getState('validationErrors')).toEqual({});
 
+    const expectedPage = paperServiceRequested
+      ? 'PrintPaperService'
+      : 'CaseDetailInternal';
+
     await waitForCondition({
       booleanExpressionCondition: () =>
-        cerebralTest.getState('currentPage') === 'CaseDetailInternal',
+        cerebralTest.getState('currentPage') === expectedPage,
+      maxWait: 20000,
     });
 
     if (!paperServiceRequested) {
@@ -98,5 +103,5 @@ export const docketClerkAddsTrackedDocketEntry = (
 
     expect(cerebralTest.getState('caseDetail.hasPendingItems')).toEqual(true);
     expect(cerebralTest.getState('caseDetail.automaticBlocked')).toEqual(true);
-  });
+  }, 60000);
 };

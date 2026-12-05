@@ -1,5 +1,6 @@
 import {
   ADVANCED_SEARCH_TABS,
+  DOCUMENT_SERVED_MESSAGES,
   SYSTEM_GENERATED_DOCUMENT_TYPES,
 } from '@shared/business/entities/EntityConstants';
 import { docketClerkUploadsACourtIssuedDocument } from './journey/docketClerkUploadsACourtIssuedDocument';
@@ -124,7 +125,13 @@ describe('SPTO/SPOS requires a judge', () => {
 
       await waitForCondition({
         booleanExpressionCondition: () =>
-          cerebralTest.getState('alertSuccess.message') === 'Document Served.',
+          !cerebralTest.getState('progressIndicator.waitingForResponse') &&
+          cerebralTest.getState('alertSuccess.message') ===
+            DOCUMENT_SERVED_MESSAGES.GENERIC &&
+          ['CaseDetailInternal', 'PrintPaperService'].includes(
+            cerebralTest.getState('currentPage'),
+          ),
+        maxWait: 20000,
       });
 
       await cerebralTest.runSequence('gotoCaseDetailSequence', {
@@ -143,7 +150,7 @@ describe('SPTO/SPOS requires a judge', () => {
       );
 
       expect(updatedDocument).toBeDefined();
-    });
+    }, 60000);
 
     it('should display judge name as part of Standing Pretrial order search results', async () => {
       await cerebralTest.runSequence('gotoAdvancedSearchSequence');

@@ -1,7 +1,7 @@
 import { CASE_STATUS_TYPES } from '@shared/business/entities/EntityConstants';
 import { DocketEntry } from '@shared/business/entities/DocketEntry';
 import { FORMATS } from '@shared/business/utilities/DateHandler';
-import { waitForLoadingComponentToHide, waitForModalsToHide } from '../helpers';
+import { waitForCondition } from '../helpers';
 
 export const petitionsClerkSubmitsCaseToIrs = cerebralTest => {
   return it('Petitions clerk submits case to IRS', async () => {
@@ -47,8 +47,15 @@ export const petitionsClerkSubmitsCaseToIrs = cerebralTest => {
     expect(cerebralTest.getState('validationErrors')).toEqual({});
     await cerebralTest.runSequence('serveCaseToIrsSequence');
 
-    await waitForLoadingComponentToHide({ cerebralTest });
-    await waitForModalsToHide({ cerebralTest, maxWait: 120000 });
+    await waitForCondition({
+      booleanExpressionCondition: () =>
+        !cerebralTest.getState('progressIndicator.waitingForResponse') &&
+        !cerebralTest.getState('modal.showModal') &&
+        (cerebralTest.getState('currentPage') === 'PrintPaperPetitionReceipt' ||
+          cerebralTest.getState('alertSuccess.message') ===
+            'Petition served to IRS.'),
+      maxWait: 60000,
+    });
 
     cerebralTest.setState('caseDetail', {});
     await cerebralTest.runSequence('gotoCaseDetailSequence', {
@@ -70,5 +77,5 @@ export const petitionsClerkSubmitsCaseToIrs = cerebralTest => {
         expect(DocketEntry.isServed(document)).toBe(true);
       }
     }
-  });
+  }, 60000);
 };

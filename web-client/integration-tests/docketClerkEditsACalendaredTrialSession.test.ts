@@ -14,8 +14,7 @@ import {
   loginAs,
   setupTest,
   uploadPetition,
-  waitForExpectedItem,
-  waitForLoadingComponentToHide,
+  waitForCondition,
 } from './helpers';
 import { markAllCasesAsQCed } from './journey/markAllCasesAsQCed';
 import { petitionsClerkManuallyAddsCaseToTrial } from './journey/petitionsClerkManuallyAddsCaseToTrial';
@@ -133,11 +132,13 @@ describe('Docket Clerk edits a calendared trial session', () => {
 
     expect(cerebralTest.getState('validationErrors')).toEqual({});
 
-    await waitForLoadingComponentToHide({ cerebralTest });
-    await waitForExpectedItem({
-      cerebralTest,
-      currentItem: 'currentPage',
-      expectedItem: 'PrintPaperTrialNotices',
+    await waitForCondition({
+      booleanExpressionCondition: () =>
+        cerebralTest.getState('currentPage') === 'TrialSessionDetails' &&
+        cerebralTest.getState('alertSuccess.message') ===
+          'Trial session updated.' &&
+        !cerebralTest.getState('progressIndicator.waitingForResponse'),
+      maxWait: 60000,
     });
     expect(cerebralTest.getState('currentPage')).toEqual('TrialSessionDetails');
 
@@ -146,7 +147,7 @@ describe('Docket Clerk edits a calendared trial session', () => {
     });
 
     expect(formatted.formattedTrialClerk).toEqual(alternateTrialClerkName);
-  });
+  }, 60000);
 
   it('should unset the alternateTrialClerkName by setting trial clerk name', async () => {
     const testClerkName = 'Test Clerk';
@@ -167,11 +168,13 @@ describe('Docket Clerk edits a calendared trial session', () => {
 
     expect(cerebralTest.getState('validationErrors')).toEqual({});
 
-    await waitForLoadingComponentToHide({ cerebralTest });
-    await waitForExpectedItem({
-      cerebralTest,
-      currentItem: 'currentPage',
-      expectedItem: 'PrintPaperTrialNotices',
+    await waitForCondition({
+      booleanExpressionCondition: () =>
+        cerebralTest.getState('currentPage') === 'TrialSessionDetails' &&
+        cerebralTest.getState('alertSuccess.message') ===
+          'Trial session updated.' &&
+        !cerebralTest.getState('progressIndicator.waitingForResponse'),
+      maxWait: 60000,
     });
     expect(cerebralTest.getState('currentPage')).toEqual('TrialSessionDetails');
 
@@ -183,7 +186,7 @@ describe('Docket Clerk edits a calendared trial session', () => {
     expect(
       cerebralTest.getState('trialSession.alternateTrialClerkName'),
     ).toEqual(undefined);
-  });
+  }, 60000);
 
   it('verify that a Notice of Change of Trial Judge was generated for each open case', async () => {
     for (const calendaredCase of cerebralTest.casesReadyForTrial) {

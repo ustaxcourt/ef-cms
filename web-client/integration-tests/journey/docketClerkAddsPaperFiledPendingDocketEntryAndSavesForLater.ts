@@ -75,7 +75,7 @@ export const docketClerkAddsPaperFiledPendingDocketEntryAndSavesForLater = (
 
     await waitForCondition({
       booleanExpressionCondition: () =>
-        cerebralTest.getState('currentPage') === 'CaseDetail',
+        cerebralTest.getState('currentPage') === 'CaseDetailInternal',
     });
 
     cerebralTest.docketEntryId = cerebralTest
