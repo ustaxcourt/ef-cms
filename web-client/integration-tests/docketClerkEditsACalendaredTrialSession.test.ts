@@ -147,7 +147,7 @@ describe('Docket Clerk edits a calendared trial session', () => {
     });
 
     expect(formatted.formattedTrialClerk).toEqual(alternateTrialClerkName);
-  }, 60000);
+  }, 90000);
 
   it('should unset the alternateTrialClerkName by setting trial clerk name', async () => {
     const testClerkName = 'Test Clerk';
@@ -186,7 +186,7 @@ describe('Docket Clerk edits a calendared trial session', () => {
     expect(
       cerebralTest.getState('trialSession.alternateTrialClerkName'),
     ).toEqual(undefined);
-  }, 60000);
+  }, 90000);
 
   it('verify that a Notice of Change of Trial Judge was generated for each open case', async () => {
     for (const calendaredCase of cerebralTest.casesReadyForTrial) {

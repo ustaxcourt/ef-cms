@@ -71,6 +71,10 @@ describe('Admissions Clerk modified petitioner address and email', () => {
     });
 
     const contactPrimary = contactPrimaryFromState(cerebralTest);
+    const email = `thiswillbreak-${cerebralTest.docketNumber.replace(
+      '-',
+      '',
+    )}@example.com`;
 
     await cerebralTest.runSequence(
       'gotoEditPetitionerInformationInternalSequence',
@@ -81,8 +85,8 @@ describe('Admissions Clerk modified petitioner address and email', () => {
     );
 
     const formValues = {
-      'contact.confirmEmail': 'thiswillbreak@example.com',
-      'contact.updatedEmail': 'thiswillbreak@example.com',
+      'contact.confirmEmail': email,
+      'contact.updatedEmail': email,
     };
 
     for (const [key, value] of Object.entries(formValues)) {

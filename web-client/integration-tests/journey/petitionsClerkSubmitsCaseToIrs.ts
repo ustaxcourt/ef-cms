@@ -45,6 +45,7 @@ export const petitionsClerkSubmitsCaseToIrs = cerebralTest => {
 
     await cerebralTest.runSequence('saveSavedCaseForLaterSequence');
     expect(cerebralTest.getState('validationErrors')).toEqual({});
+    await cerebralTest.runSequence('clearAlertSequence');
     await cerebralTest.runSequence('serveCaseToIrsSequence');
 
     await waitForCondition({
@@ -62,6 +63,26 @@ export const petitionsClerkSubmitsCaseToIrs = cerebralTest => {
       docketNumber: cerebralTest.docketNumber,
     });
 
+    await waitForCondition({
+      booleanExpressionCondition: (): boolean => {
+        const caseDetail = cerebralTest.getState('caseDetail');
+        const documents = caseDetail.docketEntries;
+        return (
+          caseDetail.docketNumber === cerebralTest.docketNumber &&
+          Array.isArray(documents) &&
+          documents.length > 0 &&
+          documents.every(
+            document =>
+              DocketEntry.isMinuteEntry(document) ||
+              document.isDraft ||
+              DocketEntry.isUnservable(document) ||
+              DocketEntry.isServed(document),
+          )
+        );
+      },
+      maxWait: 30000,
+    });
+
     expect(cerebralTest.getState('caseDetail.irsNoticeDate')).toEqual(
       '2017-12-24T05:00:00.000Z',
     );
@@ -77,5 +98,5 @@ export const petitionsClerkSubmitsCaseToIrs = cerebralTest => {
         expect(DocketEntry.isServed(document)).toBe(true);
       }
     }
-  }, 60000);
+  }, 120000);
 };

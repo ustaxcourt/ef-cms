@@ -132,19 +132,23 @@ export const petitionsClerkAddsPractitionersToCase = (
       expect(
         cerebralTest.getState('caseDetail.privatePractitioners.length'),
       ).toEqual(2);
-      expect(
-        cerebralTest.getState('caseDetail.privatePractitioners.1.representing'),
-      ).toEqual([contactSecondary.contactId]);
-      expect(
-        cerebralTest.getState('caseDetail.privatePractitioners.1.name'),
-      ).toEqual(practitionerMatch.name);
+      const associatedPractitioner = cerebralTest
+        .getState('caseDetail.privatePractitioners')
+        .find(practitioner => practitioner.userId === practitionerMatch.userId);
+      expect(associatedPractitioner?.representing).toEqual([
+        contactSecondary.contactId,
+      ]);
+      expect(associatedPractitioner?.name).toEqual(practitionerMatch.name);
 
       formatted = runCompute(formattedCaseDetail, {
         state: cerebralTest.getState(),
       });
 
       expect(formatted.privatePractitioners.length).toEqual(2);
-      expect(formatted.privatePractitioners[1].formattedName).toEqual(
+      const formattedPractitioner = formatted.privatePractitioners.find(
+        practitioner => practitioner.userId === practitionerMatch.userId,
+      );
+      expect(formattedPractitioner?.formattedName).toEqual(
         `${practitionerMatch.name} (${practitionerMatch.barNumber})`,
       );
 

@@ -1,7 +1,7 @@
 import { waitForLoadingComponentToHide, waitForModalsToHide } from '../helpers';
 
 export const petitionsClerkServesElectronicCaseToIrs = cerebralTest => {
-  return it(`Petitions clerk serves an electronically-filed case (${cerebralTest.docketNumber}) to IRS`, async () => {
+  return it('Petitions clerk serves an electronically-filed case to IRS', async () => {
     await cerebralTest.runSequence('gotoPetitionQcSequence', {
       docketNumber: cerebralTest.docketNumber,
     });

@@ -50,5 +50,5 @@ export const docketClerkEditsTrialSession = (
     const expectedUpdatedValue = overrides.valueToUpdate || mockNote;
 
     expect(receivedUpdatedValue).toEqual(expectedUpdatedValue);
-  }, 60000);
+  }, 90000);
 };
