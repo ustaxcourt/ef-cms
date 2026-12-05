@@ -1,7 +1,11 @@
 import { documentViewerHelper as documentViewerHelperComputed } from '../../src/presenter/computeds/documentViewerHelper';
 import { formattedWorkQueue as formattedWorkQueueComputed } from '../../src/presenter/computeds/formattedWorkQueue';
 import { runCompute } from '@web-client/presenter/test.cerebral';
-import { waitForLoadingComponentToHide, waitForModalsToHide } from '../helpers';
+import {
+  waitForExpectedItem,
+  waitForLoadingComponentToHide,
+  waitForModalsToHide,
+} from '../helpers';
 import { withAppContextDecorator } from '../../src/withAppContext';
 
 const formattedWorkQueue = withAppContextDecorator(formattedWorkQueueComputed);
@@ -57,8 +61,17 @@ export const petitionsClerkServesPetitionFromDocumentView = cerebralTest => {
 
     await cerebralTest.runSequence('serveCaseToIrsSequence');
 
-    await waitForLoadingComponentToHide({ cerebralTest });
+    await waitForLoadingComponentToHide({ cerebralTest, maxWait: 120000 });
     await waitForModalsToHide({ cerebralTest, maxWait: 120000 });
+    await waitForExpectedItem({
+      cerebralTest,
+      currentItem: 'alertSuccess.message',
+      expectedItem: 'Petition served to IRS.',
+      maxWait: 120000,
+    });
+    expect(cerebralTest.getState('alertSuccess.message')).toEqual(
+      'Petition served to IRS.',
+    );
 
     expect(cerebralTest.getState('currentPage')).toEqual('CaseDetailInternal');
 
