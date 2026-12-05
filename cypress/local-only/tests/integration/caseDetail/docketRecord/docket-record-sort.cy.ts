@@ -97,7 +97,8 @@ describe('Docket record sort', () => {
       cy.viewport(1200, 900);
       cy.reload(true);
 
-      getColumnTextFields('docket-entry-filedDate').then(columnTextFields => {
+      getColumnTextFields('docket-entry-filedDate').should($cells => {
+        const columnTextFields = $cells.toArray().map(cell => cell.innerText);
         const sortedColumnsTextFieldsAsc = [...columnTextFields].sort(
           sortColumnsAsc,
         );
@@ -109,7 +110,8 @@ describe('Docket record sort', () => {
         if (!testInfo.defaultSort) {
           cy.get(`[data-testid="${testInfo.sortButtonId}"]`).click();
         }
-        getColumnTextFields(testInfo.columnId).then(columnTextFields => {
+        getColumnTextFields(testInfo.columnId).should($cells => {
+          const columnTextFields = $cells.toArray().map(cell => cell.innerText);
           const sortedColumnsTextFieldsAsc = [...columnTextFields].sort(
             sortColumnsAsc,
           );
@@ -122,7 +124,8 @@ describe('Docket record sort', () => {
 
         cy.get(`[data-testid="${testInfo.sortButtonId}"]`).click();
 
-        getColumnTextFields(testInfo.columnId).then(columnTextFields => {
+        getColumnTextFields(testInfo.columnId).should($cells => {
+          const columnTextFields = $cells.toArray().map(cell => cell.innerText);
           const sortedColumnsTextFieldsDesc = [...columnTextFields]
             .sort(sortColumnsAsc)
             .reverse();
@@ -139,11 +142,8 @@ describe('Docket record sort', () => {
 
 const getColumnTextFields = (
   dataTestId: string,
-): Cypress.Chainable<string[]> => {
-  return cy.get(`[data-testid^="${dataTestId}"]`).then($cells => {
-    return $cells.toArray().map(cell => cell.innerText);
-  });
-};
+): Cypress.Chainable<JQuery<HTMLElement>> =>
+  cy.get(`[data-testid^="${dataTestId}"]`);
 
 function sortColumnsAsc(a: string, b: string): number {
   const getPriority = (value: string): number => {

@@ -611,7 +611,7 @@ describe('Docket Clerk Report', () => {
       firstSubject: string,
       secondSubject: string,
     ): void {
-      cy.get(`${tableId} table tbody tr`).then($rows => {
+      cy.get(`${tableId} table tbody tr`).should($rows => {
         const rowTexts = [...$rows].map(row => (row as HTMLElement).innerText);
         const firstIndex = rowTexts.findIndex(text =>
           text.includes(firstSubject),
