@@ -1,26 +1,28 @@
 import { CASE_STATUS_TYPES } from '@shared/business/entities/EntityConstants';
-import { createNewMessageOnCase } from './journey/createNewMessageOnCase';
+import { getCurrentDateTimeInMillis } from '@shared/business/utilities/DateHandler';
 import { formattedMessages as formattedMessagesComputed } from '../src/presenter/computeds/formattedMessages';
 import { getTestJudgesChambers } from '@shared/test/mockJudgesChambers';
-import { loginAs, refreshElasticsearchIndex, setupTest } from './helpers';
+import {
+  loginAsOperation,
+  refreshElasticsearchIndex,
+  setupTest,
+  uploadPetition,
+  waitForCondition,
+  waitForLoadingComponentToHide,
+  waitForModalsToHide,
+} from './helpers';
 import { runCompute } from '@web-client/presenter/test.cerebral';
-import { userSendsMessage } from './journey/userSendsMessage';
 import { withAppContextDecorator } from '../src/withAppContext';
+import { createNewMessageOnCaseOperation } from './journey/createNewMessageOnCase';
+import { docketClerkCreatesATrialSessionOperation } from './journey/docketClerkCreatesATrialSession';
+import { petitionsClerkManuallyAddsCaseToTrialOperation } from './journey/petitionsClerkManuallyAddsCaseToTrial';
+import { userSendsMessageOperation } from './journey/userSendsMessage';
 
 describe('messages table journey', () => {
   const cerebralTest = setupTest();
-  const calendaredCaseDocketNumber = '103-20';
-  const expectedMessageResult = {
-    caseStatus: CASE_STATUS_TYPES.calendared,
-    docketNumber: calendaredCaseDocketNumber,
-    trialDate: '2020-11-27T05:00:00.000Z',
-    trialLocation: 'Houston, Texas',
-  };
-  const messageSubjectForJudge = 'Check your recent messages!';
-
+  const messageSubjectForJudge = `Check your recent messages! ${getCurrentDateTimeInMillis()}`;
   const JUDGES_CHAMBERS = getTestJudgesChambers();
   const judgeCohenUserId = 'dabbad04-18d0-43ec-bafb-654e83405416';
-
   const formattedMessages = withAppContextDecorator(formattedMessagesComputed);
 
   beforeAll(() => {
@@ -34,153 +36,167 @@ describe('messages table journey', () => {
     cerebralTest.closeSocket();
   });
 
-  loginAs(cerebralTest, 'petitionsclerk@example.com');
-  createNewMessageOnCase(cerebralTest, {
-    docketNumber: calendaredCaseDocketNumber,
-  });
+  it('shows trial information across sent, inbox, completed, and judge messages', async () => {
+    await loginAsOperation(cerebralTest, 'docketclerk@example.com');
+    await docketClerkCreatesATrialSessionOperation(cerebralTest, {
+      trialDay: '27',
+      trialLocation: 'Houston, Texas',
+      trialMonth: '11',
+      trialYear: '2049',
+    });
 
-  it('petitions clerk views case trial information from section sent messages view', async () => {
+    const { docketNumber } = await uploadPetition(
+      cerebralTest,
+      {},
+      'petitioner1@example.com',
+    );
+    expect(docketNumber).toBeDefined();
+    cerebralTest.docketNumber = docketNumber;
+    cerebralTest.casesReadyForTrial = [{ docketNumber }];
+
+    await loginAsOperation(cerebralTest, 'petitionsclerk@example.com');
+    await petitionsClerkManuallyAddsCaseToTrialOperation(cerebralTest);
+
+    await cerebralTest.runSequence('gotoTrialSessionDetailSequence', {
+      trialSessionId: cerebralTest.trialSessionId,
+    });
+    await cerebralTest.runSequence('updateQcCompleteForTrialSequence', {
+      docketNumber,
+      qcCompleteForTrial: true,
+    });
+    await cerebralTest.runSequence('openSetCalendarModalSequence');
+    await cerebralTest.runSequence('setTrialSessionCalendarSequence');
+    await waitForLoadingComponentToHide({ cerebralTest, maxWait: 120000 });
+    await waitForModalsToHide({ cerebralTest, maxWait: 120000 });
+    await waitForCondition({
+      booleanExpressionCondition: () =>
+        !cerebralTest.getState('progressIndicator.waitingForResponse'),
+      maxWait: 30000,
+    });
+    await refreshElasticsearchIndex();
+
+    await cerebralTest.runSequence('gotoCaseDetailSequence', { docketNumber });
+    await waitForCondition({
+      booleanExpressionCondition: () =>
+        cerebralTest.getState('caseDetail.status') ===
+        CASE_STATUS_TYPES.calendared,
+      maxWait: 30000,
+    });
+    const caseDetail = cerebralTest.getState('caseDetail');
+    const expectedMessageResult = {
+      caseStatus: CASE_STATUS_TYPES.calendared,
+      docketNumber,
+      trialDate: caseDetail.trialDate,
+      trialLocation: caseDetail.trialLocation,
+    };
+    expect(expectedMessageResult.trialLocation).toBe('Houston, Texas');
+
+    await loginAsOperation(cerebralTest, 'petitionsclerk@example.com');
+    await createNewMessageOnCaseOperation(cerebralTest, { docketNumber });
+
     await cerebralTest.runSequence('gotoMessagesSequence', {
       box: 'outbox',
       queue: 'section',
     });
-
-    const messages = cerebralTest.getState('messages');
-
-    // The last created message should be found, attached to the right docket number
-    const foundMessage = messages.find(
+    let messages = cerebralTest.getState('messages');
+    let foundMessage = messages.find(
       message =>
-        message.docketNumber === calendaredCaseDocketNumber &&
+        message.docketNumber === docketNumber &&
         message.messageId === cerebralTest.lastCreatedMessage.messageId,
     );
-
     expect(foundMessage).toMatchObject(expectedMessageResult);
-  });
 
-  it('petitions clerk views case trial information from individual sent messages view', async () => {
     await cerebralTest.runSequence('gotoMessagesSequence', {
       box: 'outbox',
       queue: 'my',
     });
-
-    const messages = cerebralTest.getState('messages');
-
-    const foundMessage = messages.find(
+    messages = cerebralTest.getState('messages');
+    foundMessage = messages.find(
       message =>
-        message.docketNumber === calendaredCaseDocketNumber &&
+        message.docketNumber === docketNumber &&
         message.messageId === cerebralTest.lastCreatedMessage.messageId,
     );
-
     expect(foundMessage).toMatchObject(expectedMessageResult);
-  });
 
-  loginAs(cerebralTest, 'petitionsclerk1@example.com');
-  it('petitions clerk 1 views case trial information from messages individual inbox view', async () => {
+    const { messageId } = cerebralTest.lastCreatedMessage;
+    await loginAsOperation(cerebralTest, 'petitionsclerk1@example.com');
     await cerebralTest.runSequence('gotoMessagesSequence', {
       box: 'inbox',
       queue: 'my',
     });
-
-    const messages = cerebralTest.getState('messages');
-
-    const foundMessage = messages.find(
+    messages = cerebralTest.getState('messages');
+    foundMessage = messages.find(
       message =>
-        message.docketNumber === calendaredCaseDocketNumber &&
-        message.messageId === cerebralTest.lastCreatedMessage.messageId,
+        message.docketNumber === docketNumber &&
+        message.messageId === messageId,
     );
-
     expect(foundMessage).toMatchObject(expectedMessageResult);
-  });
 
-  it('petitions clerk 1 views case trial information from messages section inbox view', async () => {
     await cerebralTest.runSequence('gotoMessagesSequence', {
       box: 'inbox',
       queue: 'section',
     });
-
-    const messages = cerebralTest.getState('messages');
-
-    const foundMessage = messages.find(
+    messages = cerebralTest.getState('messages');
+    foundMessage = messages.find(
       message =>
-        message.docketNumber === calendaredCaseDocketNumber &&
-        message.messageId === cerebralTest.lastCreatedMessage.messageId,
+        message.docketNumber === docketNumber &&
+        message.messageId === messageId,
     );
-
     expect(foundMessage).toMatchObject(expectedMessageResult);
 
-    cerebralTest.messageId = foundMessage.messageId;
-  });
-
-  it('petitions clerk 1 completes message and views completed box with no errors', async () => {
     await cerebralTest.runSequence('gotoMessageDetailSequence', {
-      docketNumber: calendaredCaseDocketNumber,
-      parentMessageId: cerebralTest.messageId,
+      docketNumber,
+      parentMessageId: messageId,
     });
-
     await cerebralTest.runSequence('openCompleteMessageModalSequence');
-
     await cerebralTest.runSequence('updateModalValueSequence', {
       key: 'form.message',
       value: 'Completed message.',
     });
-
     await cerebralTest.runSequence('completeMessageSequence');
-
     expect(cerebralTest.getState('validationErrors')).toEqual({});
 
     await refreshElasticsearchIndex();
-
     await cerebralTest.runSequence('gotoMessagesSequence', {
       box: 'completed',
       queue: 'my',
     });
-
-    const completedMessagesFormatted = runCompute(formattedMessages, {
+    let completedMessagesFormatted = runCompute(formattedMessages, {
       state: cerebralTest.getState(),
     });
+    expect(
+      completedMessagesFormatted.messages.find(
+        message => message.messageId === messageId,
+      ),
+    ).toBeDefined();
 
-    const originalMessage = completedMessagesFormatted.messages.find(
-      m => m.messageId === cerebralTest.messageId,
-    );
-
-    expect(originalMessage).toBeDefined();
-  });
-
-  it('petitions clerk 1 verify the message is also in section completed', async () => {
     await cerebralTest.runSequence('gotoMessagesSequence', {
       box: 'completed',
       queue: 'section',
     });
-
-    const completedMessagesFormatted = runCompute(formattedMessages, {
+    completedMessagesFormatted = runCompute(formattedMessages, {
       state: cerebralTest.getState(),
     });
+    expect(
+      completedMessagesFormatted.messages.find(
+        message => message.messageId === messageId,
+      ),
+    ).toBeDefined();
 
-    const originalMessage = completedMessagesFormatted.messages.find(
-      m => m.messageId === cerebralTest.messageId,
+    await userSendsMessageOperation(
+      cerebralTest,
+      messageSubjectForJudge,
+      JUDGES_CHAMBERS.COHENS_CHAMBERS_SECTION.section,
+      judgeCohenUserId,
     );
-
-    expect(originalMessage).toBeDefined();
-  });
-
-  userSendsMessage(
-    cerebralTest,
-    messageSubjectForJudge,
-    JUDGES_CHAMBERS.COHENS_CHAMBERS_SECTION.section,
-    judgeCohenUserId,
-  );
-
-  loginAs(cerebralTest, 'judgecohen@example.com');
-  it('judge views recent messages with trial information', async () => {
+    await loginAsOperation(cerebralTest, 'judgecohen@example.com');
     await cerebralTest.runSequence('gotoDashboardSequence');
     expect(cerebralTest.getState('currentPage')).toEqual('DashboardJudge');
 
-    const messages = cerebralTest.getState('messages');
-
+    messages = cerebralTest.getState('messages');
     const expectedMessage = messages.find(
-      m => m.subject === messageSubjectForJudge,
+      message => message.subject === messageSubjectForJudge,
     );
-
     expect(expectedMessage).toMatchObject(expectedMessageResult);
-  });
+  }, 300000);
 });

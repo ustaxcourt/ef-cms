@@ -18,9 +18,11 @@ type CreateTrialSessionOverrides = {
   judge?: any;
 };
 
-export const docketClerkCreatesATrialSession = (
+export const docketClerkCreatesATrialSessionOperation = async (
   cerebralTest,
-  {
+  overrides: CreateTrialSessionOverrides = {},
+): Promise<void> => {
+  const {
     isSwingSession = false,
     judge = undefined,
     maxCases = 100,
@@ -31,142 +33,136 @@ export const docketClerkCreatesATrialSession = (
     trialLocation = 'Seattle, Washington',
     trialMonth = '12',
     trialYear = '2049',
-  }: CreateTrialSessionOverrides = {},
-) => {
-  return it('Docket clerk starts a trial session', async () => {
-    await cerebralTest.runSequence('gotoAddTrialSessionSequence');
+  } = overrides;
 
-    expect(cerebralTest.getState('validationErrors')).toEqual({});
+  await cerebralTest.runSequence('gotoAddTrialSessionSequence');
 
-    await cerebralTest.runSequence('submitTrialSessionSequence');
+  expect(cerebralTest.getState('validationErrors')).toEqual({});
 
-    expect(cerebralTest.getState('validationErrors')).toEqual({
-      estimatedEndDate: 'Enter a valid estimated end date',
-      maxCases: 'Enter a valid number of maximum cases',
-      sessionType: 'Select a session type',
-      startDate: 'Enter a valid start date',
-      trialLocation: 'Select a trial session location',
-    });
+  await cerebralTest.runSequence('submitTrialSessionSequence');
 
-    const createTrialSessionForm = {
-      proceedingType: TRIAL_SESSION_PROCEEDING_TYPES.inPerson,
-      address1: '123 Flavor Ave',
-      chambersPhoneNumber: '1234567890',
-      city: 'Seattle',
-      judge: judge || {
-        name: 'Cohen',
-        userId: 'dabbad04-18d0-43ec-bafb-654e83405416',
-      },
-      maxCases,
-      postalCode: '98101',
-      sessionType,
-      state: 'WA',
-      trialClerk,
-    };
-
-    for (const [key, value] of Object.entries(createTrialSessionForm)) {
-      await cerebralTest.runSequence('updateTrialSessionFormDataSequence', {
-        key,
-        value,
-      });
-    }
-
-    expect(cerebralTest.getState('form')).toMatchObject({
-      address1: '123 Flavor Ave',
-      city: 'Seattle',
-      postalCode: '98101',
-      state: 'WA',
-    });
-
-    await cerebralTest.runSequence(
-      'formatAndUpdateDateFromDatePickerSequence',
-      {
-        key: 'startDate',
-        toFormat: FORMATS.ISO,
-        value: `13/${trialDay}/${trialYear}`,
-      },
-    );
-
-    await cerebralTest.runSequence(
-      'formatAndUpdateDateFromDatePickerSequence',
-      {
-        key: 'estimatedEndDate',
-        toFormat: FORMATS.ISO,
-        value: '01/01/1995',
-      },
-    );
-
-    await cerebralTest.runSequence('validateTrialSessionSequence');
-
-    expect(cerebralTest.getState('validationErrors')).toMatchObject({
-      startDate: 'Enter a valid start date',
-      trialLocation: 'Select a trial session location',
-    });
-
-    await cerebralTest.runSequence(
-      'formatAndUpdateDateFromDatePickerSequence',
-      {
-        key: 'startDate',
-        toFormat: FORMATS.ISO,
-        value: `${trialMonth}/${trialDay}/${trialYear}`,
-      },
-    );
-
-    await cerebralTest.runSequence('validateTrialSessionSequence');
-
-    if (!trialMonth) {
-      expect(cerebralTest.getState('form.term')).toEqual('Fall');
-    }
-
-    expect(cerebralTest.getState('form.termYear')).toEqual(trialYear);
-
-    await cerebralTest.runSequence('updateTrialSessionFormDataSequence', {
-      key: 'trialLocation',
-      value: trialLocation,
-    });
-
-    await cerebralTest.runSequence('validateTrialSessionSequence');
-
-    expect(cerebralTest.getState('validationErrors')).toEqual({
-      estimatedEndDate: 'Enter a valid estimated end date',
-    });
-
-    await cerebralTest.runSequence(
-      'formatAndUpdateDateFromDatePickerSequence',
-      {
-        key: 'estimatedEndDate',
-        toFormat: FORMATS.ISO,
-        value: '01/01/2050',
-      },
-    );
-
-    await cerebralTest.runSequence('updateTrialSessionFormDataSequence', {
-      key: 'swingSession',
-      value: isSwingSession,
-    });
-
-    await cerebralTest.runSequence('updateTrialSessionFormDataSequence', {
-      key: 'swingSessionId',
-      value: swingSessionId,
-    });
-
-    await cerebralTest.runSequence('validateTrialSessionSequence');
-
-    expect(cerebralTest.getState('validationErrors')).toEqual({});
-
-    await cerebralTest.runSequence('submitTrialSessionSequence');
-
-    expect(cerebralTest.getState('alertSuccess')).toMatchObject({
-      message: 'Trial session added.',
-    });
-
-    const lastCreatedTrialSessionId = cerebralTest.getState(
-      'lastCreatedTrialSessionId',
-    );
-
-    expect(lastCreatedTrialSessionId).toBeDefined();
-
-    cerebralTest.lastCreatedTrialSessionId = lastCreatedTrialSessionId;
-    cerebralTest.trialSessionId = cerebralTest.lastCreatedTrialSessionId;
+  expect(cerebralTest.getState('validationErrors')).toEqual({
+    estimatedEndDate: 'Enter a valid estimated end date',
+    maxCases: 'Enter a valid number of maximum cases',
+    sessionType: 'Select a session type',
+    startDate: 'Enter a valid start date',
+    trialLocation: 'Select a trial session location',
   });
+
+  const createTrialSessionForm = {
+    address1: '123 Flavor Ave',
+    chambersPhoneNumber: '1234567890',
+    city: 'Seattle',
+    judge: judge || {
+      name: 'Cohen',
+      userId: 'dabbad04-18d0-43ec-bafb-654e83405416',
+    },
+    maxCases,
+    postalCode: '98101',
+    proceedingType: TRIAL_SESSION_PROCEEDING_TYPES.inPerson,
+    sessionType,
+    state: 'WA',
+    trialClerk,
+  };
+
+  for (const [key, value] of Object.entries(createTrialSessionForm)) {
+    await cerebralTest.runSequence('updateTrialSessionFormDataSequence', {
+      key,
+      value,
+    });
+  }
+
+  expect(cerebralTest.getState('form')).toMatchObject({
+    address1: '123 Flavor Ave',
+    city: 'Seattle',
+    postalCode: '98101',
+    state: 'WA',
+  });
+
+  await cerebralTest.runSequence('formatAndUpdateDateFromDatePickerSequence', {
+    key: 'startDate',
+    toFormat: FORMATS.ISO,
+    value: `13/${trialDay}/${trialYear}`,
+  });
+
+  await cerebralTest.runSequence('formatAndUpdateDateFromDatePickerSequence', {
+    key: 'estimatedEndDate',
+    toFormat: FORMATS.ISO,
+    value: '01/01/1995',
+  });
+
+  await cerebralTest.runSequence('validateTrialSessionSequence');
+
+  expect(cerebralTest.getState('validationErrors')).toMatchObject({
+    startDate: 'Enter a valid start date',
+    trialLocation: 'Select a trial session location',
+  });
+
+  await cerebralTest.runSequence('formatAndUpdateDateFromDatePickerSequence', {
+    key: 'startDate',
+    toFormat: FORMATS.ISO,
+    value: `${trialMonth}/${trialDay}/${trialYear}`,
+  });
+
+  await cerebralTest.runSequence('validateTrialSessionSequence');
+
+  if (!trialMonth) {
+    expect(cerebralTest.getState('form.term')).toEqual('Fall');
+  }
+
+  expect(cerebralTest.getState('form.termYear')).toEqual(trialYear);
+
+  await cerebralTest.runSequence('updateTrialSessionFormDataSequence', {
+    key: 'trialLocation',
+    value: trialLocation,
+  });
+
+  await cerebralTest.runSequence('validateTrialSessionSequence');
+
+  expect(cerebralTest.getState('validationErrors')).toEqual({
+    estimatedEndDate: 'Enter a valid estimated end date',
+  });
+
+  await cerebralTest.runSequence('formatAndUpdateDateFromDatePickerSequence', {
+    key: 'estimatedEndDate',
+    toFormat: FORMATS.ISO,
+    value: '01/01/2050',
+  });
+
+  await cerebralTest.runSequence('updateTrialSessionFormDataSequence', {
+    key: 'swingSession',
+    value: isSwingSession,
+  });
+
+  await cerebralTest.runSequence('updateTrialSessionFormDataSequence', {
+    key: 'swingSessionId',
+    value: swingSessionId,
+  });
+
+  await cerebralTest.runSequence('validateTrialSessionSequence');
+
+  expect(cerebralTest.getState('validationErrors')).toEqual({});
+
+  await cerebralTest.runSequence('submitTrialSessionSequence');
+
+  expect(cerebralTest.getState('alertSuccess')).toMatchObject({
+    message: 'Trial session added.',
+  });
+
+  const lastCreatedTrialSessionId = cerebralTest.getState(
+    'lastCreatedTrialSessionId',
+  );
+
+  expect(lastCreatedTrialSessionId).toBeDefined();
+
+  cerebralTest.lastCreatedTrialSessionId = lastCreatedTrialSessionId;
+  cerebralTest.trialSessionId = cerebralTest.lastCreatedTrialSessionId;
 };
+
+export const docketClerkCreatesATrialSession = (
+  cerebralTest,
+  overrides: CreateTrialSessionOverrides = {},
+) =>
+  it('Docket clerk starts a trial session', async () => {
+    await docketClerkCreatesATrialSessionOperation(cerebralTest, overrides);
+  });

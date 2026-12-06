@@ -34,15 +34,18 @@ describe('Document QC Complete', () => {
         },
       );
 
+      cy.intercept('GET', '**/messages/inbox/**').as('getInboxMessages');
       retry(() => {
         loginAsCaseServicesSupervisor('caseServicesSupervisor1@example.com');
-        cy.get('table.usa-table');
-        return assertMessageRecordCountForDocketNumberAndSubjectEscapeHatch(
-          docketNumber,
-          docketSectionMessage,
-          1,
-          'individual',
-        );
+        return cy.wait('@getInboxMessages').then(() => {
+          cy.get('table.usa-table').should('be.visible');
+          return assertMessageRecordCountForDocketNumberAndSubjectEscapeHatch(
+            docketNumber,
+            docketSectionMessage,
+            1,
+            'individual',
+          );
+        });
       });
       assertMessageRecordCountForDocketNumberAndSubject(
         docketNumber,
@@ -52,7 +55,8 @@ describe('Document QC Complete', () => {
       );
 
       cy.visit('/messages/section/inbox/selectedSection?section=docket');
-      cy.get('table.usa-table');
+      cy.wait('@getInboxMessages');
+      cy.get('table.usa-table').should('be.visible');
       assertMessageRecordCountForDocketNumberAndSubject(
         docketNumber,
         docketSectionMessage,
@@ -67,7 +71,8 @@ describe('Document QC Complete', () => {
       );
 
       cy.visit('/messages/section/inbox/selectedSection?section=petitions');
-      cy.get('table.usa-table');
+      cy.wait('@getInboxMessages');
+      cy.get('table.usa-table').should('be.visible');
       assertMessageRecordCountForDocketNumberAndSubject(
         docketNumber,
         docketSectionMessage,
@@ -219,22 +224,20 @@ function assertMessageRecordCountForDocketNumberAndSubject(
   count: number,
   inboxType: string,
 ): void {
-  cy.get(`[data-testid="messages-${inboxType}-inbox-docketNumber-cell"]`).then(
-    $elements => {
-      const parentElements = $elements.map((_index, element) =>
-        Cypress.$(element).parent(),
-      );
+  cy.get(
+    `[data-testid="messages-${inboxType}-inbox-docketNumber-cell"]`,
+  ).should($elements => {
+    const parentElements = $elements.map((_index, element) =>
+      Cypress.$(element).parent(),
+    );
 
-      const matchingParents = parentElements.filter((_, parentElement) => {
-        const parentText = Cypress.$(parentElement).text();
-        return (
-          parentText.includes(docketNumber) && parentText.includes(subject)
-        );
-      });
+    const matchingParents = parentElements.filter((_, parentElement) => {
+      const parentText = Cypress.$(parentElement).text();
+      return parentText.includes(docketNumber) && parentText.includes(subject);
+    });
 
-      expect(matchingParents.length).to.be.equal(count);
-    },
-  );
+    expect(matchingParents.length).to.equal(count);
+  });
 }
 
 function assertMessageRecordCountForDocketNumberAndSubjectEscapeHatch(

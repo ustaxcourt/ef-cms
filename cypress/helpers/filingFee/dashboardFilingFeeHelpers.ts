@@ -39,11 +39,23 @@ export const loginAsPetitionerForFilingFeeSmoketest = (
   cy.intercept('GET', '**/cases').as('getDashboardCases');
   loginAsPetitioner(petitionerUser, filingFeeSmoketestLoginOptions);
   cy.wait('@getDashboardCases');
-  cy.get('body').then($body => {
-    if ($body.find('[data-testid="case-list-table"]').length) {
-      assertMyCasesCaseListDashboard();
-    }
-  });
+
+  cy.get('body')
+    .should($body => {
+      expect(
+        $body.find('[data-testid="case-list-table"]').filter(':visible')
+          .length +
+          $body.find('[data-testid="petition-welcome-text"]').filter(':visible')
+            .length,
+      ).to.be.greaterThan(0);
+    })
+    .then($body => {
+      if (
+        $body.find('[data-testid="case-list-table"]').filter(':visible').length
+      ) {
+        assertMyCasesCaseListDashboard();
+      }
+    });
 };
 
 export const loginAsPrivatePractitionerForFilingFeeSmoketest = (

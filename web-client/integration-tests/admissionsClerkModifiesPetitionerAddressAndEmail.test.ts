@@ -1,41 +1,59 @@
 import { COUNTRY_TYPES } from '@shared/business/entities/EntityConstants';
-import {
-  contactPrimaryFromState,
-  fakeFile,
-  loginAs,
-  setupTest,
-} from './helpers';
-import { petitionsClerkCreatesNewCaseFromPaper } from './journey/petitionsClerkCreatesNewCaseFromPaper';
-import { petitionsClerkReviewsPaperCaseBeforeServing } from './journey/petitionsClerkReviewsPaperCaseBeforeServing';
-import { petitionsClerkSubmitsPaperCaseToIrs } from './journey/petitionsClerkSubmitsPaperCaseToIrs';
+import { setupTest, uploadPetition, waitForCondition } from './helpers';
 
 describe('Admissions Clerk modified petitioner address and email', () => {
   const cerebralTest = setupTest();
 
+  const loginAsUser = async (email: string): Promise<void> => {
+    await cerebralTest.runSequence('signOutSequence');
+    await cerebralTest.runSequence('updateAuthenticationFormValueSequence', {
+      email,
+    });
+    await cerebralTest.runSequence('updateAuthenticationFormValueSequence', {
+      password: 'Testing1234$',
+    });
+    await cerebralTest.runSequence('submitLoginSequence');
+
+    await waitForCondition({
+      booleanExpressionCondition: () =>
+        cerebralTest.getState('user.email') === email,
+      maxWait: 30000,
+    });
+
+    expect(cerebralTest.getState('user.email')).toEqual(email);
+  };
+
+  beforeEach(async () => {
+    const { docketNumber } = await uploadPetition(cerebralTest);
+    if (!docketNumber) {
+      throw new Error('Unable to create a case for this test');
+    }
+
+    cerebralTest.docketNumber = docketNumber;
+    await loginAsUser('petitionsclerk@example.com');
+    await cerebralTest.runSequence('gotoPetitionQcSequence', { docketNumber });
+    await cerebralTest.runSequence('saveSavedCaseForLaterSequence');
+    await cerebralTest.runSequence('openConfirmServeToIrsModalSequence');
+    await cerebralTest.runSequence('serveCaseToIrsSequence');
+    await waitForCondition({
+      booleanExpressionCondition: () =>
+        cerebralTest.getState('currentPage') === 'WorkQueue' &&
+        !cerebralTest.getState('progressIndicator.waitingForResponse'),
+      maxWait: 60000,
+    });
+    await loginAsUser('admissionsclerk@example.com');
+  }, 120000);
+
   afterAll(() => {
     cerebralTest.closeSocket();
   });
-
-  loginAs(cerebralTest, 'petitionsclerk@example.com');
-  petitionsClerkCreatesNewCaseFromPaper(cerebralTest, fakeFile);
-  petitionsClerkReviewsPaperCaseBeforeServing(cerebralTest, {
-    hasIrsNoticeFormatted: 'No',
-    ordersAndNoticesInDraft: ['Order Designating Place of Trial'],
-    ordersAndNoticesNeeded: ['Order for Ratification of Petition'],
-    petitionPaymentStatusFormatted: 'Waived 05/05/05',
-    receivedAtFormatted: '01/01/01',
-    shouldShowIrsNoticeDate: false,
-  });
-  petitionsClerkSubmitsPaperCaseToIrs(cerebralTest);
-
-  loginAs(cerebralTest, 'admissionsclerk@example.com');
 
   it('updates petitioner address from domestic to international', async () => {
     await cerebralTest.runSequence('gotoCaseDetailSequence', {
       docketNumber: cerebralTest.docketNumber,
     });
 
-    const { contactId } = contactPrimaryFromState(cerebralTest);
+    const { contactId } = cerebralTest.getState('caseDetail.petitioners.0');
     await cerebralTest.runSequence(
       'gotoEditPetitionerInformationInternalSequence',
       {
@@ -70,7 +88,11 @@ describe('Admissions Clerk modified petitioner address and email', () => {
       docketNumber: cerebralTest.docketNumber,
     });
 
-    const contactPrimary = contactPrimaryFromState(cerebralTest);
+    const contactPrimary = cerebralTest.getState('caseDetail.petitioners.0');
+    const email = `thiswillbreak-${cerebralTest.docketNumber.replace(
+      '-',
+      '',
+    )}@example.com`;
 
     await cerebralTest.runSequence(
       'gotoEditPetitionerInformationInternalSequence',
@@ -81,8 +103,8 @@ describe('Admissions Clerk modified petitioner address and email', () => {
     );
 
     const formValues = {
-      'contact.confirmEmail': 'thiswillbreak@example.com',
-      'contact.updatedEmail': 'thiswillbreak@example.com',
+      'contact.confirmEmail': email,
+      'contact.updatedEmail': email,
     };
 
     for (const [key, value] of Object.entries(formValues)) {

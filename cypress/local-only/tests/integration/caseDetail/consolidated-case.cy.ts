@@ -8,25 +8,26 @@ describe('Docket clerk views consolidated case', function () {
     let leadDocketNumber: string;
     let memberDocketNumbers: string[];
 
-    before(() => {
-      createAndServeConsolidatedGroup({}).then(
+    beforeEach(() => {
+      return createAndServeConsolidatedGroup({}).then(
         ({
           leadDocketNumber: newLeadDocketNumber,
           memberDocketNumbers: newMemberDocketNumbers,
         }) => {
           leadDocketNumber = newLeadDocketNumber;
           memberDocketNumbers = newMemberDocketNumbers;
+          loginAsDocketClerk();
+          cy.visit(`/case-detail/${leadDocketNumber}`);
         },
       );
     });
 
     it('should display lead case tag on the lead case in a consolidated group', () => {
-      loginAsDocketClerk();
-      cy.visit(`/case-detail/${leadDocketNumber}`);
       cy.get('#lead-case-tag').should('exist');
     });
 
     it('should persist the selected sort filter by navigating away from the tab', () => {
+      getCaseDetailTab('docket-record').click();
       cy.get('[data-testid="descriptionDisplay-sortable-button"]')
         .find('svg')
         .invoke('attr', 'data-icon')
@@ -62,6 +63,7 @@ describe('Docket clerk views consolidated case', function () {
     });
 
     it('should persist the populated consolidated cases in the overview tab when respondent counsel is added to parties', () => {
+      getCaseDetailTab('case-information').click();
       getCaseDetailTab('parties').click();
       cy.get('button#respondent-counsel').click();
       cy.get('input#respondent-search-field').clear();
@@ -73,6 +75,7 @@ describe('Docket clerk views consolidated case', function () {
     });
 
     it('should persist the populated consolidated cases in the overview tab when correspondence is deleted', () => {
+      getCaseDetailTab('case-information').click();
       getCaseDetailTab('correspondence').click();
       cy.get('a#add-correspondence-file').click();
 

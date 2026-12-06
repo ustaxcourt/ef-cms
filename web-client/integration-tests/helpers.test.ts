@@ -1,10 +1,65 @@
 import {
   embedWithLegalIpsumText,
   gotoRoute,
+  waitForCondition,
   verifySortedReceivedAtDateOfPendingItems,
 } from './helpers';
 
 describe('helpers', () => {
+  describe('waitForCondition', () => {
+    afterEach(() => {
+      jest.useRealTimers();
+    });
+
+    it('resolves once the condition is met', async () => {
+      jest.useFakeTimers();
+      const condition = jest
+        .fn()
+        .mockReturnValueOnce(false)
+        .mockReturnValue(true);
+      const waitPromise = waitForCondition({
+        booleanExpressionCondition: condition,
+        maxWait: 20,
+        refreshInterval: 10,
+      });
+
+      await jest.advanceTimersByTimeAsync(10);
+
+      await expect(waitPromise).resolves.toBe(10);
+      expect(condition).toHaveBeenCalledTimes(2);
+    });
+
+    it('rejects when the condition is not met before the timeout', async () => {
+      jest.useFakeTimers();
+      const condition = jest.fn().mockReturnValue(false);
+      const waitPromise = waitForCondition({
+        booleanExpressionCondition: condition,
+        maxWait: 15,
+        refreshInterval: 10,
+      });
+      const rejection = waitPromise.then(
+        () => undefined,
+        error => error,
+      );
+
+      await jest.advanceTimersByTimeAsync(15);
+
+      await expect(rejection).resolves.toMatchObject({
+        message: 'Condition was not met within 15ms',
+      });
+      expect(condition).toHaveBeenCalledTimes(3);
+    });
+
+    it('rejects a non-positive polling interval', async () => {
+      await expect(
+        waitForCondition({
+          booleanExpressionCondition: () => false,
+          refreshInterval: 0,
+        }),
+      ).rejects.toThrow('refreshInterval must be greater than zero');
+    });
+  });
+
   describe('gotoRoute', () => {
     it('should invoke the expected documents route definition', async () => {
       const cbSpy = jest.fn().mockResolvedValue('awesome');

@@ -1,5 +1,6 @@
 import { FORMATS } from '@shared/business/utilities/DateHandler';
 import {
+  DOCUMENT_SERVED_MESSAGES,
   PAYMENT_STATUS,
   SERVICE_INDICATOR_TYPES,
 } from '../../shared/src/business/entities/EntityConstants';
@@ -9,39 +10,159 @@ import {
   createCourtIssuedDocketEntry,
   fakeFile,
   getFormattedDocketEntriesForTest,
-  loginAs,
+  loginAsOperation,
   setupTest,
   uploadPetition,
   waitForCondition,
   waitForLoadingComponentToHide,
   waitForModalsToHide,
 } from './helpers';
-import { docketClerkAddsDocketEntryFromOrder } from './journey/docketClerkAddsDocketEntryFromOrder';
-import { docketClerkAddsDocketEntryWithoutFile } from './journey/docketClerkAddsDocketEntryWithoutFile';
-import { docketClerkAddsTrackedDocketEntry } from './journey/docketClerkAddsTrackedDocketEntry';
-import { docketClerkCreatesAnOrder } from './journey/docketClerkCreatesAnOrder';
-import { docketClerkEditsServiceIndicatorForPetitioner } from './journey/docketClerkEditsServiceIndicatorForPetitioner';
-import { docketClerkFilesRQTBeforePetitionIsServed } from './journey/docketClerkFilesRQTBeforePetitionIsServed';
-import { docketClerkServesDocument } from './journey/docketClerkServesDocument';
-import { docketClerkSignsOrder } from './journey/docketClerkSignsOrder';
-import { docketClerkUploadsACourtIssuedDocument } from './journey/docketClerkUploadsACourtIssuedDocument';
-import { docketClerkViewsDraftOrder } from './journey/docketClerkViewsDraftOrder';
-import { petitionerFilesADocumentForCase } from './journey/petitionerFilesADocumentForCase';
-import { petitionsClerkCreatesNewCase } from './journey/petitionsClerkCreatesNewCase';
-import { petitionsClerkServesPetitionFromDocumentView } from './journey/petitionsClerkServesPetitionFromDocumentView';
-import { petitionsClerkSubmitsCaseToIrs } from './journey/petitionsClerkSubmitsCaseToIrs';
+import { docketClerkAddsDocketEntryFromOrderOperation } from './journey/docketClerkAddsDocketEntryFromOrder';
+import { docketClerkAddsDocketEntryWithoutFileOperation } from './journey/docketClerkAddsDocketEntryWithoutFile';
+import { docketClerkAddsTrackedDocketEntryOperation } from './journey/docketClerkAddsTrackedDocketEntry';
+import { docketClerkCreatesAnOrderOperation } from './journey/docketClerkCreatesAnOrder';
+import { docketClerkEditsServiceIndicatorForPetitionerOperation } from './journey/docketClerkEditsServiceIndicatorForPetitioner';
+import { docketClerkFilesRQTBeforePetitionIsServedOperation } from './journey/docketClerkFilesRQTBeforePetitionIsServed';
+import { docketClerkServesDocumentOperation } from './journey/docketClerkServesDocument';
+import { docketClerkSignsOrderOperation } from './journey/docketClerkSignsOrder';
+import { docketClerkUploadsACourtIssuedDocumentOperation } from './journey/docketClerkUploadsACourtIssuedDocument';
+import { docketClerkViewsDraftOrderOperation } from './journey/docketClerkViewsDraftOrder';
+import { petitionerFilesADocumentForCaseOperation } from './journey/petitionerFilesADocumentForCase';
+import { petitionsClerkCreatesNewCaseOperation } from './journey/petitionsClerkCreatesNewCase';
+import { petitionsClerkServesPetitionFromDocumentViewOperation } from './journey/petitionsClerkServesPetitionFromDocumentView';
+import { petitionsClerkSubmitsCaseToIrsOperation } from './journey/petitionsClerkSubmitsCaseToIrs';
 
 describe('Docket Clerk Verifies Docket Record Display', () => {
   const cerebralTest = setupTest();
 
   afterAll(() => {
     cerebralTest.closeSocket();
-    cerebralTest.draftOrders = [];
   });
 
-  loginAs(cerebralTest, 'petitionsclerk@example.com');
-  petitionsClerkCreatesNewCase(cerebralTest, { shouldServe: false });
+  const createPaperCase = async (shouldServe = false): Promise<string> => {
+    await loginAsOperation(cerebralTest, 'petitionsclerk@example.com');
+    await petitionsClerkCreatesNewCaseOperation(cerebralTest, { shouldServe });
+
+    const { docketNumber } = cerebralTest;
+    if (!docketNumber) {
+      throw new Error('Unable to create a paper-filed case');
+    }
+
+    return docketNumber;
+  };
+
+  const serveCaseToIrs = async (): Promise<void> => {
+    await cerebralTest.runSequence('gotoCaseDetailSequence', {
+      docketNumber: cerebralTest.docketNumber,
+    });
+    await cerebralTest.runSequence('serveCaseToIrsSequence');
+    await waitForLoadingComponentToHide({ cerebralTest });
+    await waitForModalsToHide({ cerebralTest, maxWait: 120000 });
+    await waitForCondition({
+      booleanExpressionCondition: () =>
+        cerebralTest.getState('currentPage') === 'PrintPaperPetitionReceipt',
+      maxWait: 60000,
+    });
+  };
+
+  const createPaperFiledDocketEntry = async (): Promise<string> => {
+    const { docketNumber } = await uploadPetition(
+      cerebralTest,
+      {},
+      'petitioner1@example.com',
+    );
+    if (!docketNumber) {
+      throw new Error('Unable to create a case for the paper filing test');
+    }
+
+    cerebralTest.docketNumber = docketNumber;
+    await loginAsOperation(cerebralTest, 'petitionsclerk@example.com');
+    await cerebralTest.runSequence('gotoPetitionQcSequence', { docketNumber });
+    await cerebralTest.runSequence('saveSavedCaseForLaterSequence');
+    await cerebralTest.runSequence('openConfirmServeToIrsModalSequence');
+    await cerebralTest.runSequence('serveCaseToIrsSequence');
+    await waitForCondition({
+      booleanExpressionCondition: () =>
+        cerebralTest.getState('currentPage') === 'WorkQueue' &&
+        !cerebralTest.getState('progressIndicator.waitingForResponse'),
+      maxWait: 60000,
+    });
+
+    await loginAsOperation(cerebralTest, 'docketclerk@example.com');
+    await cerebralTest.runSequence('gotoCaseDetailSequence', { docketNumber });
+    await cerebralTest.runSequence('gotoAddPaperFilingSequence', {
+      docketNumber,
+    });
+    await cerebralTest.runSequence(
+      'formatAndUpdateDateFromDatePickerSequence',
+      {
+        key: 'receivedAt',
+        toFormat: FORMATS.ISO,
+        value: '1/2/2018',
+      },
+    );
+    await cerebralTest.runSequence('updateDocketEntryFormValueSequence', {
+      key: 'primaryDocumentFile',
+      value: fakeFile,
+    });
+    await cerebralTest.runSequence('updateDocketEntryFormValueSequence', {
+      key: 'primaryDocumentFileSize',
+      value: 100,
+    });
+    await cerebralTest.runSequence('updateDocketEntryFormValueSequence', {
+      key: 'eventCode',
+      value: 'A',
+    });
+
+    const contactPrimary = contactPrimaryFromState(cerebralTest);
+    await cerebralTest.runSequence(
+      'updateFileDocumentWizardFormValueSequence',
+      {
+        key: `filersMap.${contactPrimary.contactId}`,
+        value: true,
+      },
+    );
+    await cerebralTest.runSequence('submitPaperFilingSequence', {
+      isSavingForLater: true,
+    });
+    await waitForCondition({
+      booleanExpressionCondition: () =>
+        cerebralTest.getState('currentPage') === 'CaseDetailInternal' &&
+        !cerebralTest.getState('progressIndicator.waitingForResponse'),
+      maxWait: 30000,
+    });
+
+    const { formattedDocketEntriesOnDocketRecord } =
+      await getFormattedDocketEntriesForTest(cerebralTest);
+    const entry = formattedDocketEntriesOnDocketRecord.find(
+      docketEntry => docketEntry.eventCode === 'A',
+    );
+    if (!entry?.docketEntryId) {
+      throw new Error('Unable to find the newly filed paper docket entry');
+    }
+
+    return entry.docketEntryId;
+  };
+
+  const createElectronicCase = async (
+    overrides: { corporateDisclosureFileId?: string } = {},
+  ): Promise<string> => {
+    const caseDetail = await uploadPetition(
+      cerebralTest,
+      overrides,
+      'petitioner1@example.com',
+    );
+    if (!caseDetail.docketNumber) {
+      throw new Error('Unable to create an electronic case');
+    }
+
+    cerebralTest.docketNumber = caseDetail.docketNumber;
+    return caseDetail.docketNumber;
+  };
+
   it('verifies docket entries exist for petition for an unserved case', async () => {
+    await createPaperCase();
+
     const { formattedDocketEntriesOnDocketRecord } =
       await getFormattedDocketEntriesForTest(cerebralTest);
 
@@ -55,8 +176,10 @@ describe('Docket Clerk Verifies Docket Record Display', () => {
     ]);
   });
 
-  petitionsClerkSubmitsCaseToIrs(cerebralTest);
-  it('verifies docket entries exist for petition, APW, DISC, RQT, and NOTR for a served case', async () => {
+  it('verifies docket entries for a served paper case', async () => {
+    await createPaperCase();
+    await petitionsClerkSubmitsCaseToIrsOperation(cerebralTest);
+
     const { formattedDocketEntriesOnDocketRecord } =
       await getFormattedDocketEntriesForTest(cerebralTest);
 
@@ -98,97 +221,46 @@ describe('Docket Clerk Verifies Docket Record Display', () => {
         showServed: true,
       },
     ]);
-
-    cerebralTest.docketNumber = null;
   });
 
-  loginAs(cerebralTest, 'petitionsclerk@example.com');
-  petitionsClerkCreatesNewCase(cerebralTest, { shouldServe: false });
+  it('does not create initial filing docket entries before serving the petition', async () => {
+    await createPaperCase();
+    await loginAsOperation(cerebralTest, 'docketclerk@example.com');
+    await docketClerkFilesRQTBeforePetitionIsServedOperation(
+      cerebralTest,
+      fakeFile,
+    );
 
-  loginAs(cerebralTest, 'docketclerk@example.com');
-  docketClerkFilesRQTBeforePetitionIsServed(cerebralTest, fakeFile);
-  it('verifies docket record after filing initial filing document', async () => {
     const { formattedDocketEntriesOnDocketRecord } =
       await getFormattedDocketEntriesForTest(cerebralTest);
 
-    //4654- docket entries for initial filing type documents are not created until after the case has been served
     expect(formattedDocketEntriesOnDocketRecord[4]).toBeUndefined();
   });
 
-  loginAs(cerebralTest, 'petitionsclerk@example.com');
-  it('serves the case', async () => {
-    await cerebralTest.runSequence('gotoCaseDetailSequence', {
-      docketNumber: cerebralTest.docketNumber,
-    });
-    await cerebralTest.runSequence('serveCaseToIrsSequence');
-
-    await waitForLoadingComponentToHide({ cerebralTest });
-    await waitForModalsToHide({ cerebralTest, maxWait: 120000 });
+  it('serves an unserved paper petition', async () => {
+    await createPaperCase();
+    await serveCaseToIrs();
+    expect(cerebralTest.getState('currentPage')).toBe(
+      'PrintPaperPetitionReceipt',
+    );
   });
 
-  loginAs(cerebralTest, 'docketclerk@example.com');
-  it('files an initial filing type document AFTER a paper petition is added and is served', async () => {
-    await cerebralTest.runSequence('gotoCaseDetailSequence', {
-      docketNumber: cerebralTest.docketNumber,
-    });
-
-    await cerebralTest.runSequence('gotoAddPaperFilingSequence', {
-      docketNumber: cerebralTest.docketNumber,
-    });
-
-    await cerebralTest.runSequence(
-      'formatAndUpdateDateFromDatePickerSequence',
-      {
-        key: 'receivedAt',
-        toFormat: FORMATS.ISO,
-        value: '1/1/2018',
-      },
+  it('creates initial filing docket entries after serving a paper petition', async () => {
+    await createPaperCase();
+    await petitionsClerkSubmitsCaseToIrsOperation(cerebralTest);
+    await loginAsOperation(cerebralTest, 'docketclerk@example.com');
+    await docketClerkFilesRQTBeforePetitionIsServedOperation(
+      cerebralTest,
+      fakeFile,
     );
-
-    await cerebralTest.runSequence('updateDocketEntryFormValueSequence', {
-      key: 'primaryDocumentFile',
-      value: fakeFile,
-    });
-
-    await cerebralTest.runSequence('updateDocketEntryFormValueSequence', {
-      key: 'primaryDocumentFileSize',
-      value: 100,
-    });
-
-    await cerebralTest.runSequence('updateDocketEntryFormValueSequence', {
-      key: 'eventCode',
-      value: 'RQT',
-    });
-
-    await cerebralTest.runSequence('updateDocketEntryFormValueSequence', {
-      key: 'trialLocation',
-      value: 'Little Rock, AR',
-    });
-
-    const contactPrimary = contactPrimaryFromState(cerebralTest);
-
-    await cerebralTest.runSequence(
-      'updateFileDocumentWizardFormValueSequence',
-      {
-        key: `filersMap.${contactPrimary.contactId}`,
-        value: true,
-      },
-    );
-
-    await cerebralTest.runSequence('submitPaperFilingSequence', {
-      isSavingForLater: true,
-    });
-
-    await waitForCondition({
-      booleanExpressionCondition: () =>
-        cerebralTest.getState('currentPage') === 'CaseDetailInternal',
-    });
 
     const { formattedDocketEntriesOnDocketRecord } =
       await getFormattedDocketEntriesForTest(cerebralTest);
+    const requestForPlaceOfTrial = formattedDocketEntriesOnDocketRecord
+      .filter(entry => entry.eventCode === 'RQT')
+      .pop();
 
-    //4654- docket entries for initial (un-served and served) filing type documents are created when case has been served
-    expect(formattedDocketEntriesOnDocketRecord[5]).toMatchObject({
+    expect(requestForPlaceOfTrial).toMatchObject({
       createdAtFormatted: expect.anything(),
       eventCode: 'RQT',
       showNotServed: true,
@@ -196,26 +268,24 @@ describe('Docket Clerk Verifies Docket Record Display', () => {
     });
   });
 
-  loginAs(cerebralTest, 'docketclerk@example.com');
-  it('updates the fee payment status on case detail and verifies minute entry on the docket record', async () => {
+  it('updates the fee payment status and adds a minute entry to the docket record', async () => {
+    await createPaperCase();
+    await petitionsClerkSubmitsCaseToIrsOperation(cerebralTest);
+    await loginAsOperation(cerebralTest, 'docketclerk@example.com');
     await cerebralTest.runSequence('gotoCaseDetailSequence', {
       docketNumber: cerebralTest.docketNumber,
     });
-
     await cerebralTest.runSequence('gotoEditCaseDetailsSequence', {
       docketNumber: cerebralTest.docketNumber,
     });
-
     await cerebralTest.runSequence('updateFormValueSequence', {
       key: 'petitionPaymentStatus',
       value: PAYMENT_STATUS.PAID,
     });
-
     await cerebralTest.runSequence('updateFormValueSequence', {
       key: 'petitionPaymentMethod',
       value: 'check',
     });
-
     await cerebralTest.runSequence(
       'formatAndUpdateDateFromDatePickerSequence',
       {
@@ -224,12 +294,16 @@ describe('Docket Clerk Verifies Docket Record Display', () => {
         value: '12/24/2018',
       },
     );
-
     await cerebralTest.runSequence('updateCaseDetailsSequence');
+    await waitForCondition({
+      booleanExpressionCondition: () =>
+        cerebralTest.getState('currentPage') === 'CaseDetailInternal' &&
+        !cerebralTest.getState('progressIndicator.waitingForResponse'),
+      maxWait: 30000,
+    });
 
     const { formattedDocketEntriesOnDocketRecord } =
       await getFormattedDocketEntriesForTest(cerebralTest);
-
     const feeEntry = formattedDocketEntriesOnDocketRecord.find(
       entry => entry.eventCode === 'FEE',
     );
@@ -240,9 +314,14 @@ describe('Docket Clerk Verifies Docket Record Display', () => {
     });
   });
 
-  loginAs(cerebralTest, 'docketclerk@example.com');
-  docketClerkUploadsACourtIssuedDocument(cerebralTest, fakeFile);
-  it('verifies the docket record after filing an unservable document type', async () => {
+  it('does not serve an unservable court-issued document', async () => {
+    await createPaperCase();
+    await loginAsOperation(cerebralTest, 'docketclerk@example.com');
+    cerebralTest.draftOrders = [];
+    await docketClerkUploadsACourtIssuedDocumentOperation(
+      cerebralTest,
+      fakeFile,
+    );
     const uploadedDocument = cerebralTest.draftOrders[0];
 
     await createCourtIssuedDocketEntry({
@@ -261,10 +340,10 @@ describe('Docket Clerk Verifies Docket Record Display', () => {
 
     const { formattedDocketEntriesOnDocketRecord } =
       await getFormattedDocketEntriesForTest(cerebralTest);
-
     const docketEntry = formattedDocketEntriesOnDocketRecord.find(
       entry => entry.docketEntryId === uploadedDocument.docketEntryId,
     );
+
     expect(docketEntry).toMatchObject({
       createdAtFormatted: expect.anything(),
       eventCode: 'HEAR',
@@ -275,19 +354,21 @@ describe('Docket Clerk Verifies Docket Record Display', () => {
     });
   });
 
-  loginAs(cerebralTest, 'docketclerk@example.com');
-  docketClerkCreatesAnOrder(cerebralTest, {
-    documentTitle: 'Order to do something',
-    eventCode: 'O',
-    expectedDocumentType: 'Order',
-  });
-  docketClerkViewsDraftOrder(cerebralTest);
-  docketClerkSignsOrder(cerebralTest);
-  docketClerkAddsDocketEntryFromOrder(cerebralTest, 1);
-  it('verifies the docket record after adding a draft order to the docket record (not served)', async () => {
+  it('shows a newly added draft order as not served on the docket record', async () => {
+    await createPaperCase();
+    await loginAsOperation(cerebralTest, 'docketclerk@example.com');
+    cerebralTest.draftOrders = [];
+    await docketClerkCreatesAnOrderOperation(cerebralTest, {
+      documentTitle: 'Order to do something',
+      eventCode: 'O',
+      expectedDocumentType: 'Order',
+    });
+    await docketClerkViewsDraftOrderOperation(cerebralTest);
+    await docketClerkSignsOrderOperation(cerebralTest);
+    await docketClerkAddsDocketEntryFromOrderOperation(cerebralTest, 0);
+
     const { formattedDocketEntriesOnDocketRecord } =
       await getFormattedDocketEntriesForTest(cerebralTest);
-
     const orderEntry = formattedDocketEntriesOnDocketRecord.find(
       entry => entry.documentTitle === 'Order to do something',
     );
@@ -301,22 +382,24 @@ describe('Docket Clerk Verifies Docket Record Display', () => {
     });
   });
 
-  loginAs(cerebralTest, 'docketclerk@example.com');
-  docketClerkCreatesAnOrder(cerebralTest, {
-    documentTitle: 'Order to do something else',
-    eventCode: 'O',
-    expectedDocumentType: 'Order',
-  });
+  it('shows a served draft order on the docket record', async () => {
+    await createPaperCase();
+    await loginAsOperation(cerebralTest, 'docketclerk@example.com');
+    cerebralTest.draftOrders = [];
+    await docketClerkCreatesAnOrderOperation(cerebralTest, {
+      documentTitle: 'Order to do something else',
+      eventCode: 'O',
+      expectedDocumentType: 'Order',
+    });
+    await docketClerkViewsDraftOrderOperation(cerebralTest);
+    await docketClerkSignsOrderOperation(cerebralTest);
+    await docketClerkAddsDocketEntryFromOrderOperation(cerebralTest, 0);
+    await docketClerkServesDocumentOperation(cerebralTest);
 
-  docketClerkViewsDraftOrder(cerebralTest);
-  docketClerkSignsOrder(cerebralTest);
-  docketClerkAddsDocketEntryFromOrder(cerebralTest, 2);
-  docketClerkServesDocument(cerebralTest, 2);
-  it('verifies the docket record after adding a draft order to the docket record and serving', async () => {
     const { formattedDocketEntriesOnDocketRecord } =
       await getFormattedDocketEntriesForTest(cerebralTest);
 
-    expect(formattedDocketEntriesOnDocketRecord).toMatchObject(
+    expect(formattedDocketEntriesOnDocketRecord).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
           createdAtFormatted: expect.anything(),
@@ -328,67 +411,14 @@ describe('Docket Clerk Verifies Docket Record Display', () => {
     );
   });
 
-  loginAs(cerebralTest, 'docketclerk@example.com');
-  it('verifies the docket record after filing a paper document (without serving)', async () => {
-    await cerebralTest.runSequence('gotoCaseDetailSequence', {
-      docketNumber: cerebralTest.docketNumber,
-    });
-
-    await cerebralTest.runSequence('gotoAddPaperFilingSequence', {
-      docketNumber: cerebralTest.docketNumber,
-    });
-
-    await cerebralTest.runSequence(
-      'formatAndUpdateDateFromDatePickerSequence',
-      {
-        key: 'receivedAt',
-        toFormat: FORMATS.ISO,
-        value: '1/2/2018',
-      },
-    );
-
-    await cerebralTest.runSequence('updateDocketEntryFormValueSequence', {
-      key: 'primaryDocumentFile',
-      value: fakeFile,
-    });
-
-    await cerebralTest.runSequence('updateDocketEntryFormValueSequence', {
-      key: 'primaryDocumentFileSize',
-      value: 100,
-    });
-
-    await cerebralTest.runSequence('updateDocketEntryFormValueSequence', {
-      key: 'eventCode',
-      value: 'A',
-    });
-
-    const contactPrimary = contactPrimaryFromState(cerebralTest);
-
-    await cerebralTest.runSequence(
-      'updateFileDocumentWizardFormValueSequence',
-      {
-        key: `filersMap.${contactPrimary.contactId}`,
-        value: true,
-      },
-    );
-
-    await cerebralTest.runSequence('submitPaperFilingSequence', {
-      isSavingForLater: true,
-    });
-
-    await waitForCondition({
-      booleanExpressionCondition: () =>
-        cerebralTest.getState('currentPage') === 'CaseDetailInternal',
-    });
+  it('shows a paper document filed for later as not served', async () => {
+    await createPaperFiledDocketEntry();
 
     const { formattedDocketEntriesOnDocketRecord } =
       await getFormattedDocketEntriesForTest(cerebralTest);
-
     const entry = formattedDocketEntriesOnDocketRecord.find(
       docketEntry => docketEntry.eventCode === 'A',
     );
-
-    cerebralTest.docketEntryId = entry?.docketEntryId;
 
     expect(entry?.index).toBeUndefined();
     expect(entry).toMatchObject({
@@ -396,34 +426,40 @@ describe('Docket Clerk Verifies Docket Record Display', () => {
       eventCode: 'A',
       showNotServed: true,
     });
-  });
+  }, 120000);
 
-  it('verifies the docket record after serving a paper filing', async () => {
+  it('shows a served paper filing as served on the docket record', async () => {
+    const docketEntryId = await createPaperFiledDocketEntry();
+
     await cerebralTest.runSequence('gotoCaseDetailSequence', {
       docketNumber: cerebralTest.docketNumber,
     });
-
     await cerebralTest.runSequence('gotoEditPaperFilingSequence', {
-      docketEntryId: cerebralTest.docketEntryId,
+      docketEntryId,
       docketNumber: cerebralTest.docketNumber,
     });
-
     expect(cerebralTest.getState('currentPage')).toBe('PaperFiling');
-
     await cerebralTest.runSequence('openConfirmPaperServiceModalSequence');
-
     await cerebralTest.runSequence('submitPaperFilingSequence');
 
     await waitForCondition({
       booleanExpressionCondition: () =>
-        cerebralTest.getState('currentPage') === 'CaseDetailInternal',
+        !cerebralTest.getState('progressIndicator.waitingForResponse') &&
+        cerebralTest.getState('alertSuccess.message') ===
+          DOCUMENT_SERVED_MESSAGES.GENERIC &&
+        ['CaseDetailInternal', 'PrintPaperService'].includes(
+          cerebralTest.getState('currentPage'),
+        ),
+      maxWait: 20000,
     });
 
+    await cerebralTest.runSequence('gotoCaseDetailSequence', {
+      docketNumber: cerebralTest.docketNumber,
+    });
     const { formattedDocketEntriesOnDocketRecord } =
       await getFormattedDocketEntriesForTest(cerebralTest);
-
     const servedEntry = formattedDocketEntriesOnDocketRecord.find(
-      entry => entry.docketEntryId === cerebralTest.docketEntryId,
+      entry => entry.docketEntryId === docketEntryId,
     );
 
     expect(servedEntry).toMatchObject({
@@ -432,13 +468,12 @@ describe('Docket Clerk Verifies Docket Record Display', () => {
       showNotServed: false,
       showServed: true,
     });
-  });
+  }, 60000);
 
-  it('verifies the docket record after filing a petition electronically', async () => {
-    const caseDetail = await uploadPetition(cerebralTest, {
+  it('shows the initial docket entries for an electronically filed petition', async () => {
+    await createElectronicCase({
       corporateDisclosureFileId: '2da6d239-555a-40e8-af81-1949c8270cd7',
     });
-    cerebralTest.docketNumber = caseDetail.docketNumber;
 
     const { formattedDocketEntriesOnDocketRecord } =
       await getFormattedDocketEntriesForTest(cerebralTest);
@@ -463,23 +498,22 @@ describe('Docket Clerk Verifies Docket Record Display', () => {
     ]);
   });
 
-  loginAs(cerebralTest, 'petitionsclerk@example.com');
-  petitionsClerkServesPetitionFromDocumentView(cerebralTest);
+  it('shows an administrative record filed without a file as not served', async () => {
+    await createElectronicCase();
+    await loginAsOperation(cerebralTest, 'petitionsclerk@example.com');
+    await petitionsClerkServesPetitionFromDocumentViewOperation(cerebralTest);
+    await loginAsOperation(cerebralTest, 'docketclerk@example.com');
+    const today = applicationContext.getUtilities().formatNow(FORMATS.MMDDYYYY);
+    const [todayMonth, todayDay, todayYear] = today.split('/');
 
-  loginAs(cerebralTest, 'docketclerk@example.com');
-  const today = applicationContext.getUtilities().formatNow(FORMATS.MMDDYYYY);
-  const [todayMonth, todayDay, todayYear] = today.split('/');
+    await docketClerkAddsDocketEntryWithoutFileOperation(cerebralTest, {
+      receivedAtDay: Number(todayDay),
+      receivedAtMonth: Number(todayMonth),
+      receivedAtYear: Number(todayYear),
+    });
 
-  docketClerkAddsDocketEntryWithoutFile(cerebralTest, {
-    receivedAtDay: todayDay,
-    receivedAtMonth: todayMonth,
-    receivedAtYear: todayYear,
-  });
-
-  it('verifies the docket record after filing a paper document without a file', async () => {
     const { formattedDocketEntriesOnDocketRecord } =
       await getFormattedDocketEntriesForTest(cerebralTest);
-
     const entryWithoutFile = formattedDocketEntriesOnDocketRecord.find(
       entry => entry.eventCode === 'ADMR',
     );
@@ -494,13 +528,31 @@ describe('Docket Clerk Verifies Docket Record Display', () => {
     });
   });
 
-  loginAs(cerebralTest, 'petitioner@example.com');
-  petitionerFilesADocumentForCase(cerebralTest, fakeFile);
-  it('verifies the docket record after filing a document electronically after serving the petition', async () => {
+  it('shows an electronically filed document as served after the petition is served', async () => {
+    await createElectronicCase();
+    await loginAsOperation(cerebralTest, 'petitionsclerk@example.com');
+    await petitionsClerkSubmitsCaseToIrsOperation(cerebralTest);
+
+    await loginAsOperation(cerebralTest, 'petitioner1@example.com');
+    await petitionerFilesADocumentForCaseOperation(cerebralTest, fakeFile);
+    await cerebralTest.runSequence('gotoCaseDetailSequence', {
+      docketNumber: cerebralTest.docketNumber,
+    });
+    await waitForCondition({
+      booleanExpressionCondition: () =>
+        cerebralTest
+          .getState('caseDetail.docketEntries')
+          ?.some(
+            docketEntry =>
+              docketEntry.eventCode === 'CIVP' && docketEntry.servedAt,
+          ),
+      maxWait: 30000,
+    });
+
     const { formattedDocketEntriesOnDocketRecord } =
       await getFormattedDocketEntriesForTest(cerebralTest);
 
-    expect(formattedDocketEntriesOnDocketRecord).toMatchObject(
+    expect(formattedDocketEntriesOnDocketRecord).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
           createdAtFormatted: expect.anything(),
@@ -512,12 +564,13 @@ describe('Docket Clerk Verifies Docket Record Display', () => {
     );
   });
 
-  loginAs(cerebralTest, 'docketclerk@example.com');
-  docketClerkAddsTrackedDocketEntry(cerebralTest, fakeFile);
-  it('verifies the docket record after filing a tracked, paper-filed docket entry (APPL)', async () => {
+  it('shows a tracked paper-filed docket entry as pending', async () => {
+    await createElectronicCase();
+    await loginAsOperation(cerebralTest, 'docketclerk@example.com');
+    await docketClerkAddsTrackedDocketEntryOperation(cerebralTest, fakeFile);
+
     const { formattedDocketEntriesOnDocketRecord } =
       await getFormattedDocketEntriesForTest(cerebralTest);
-
     const entry = formattedDocketEntriesOnDocketRecord.find(
       docketEntry => docketEntry.eventCode === 'APPL',
     );
@@ -529,16 +582,23 @@ describe('Docket Clerk Verifies Docket Record Display', () => {
     });
   });
 
-  docketClerkEditsServiceIndicatorForPetitioner(
-    cerebralTest,
-    SERVICE_INDICATOR_TYPES.SI_ELECTRONIC,
-  );
+  it('shows a tracked docket entry as pending for a petitioner with paper service', async () => {
+    await createElectronicCase();
+    await loginAsOperation(cerebralTest, 'petitionsclerk@example.com');
+    await petitionsClerkServesPetitionFromDocumentViewOperation(cerebralTest);
+    await loginAsOperation(cerebralTest, 'docketclerk@example.com');
+    await docketClerkEditsServiceIndicatorForPetitionerOperation(
+      cerebralTest,
+      SERVICE_INDICATOR_TYPES.SI_ELECTRONIC,
+    );
+    await docketClerkAddsTrackedDocketEntryOperation(
+      cerebralTest,
+      fakeFile,
+      true,
+    );
 
-  docketClerkAddsTrackedDocketEntry(cerebralTest, fakeFile, true);
-  it('verifies the docket record after filing a tracked, paper-filed docket entry (APPL) on a case with paper service parties', async () => {
     const { formattedDocketEntriesOnDocketRecord } =
       await getFormattedDocketEntriesForTest(cerebralTest);
-
     const entry = formattedDocketEntriesOnDocketRecord.find(
       docketEntry => docketEntry.eventCode === 'APPL',
     );

@@ -7,14 +7,14 @@ import {
   waitForCondition,
 } from '../helpers';
 
-export const docketClerkAddsPaperFiledPendingDocketEntryAndSavesForLater = (
-  cerebralTest,
-  caseDocketNumber?,
-) => {
-  return it('docket clerk adds paper filed docket entry and saves for later', async () => {
+export const docketClerkAddsPaperFiledPendingDocketEntryAndSavesForLaterOperation =
+  async (cerebralTest, caseDocketNumber?): Promise<void> => {
     await cerebralTest.runSequence('gotoCaseDetailSequence', {
       docketNumber: caseDocketNumber || cerebralTest.docketNumber,
     });
+
+    const { formattedPendingDocketEntriesOnDocketRecord: pendingBeforeFiling } =
+      await getFormattedDocketEntriesForTest(cerebralTest);
 
     await cerebralTest.runSequence('gotoAddPaperFilingSequence', {
       docketNumber: caseDocketNumber || cerebralTest.docketNumber,
@@ -75,7 +75,7 @@ export const docketClerkAddsPaperFiledPendingDocketEntryAndSavesForLater = (
 
     await waitForCondition({
       booleanExpressionCondition: () =>
-        cerebralTest.getState('currentPage') === 'CaseDetail',
+        cerebralTest.getState('currentPage') === 'CaseDetailInternal',
     });
 
     cerebralTest.docketEntryId = cerebralTest
@@ -92,6 +92,22 @@ export const docketClerkAddsPaperFiledPendingDocketEntryAndSavesForLater = (
     const { formattedPendingDocketEntriesOnDocketRecord } =
       await getFormattedDocketEntriesForTest(cerebralTest);
 
-    expect(formattedPendingDocketEntriesOnDocketRecord).toEqual([]);
+    expect(
+      formattedPendingDocketEntriesOnDocketRecord.map(
+        docketEntry => docketEntry.docketEntryId,
+      ),
+    ).toEqual(
+      pendingBeforeFiling.map(docketEntry => docketEntry.docketEntryId),
+    );
+  };
+
+export const docketClerkAddsPaperFiledPendingDocketEntryAndSavesForLater = (
+  cerebralTest,
+  caseDocketNumber?,
+) =>
+  it('docket clerk adds paper filed docket entry and saves for later', async () => {
+    await docketClerkAddsPaperFiledPendingDocketEntryAndSavesForLaterOperation(
+      cerebralTest,
+      caseDocketNumber,
+    );
   });
-};
