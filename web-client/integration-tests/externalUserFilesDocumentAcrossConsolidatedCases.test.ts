@@ -1,50 +1,245 @@
+import { CASE_STATUS_TYPES } from '@shared/business/entities/EntityConstants';
 import { caseDetailHeaderHelper as caseDetailHeaderComputed } from '../src/presenter/computeds/caseDetailHeaderHelper';
 import {
-  contactPrimaryFromState,
   fakeFile,
-  loginAs,
+  refreshElasticsearchIndex,
   setupTest,
   uploadPetition,
+  waitForCondition,
 } from './helpers';
-import { docketClerkConsolidatesCases } from './journey/docketClerkConsolidatesCases';
-import { docketClerkOpensCaseConsolidateModal } from './journey/docketClerkOpensCaseConsolidateModal';
-import { docketClerkSearchesForCaseToConsolidateWith } from './journey/docketClerkSearchesForCaseToConsolidateWith';
-import { docketClerkUpdatesCaseStatusToReadyForTrial } from './journey/docketClerkUpdatesCaseStatusToReadyForTrial';
-import { externalUserFilesDocumentForOwnedCase } from './journey/externalUserFilesDocumentForOwnedCase';
-import { getConsolidatedCasesDetails } from './journey/consolidation/getConsolidatedCasesDetails';
 import { getCurrentDateTimeInMillis } from '@shared/business/utilities/DateHandler';
-import { petitionsClerkAddsPractitionersToCase } from './journey/petitionsClerkAddsPractitionersToCase';
-import { petitionsClerkAddsRespondentsToCase } from './journey/petitionsClerkAddsRespondentsToCase';
-import { petitionsClerkServesElectronicCaseToIrs } from './journey/petitionsClerkServesElectronicCaseToIrs';
+import { performExternalUserFilesDocumentForOwnedCase } from './journey/externalUserFilesDocumentForOwnedCase';
 import { runCompute } from '@web-client/presenter/test.cerebral';
 import { withAppContextDecorator } from '../src/withAppContext';
 
-const verifyCorrectFileDocumentButton = (
-  cerebralTest,
-  {
-    docketNumber,
-    shouldShowFileDocumentButton = false,
-    shouldShowFileFirstDocumentButton = false,
-    shouldshowRepresentAPartyButton = false,
-  }: {
-    docketNumber: string | (() => string);
-    shouldShowFileDocumentButton?: boolean;
-    shouldShowFileFirstDocumentButton?: boolean;
-    shouldshowRepresentAPartyButton?: boolean;
-  },
-) => {
-  return it('should verify the correct filing button is displayed', async () => {
-    const resolvedDocketNumber =
-      typeof docketNumber === 'function' ? docketNumber() : docketNumber;
+type ConsolidatedCaseSnapshot = {
+  docketNumber: string;
+  docketEntryCount: number;
+};
 
-    await cerebralTest.runSequence('gotoCaseDetailSequence', {
-      docketNumber: resolvedDocketNumber,
+describe('External User files a document across a consolidated case group', () => {
+  const cerebralTest = setupTest();
+  const trialLocation = `Boise, Idaho, ${getCurrentDateTimeInMillis()}`;
+  const petitionOverrides = {
+    preferredTrialCity: trialLocation,
+    trialLocation,
+  };
+  const consolidatedCaseDocketNumbers: string[] = [];
+
+  const loginAsUser = async (email: string): Promise<void> => {
+    await cerebralTest.runSequence('signOutSequence');
+    await cerebralTest.runSequence('updateAuthenticationFormValueSequence', {
+      email,
+    });
+    await cerebralTest.runSequence('updateAuthenticationFormValueSequence', {
+      password: 'Testing1234$',
+    });
+    await cerebralTest.runSequence('submitLoginSequence');
+
+    await waitForCondition({
+      booleanExpressionCondition: () =>
+        cerebralTest.getState('user.email') === email,
+      maxWait: 30000,
     });
 
+    expect(cerebralTest.getState('user.email')).toEqual(email);
+  };
+
+  const addIrsPractitioners = async (docketNumber: string): Promise<void> => {
+    await cerebralTest.runSequence('gotoCaseDetailSequence', { docketNumber });
+
+    for (const barNumber of ['RT6789', 'RT0987']) {
+      await cerebralTest.runSequence('openAddIrsPractitionerModalSequence');
+      await cerebralTest.runSequence('updateFormValueSequence', {
+        key: 'respondentSearch',
+        value: barNumber,
+      });
+      await cerebralTest.runSequence('openAddIrsPractitionerModalSequence');
+      await cerebralTest.runSequence(
+        'associateIrsPractitionerWithCaseSequence',
+      );
+    }
+  };
+
+  const addPrivatePractitioner = async (
+    docketNumber: string,
+  ): Promise<void> => {
+    await cerebralTest.runSequence('gotoCaseDetailSequence', { docketNumber });
+    await cerebralTest.runSequence('openAddPrivatePractitionerModalSequence');
+    await cerebralTest.runSequence('updateFormValueSequence', {
+      key: 'practitionerSearch',
+      value: 'PT1234',
+    });
+    await cerebralTest.runSequence('openAddPrivatePractitionerModalSequence');
+
+    const contactId = cerebralTest.getState(
+      'caseDetail.petitioners.0.contactId',
+    );
+    await cerebralTest.runSequence('updateModalValueSequence', {
+      key: `representingMap.${contactId}`,
+      value: true,
+    });
+    await cerebralTest.runSequence(
+      'associatePrivatePractitionerWithCaseSequence',
+    );
+  };
+
+  const updateCaseStatusToReadyForTrial = async (
+    docketNumber: string,
+  ): Promise<void> => {
+    await cerebralTest.runSequence('gotoCaseDetailSequence', { docketNumber });
+    await cerebralTest.runSequence('openUpdateCaseModalSequence');
+    await cerebralTest.runSequence('updateModalValueSequence', {
+      key: 'caseStatus',
+      value: CASE_STATUS_TYPES.generalDocketReadyForTrial,
+    });
+    await cerebralTest.runSequence('submitUpdateCaseModalSequence');
+    await refreshElasticsearchIndex();
+  };
+
+  const serveCaseToIrs = async (docketNumber: string): Promise<void> => {
+    await cerebralTest.runSequence('gotoPetitionQcSequence', { docketNumber });
+    await cerebralTest.runSequence('saveSavedCaseForLaterSequence');
+    await cerebralTest.runSequence('openConfirmServeToIrsModalSequence');
+    await cerebralTest.runSequence('serveCaseToIrsSequence');
+    await waitForCondition({
+      booleanExpressionCondition: () =>
+        cerebralTest.getState('currentPage') === 'WorkQueue' &&
+        !cerebralTest.getState('progressIndicator.waitingForResponse'),
+      maxWait: 60000,
+    });
+  };
+
+  const consolidateCaseWithLead = async (
+    docketNumber: string,
+    leadDocketNumber: string,
+  ): Promise<void> => {
+    await cerebralTest.runSequence('gotoCaseDetailSequence', { docketNumber });
+    await cerebralTest.runSequence('openCleanModalSequence', {
+      showModal: 'AddConsolidatedCaseModal',
+    });
+    cerebralTest.setState('modal.searchTerm', leadDocketNumber);
+    await cerebralTest.runSequence('submitCaseSearchForConsolidationSequence', {
+      docketNumber: leadDocketNumber,
+    });
+
+    expect(cerebralTest.getState('modal.caseDetail.docketNumber')).toEqual(
+      leadDocketNumber,
+    );
+    cerebralTest.setState('modal.confirmSelection', true);
+    await cerebralTest.runSequence('submitAddConsolidatedCaseSequence');
+    expect(cerebralTest.getState('caseDetail.consolidatedCases')).toHaveLength(
+      2,
+    );
+  };
+
+  const createAndPrepareConsolidatedCase = async (
+    caseIndex: number,
+  ): Promise<string> => {
+    const { docketNumber } = await uploadPetition(
+      cerebralTest,
+      petitionOverrides,
+      'petitioner1@example.com',
+    );
+    if (!docketNumber) {
+      throw new Error('Unable to create a case for consolidation');
+    }
+
+    cerebralTest.docketNumber = docketNumber;
+    if (caseIndex === 0) {
+      cerebralTest.leadDocketNumber = docketNumber;
+    }
+
+    await loginAsUser('petitionsclerk@example.com');
+    await serveCaseToIrs(docketNumber);
+    if (caseIndex === 0) {
+      await addPrivatePractitioner(docketNumber);
+    }
+    await addIrsPractitioners(docketNumber);
+
+    await loginAsUser('docketclerk@example.com');
+    await updateCaseStatusToReadyForTrial(docketNumber);
+    if (caseIndex > 0) {
+      const { leadDocketNumber } = cerebralTest;
+      if (!leadDocketNumber) {
+        throw new Error('Unable to find the lead case for consolidation');
+      }
+      await consolidateCaseWithLead(docketNumber, leadDocketNumber);
+    }
+
+    return docketNumber;
+  };
+
+  const loadConsolidatedCaseSnapshots = async (
+    docketNumber: string,
+  ): Promise<ConsolidatedCaseSnapshot[]> => {
+    await cerebralTest.runSequence('gotoCaseDetailSequence', { docketNumber });
+    const consolidatedCases = cerebralTest.getState(
+      'caseDetail.consolidatedCases',
+    );
+    expect(consolidatedCases).toHaveLength(2);
+
+    const snapshots: ConsolidatedCaseSnapshot[] = [];
+    for (const consolidatedCase of consolidatedCases) {
+      await cerebralTest.runSequence('gotoCaseDetailSequence', {
+        docketNumber: consolidatedCase.docketNumber,
+      });
+      snapshots.push({
+        docketNumber: consolidatedCase.docketNumber,
+        docketEntryCount: cerebralTest.getState('caseDetail.docketEntries')
+          .length,
+      });
+    }
+
+    await cerebralTest.runSequence('gotoCaseDetailSequence', { docketNumber });
+    return snapshots;
+  };
+
+  const getDocketEntryCount = (
+    snapshots: ConsolidatedCaseSnapshot[],
+    docketNumber: string,
+  ): number => {
+    const snapshot = snapshots.find(
+      caseSnapshot => caseSnapshot.docketNumber === docketNumber,
+    );
+    if (!snapshot) {
+      throw new Error('Unable to find the selected consolidated case');
+    }
+    return snapshot.docketEntryCount;
+  };
+
+  const verifyDocketEntryCountsAfterFiling = async (
+    snapshots: ConsolidatedCaseSnapshot[],
+    docketNumbersToUpdate: string[],
+  ): Promise<void> => {
+    for (const snapshot of snapshots) {
+      await cerebralTest.runSequence('gotoCaseDetailSequence', {
+        docketNumber: snapshot.docketNumber,
+      });
+
+      expect(cerebralTest.getState('caseDetail.docketEntries').length).toEqual(
+        snapshot.docketEntryCount +
+          Number(docketNumbersToUpdate.includes(snapshot.docketNumber)),
+      );
+    }
+  };
+
+  const verifyCorrectFileDocumentButton = async (
+    docketNumber: string,
+    {
+      shouldShowFileDocumentButton = false,
+      shouldShowFileFirstDocumentButton = false,
+      shouldShowRepresentAPartyButton = false,
+    }: {
+      shouldShowFileDocumentButton?: boolean;
+      shouldShowFileFirstDocumentButton?: boolean;
+      shouldShowRepresentAPartyButton?: boolean;
+    },
+  ): Promise<void> => {
+    await cerebralTest.runSequence('gotoCaseDetailSequence', { docketNumber });
     const caseDetailHeaderHelper = withAppContextDecorator(
       caseDetailHeaderComputed,
     );
-
     const {
       showFileDocumentButton,
       showFileFirstDocumentButton,
@@ -52,293 +247,229 @@ const verifyCorrectFileDocumentButton = (
     } = runCompute(caseDetailHeaderHelper, {
       state: cerebralTest.getState(),
     });
+
     expect(showFileFirstDocumentButton).toBe(shouldShowFileFirstDocumentButton);
     expect(showFileDocumentButton).toBe(shouldShowFileDocumentButton);
-    expect(showRepresentAPartyButton).toBe(shouldshowRepresentAPartyButton);
-  });
-};
+    expect(showRepresentAPartyButton).toBe(shouldShowRepresentAPartyButton);
+  };
 
-const verifyDocketEntryCountsAfterFiling = (
-  cerebralTest,
-  docketNumbersToUpdate?: () => string[],
-) => {
-  return it('should verify docket entry counts after filing', async () => {
-    const { consolidatedCaseDetailGroup } = cerebralTest;
-    const expectedDocketNumbersToUpdate =
-      docketNumbersToUpdate?.() ??
-      consolidatedCaseDetailGroup.map(aCase => aCase.docketNumber);
-
-    for (const consolidatedCase of consolidatedCaseDetailGroup) {
-      await cerebralTest.runSequence('gotoCaseDetailSequence', {
-        docketNumber: consolidatedCase.docketNumber,
-      });
-
-      const { docketEntries } = cerebralTest.getState('caseDetail');
-      expect(docketEntries.length).toEqual(
-        consolidatedCase.docketEntries.length +
-          Number(
-            expectedDocketNumbersToUpdate.includes(
-              consolidatedCase.docketNumber,
-            ),
-          ),
-      );
-    }
-  });
-};
-
-const verifyPractitionerAssociationAcrossConsolidatedCaseGroup = (
-  cerebralTest,
-  {
-    expectedAssociation,
-    practitionerRole,
-  }: { expectedAssociation: boolean; practitionerRole: string },
-) => {
-  return it(`should verify that ${practitionerRole} is ${
-    expectedAssociation ? '' : 'not'
-  } associated with all of the cases in the consolidated group`, () => {
+  const verifyPractitionerAssociation = (
+    expectedAssociation: boolean,
+    practitionerRole: 'irsPractitioner' | 'privatePractitioner',
+  ): void => {
     const userId: string = cerebralTest.getState('user.userId');
     const consolidatedCases = cerebralTest.getState(
       'caseDetail.consolidatedCases',
     );
-    consolidatedCases.forEach(aCase => {
+
+    for (const consolidatedCase of consolidatedCases) {
       const practitioners =
         practitionerRole === 'irsPractitioner'
-          ? aCase.irsPractitioners
-          : aCase.privatePractitioners;
-      const isAssociated = !!practitioners.find(
+          ? consolidatedCase.irsPractitioners
+          : consolidatedCase.privatePractitioners;
+      const isAssociated = practitioners.some(
         practitioner => practitioner.userId === userId,
       );
-
       expect(isAssociated).toBe(expectedAssociation);
-    });
-  });
-};
-
-describe('External User files a document across a consolidated case group', () => {
-  const cerebralTest = setupTest();
-  const consolidatedCaseDocketNumbers: string[] = [];
-  const trialLocation = `Boise, Idaho, ${getCurrentDateTimeInMillis()}`;
-  const petitionOverrides = {
-    preferredTrialCity: trialLocation,
-    trialLocation,
+    }
   };
 
-  const docketNumberAt =
-    (index: number): (() => string) =>
-    () => {
-      const docketNumber = consolidatedCaseDocketNumbers[index];
-      if (!docketNumber) {
-        throw new Error(`Missing docket number for consolidated case ${index}`);
-      }
-      return docketNumber;
-    };
+  beforeEach(async () => {
+    cerebralTest.docketNumber = undefined;
+    cerebralTest.leadDocketNumber = undefined;
+    consolidatedCaseDocketNumbers.length = 0;
 
-  const createAndPrepareConsolidatedCase = (caseIndex: number): void => {
-    loginAs(cerebralTest, 'petitioner@example.com');
-    it(`petitioner creates consolidated case ${caseIndex + 1}`, async () => {
-      const { docketNumber } = await uploadPetition(
-        cerebralTest,
-        petitionOverrides,
+    for (let caseIndex = 0; caseIndex < 2; caseIndex++) {
+      consolidatedCaseDocketNumbers.push(
+        await createAndPrepareConsolidatedCase(caseIndex),
       );
-      expect(docketNumber).toBeDefined();
-      if (!docketNumber) {
-        throw new Error('Unable to create a case for consolidation');
-      }
-
-      cerebralTest.docketNumber = docketNumber;
-      consolidatedCaseDocketNumbers[caseIndex] = docketNumber;
-      if (caseIndex === 0) {
-        cerebralTest.leadDocketNumber = docketNumber;
-      }
-    });
-
-    loginAs(cerebralTest, 'petitionsclerk@example.com');
-    petitionsClerkServesElectronicCaseToIrs(cerebralTest);
-    if (caseIndex === 0) {
-      petitionsClerkAddsPractitionersToCase(cerebralTest, true);
     }
-    petitionsClerkAddsRespondentsToCase(cerebralTest);
-
-    loginAs(cerebralTest, 'docketclerk@example.com');
-    docketClerkUpdatesCaseStatusToReadyForTrial(cerebralTest);
-    if (caseIndex > 0) {
-      docketClerkOpensCaseConsolidateModal(cerebralTest);
-      docketClerkSearchesForCaseToConsolidateWith(cerebralTest);
-      docketClerkConsolidatesCases(cerebralTest, caseIndex + 1);
-    }
-  };
-
-  for (let caseIndex = 0; caseIndex < 4; caseIndex++) {
-    createAndPrepareConsolidatedCase(caseIndex);
-  }
+  }, 120000);
 
   afterAll(() => {
     cerebralTest.closeSocket();
   });
 
-  describe('irsPractitioner', () => {
-    loginAs(cerebralTest, 'irspractitioner@example.com');
-    getConsolidatedCasesDetails(cerebralTest, docketNumberAt(1));
-    verifyCorrectFileDocumentButton(cerebralTest, {
-      docketNumber: docketNumberAt(1),
-      shouldShowFileDocumentButton: true,
-    });
-    externalUserFilesDocumentForOwnedCase(
+  it('IRS practitioner files a document across the consolidated case group', async () => {
+    await loginAsUser('irspractitioner@example.com');
+    const docketNumber = consolidatedCaseDocketNumbers[1];
+    const snapshots = await loadConsolidatedCaseSnapshots(docketNumber);
+    const docketEntryCountBefore = getDocketEntryCount(snapshots, docketNumber);
+
+    await performExternalUserFilesDocumentForOwnedCase(
       cerebralTest,
       fakeFile,
       true,
-      docketNumberAt(1),
+      docketNumber,
     );
-    verifyDocketEntryCountsAfterFiling(cerebralTest);
 
-    getConsolidatedCasesDetails(cerebralTest, docketNumberAt(2));
-    verifyCorrectFileDocumentButton(cerebralTest, {
-      docketNumber: docketNumberAt(2),
-      shouldShowFileDocumentButton: true,
-    });
-    externalUserFilesDocumentForOwnedCase(
+    await verifyDocketEntryCountsAfterFiling(
+      snapshots,
+      consolidatedCaseDocketNumbers,
+    );
+    await cerebralTest.runSequence('gotoCaseDetailSequence', { docketNumber });
+    expect(cerebralTest.getState('caseDetail.docketEntries')).toHaveLength(
+      docketEntryCountBefore + 1,
+    );
+  });
+
+  it('IRS practitioner files a document only on the selected case', async () => {
+    await loginAsUser('irspractitioner@example.com');
+    const docketNumber = consolidatedCaseDocketNumbers[1];
+    const snapshots = await loadConsolidatedCaseSnapshots(docketNumber);
+    const docketEntryCountBefore = getDocketEntryCount(snapshots, docketNumber);
+
+    await performExternalUserFilesDocumentForOwnedCase(
       cerebralTest,
       fakeFile,
       false,
-      docketNumberAt(2),
+      docketNumber,
     );
-    verifyDocketEntryCountsAfterFiling(cerebralTest, () => [
-      docketNumberAt(2)(),
-    ]);
 
-    loginAs(cerebralTest, 'irspractitioner2@example.com');
-    getConsolidatedCasesDetails(cerebralTest, docketNumberAt(3));
-
-    verifyPractitionerAssociationAcrossConsolidatedCaseGroup(cerebralTest, {
-      expectedAssociation: false,
-      practitionerRole: 'irsPractitioner',
-    });
-
-    verifyCorrectFileDocumentButton(cerebralTest, {
-      docketNumber: docketNumberAt(3),
-      shouldshowRepresentAPartyButton: true,
-    });
+    await verifyDocketEntryCountsAfterFiling(snapshots, [docketNumber]);
+    await cerebralTest.runSequence('gotoCaseDetailSequence', { docketNumber });
+    expect(cerebralTest.getState('caseDetail.docketEntries')).toHaveLength(
+      docketEntryCountBefore + 1,
+    );
   });
 
-  describe('privatePractitioner', () => {
-    loginAs(cerebralTest, 'privatePractitioner@example.com');
-    getConsolidatedCasesDetails(cerebralTest, docketNumberAt(0));
+  it('IRS practitioner who is not associated with the case is prompted to represent a party', async () => {
+    await loginAsUser('irspractitioner2@example.com');
+    const docketNumber = consolidatedCaseDocketNumbers[1];
+    await loadConsolidatedCaseSnapshots(docketNumber);
 
-    verifyCorrectFileDocumentButton(cerebralTest, {
-      docketNumber: docketNumberAt(0),
+    verifyPractitionerAssociation(false, 'irsPractitioner');
+    await verifyCorrectFileDocumentButton(docketNumber, {
+      shouldShowRepresentAPartyButton: true,
+    });
+    expect(cerebralTest.getState('caseDetail.docketNumber')).toEqual(
+      docketNumber,
+    );
+  });
+
+  it('private practitioner files a document across the consolidated case group', async () => {
+    await loginAsUser('privatePractitioner@example.com');
+    const docketNumber = consolidatedCaseDocketNumbers[0];
+    const snapshots = await loadConsolidatedCaseSnapshots(docketNumber);
+    const docketEntryCountBefore = getDocketEntryCount(snapshots, docketNumber);
+
+    await verifyCorrectFileDocumentButton(docketNumber, {
       shouldShowFileDocumentButton: true,
     });
-
-    externalUserFilesDocumentForOwnedCase(
+    expect(cerebralTest.getState('caseDetail.docketNumber')).toEqual(
+      docketNumber,
+    );
+    await performExternalUserFilesDocumentForOwnedCase(
       cerebralTest,
       fakeFile,
       true,
-      docketNumberAt(0),
+      docketNumber,
     );
 
-    verifyDocketEntryCountsAfterFiling(cerebralTest);
-
-    getConsolidatedCasesDetails(cerebralTest, docketNumberAt(3));
-
-    loginAs(cerebralTest, 'privatePractitioner2@example.com');
-    verifyPractitionerAssociationAcrossConsolidatedCaseGroup(cerebralTest, {
-      expectedAssociation: false,
-      practitionerRole: 'privatePractitioner',
-    });
-
-    verifyCorrectFileDocumentButton(cerebralTest, {
-      docketNumber: docketNumberAt(3),
-      shouldshowRepresentAPartyButton: true,
-    });
-
-    it('practitioner requests access to case', async () => {
-      const requestedCaseDocketNumber = docketNumberAt(3)();
-      await cerebralTest.runSequence('gotoCaseAssociationRequestSequence', {
-        docketNumber: requestedCaseDocketNumber,
-      });
-
-      await cerebralTest.runSequence('updateCaseAssociationFormValueSequence', {
-        key: 'documentType',
-        value: 'Limited Entry of Appearance',
-      });
-      await cerebralTest.runSequence('updateCaseAssociationFormValueSequence', {
-        key: 'certificateOfService',
-        value: false,
-      });
-      await cerebralTest.runSequence('updateCaseAssociationFormValueSequence', {
-        key: 'documentTitleTemplate',
-        value: 'Limited Entry of Appearance for [Petitioner Names]',
-      });
-      await cerebralTest.runSequence('updateCaseAssociationFormValueSequence', {
-        key: 'eventCode',
-        value: 'LEA',
-      });
-      await cerebralTest.runSequence('updateCaseAssociationFormValueSequence', {
-        key: 'scenario',
-        value: 'Standard',
-      });
-
-      await cerebralTest.runSequence('updateCaseAssociationFormValueSequence', {
-        key: 'primaryDocumentFile',
-        value: fakeFile,
-      });
-
-      const contactPrimary = contactPrimaryFromState(cerebralTest);
-      await cerebralTest.runSequence('updateCaseAssociationFormValueSequence', {
-        key: `filersMap.${contactPrimary.contactId}`,
-        value: true,
-      });
-
-      await cerebralTest.runSequence('validateCaseAssociationRequestSequence');
-      expect(cerebralTest.getState('validationErrors')).toEqual({});
-
-      await cerebralTest.runSequence('reviewCaseAssociationRequestSequence');
-
-      expect(cerebralTest.getState('validationErrors')).toEqual({});
-
-      await cerebralTest.runSequence('submitCaseAssociationRequestSequence');
-
-      const createdDocketEntry = cerebralTest
-        .getState('caseDetail.docketEntries')
-        .find(entry => entry.eventCode === 'LEA');
-
-      expect(createdDocketEntry.filedBy).toEqual('Lilah Gilbert');
-    });
-
-    it('practitioner verifies association only with one case in the consolidated group', () => {
-      const userId: string = cerebralTest.getState('user.userId');
-      const consolidatedCases = cerebralTest.getState(
-        'caseDetail.consolidatedCases',
-      );
-      const requestedCaseDocketNumber = docketNumberAt(3)();
-
-      consolidatedCases.forEach(aCase => {
-        let expectedAssociation = false;
-        if (aCase.docketNumber === requestedCaseDocketNumber) {
-          expectedAssociation = true;
-        }
-
-        const practitioners = aCase.privatePractitioners;
-        const isAssociated = !!practitioners.find(
-          practitioner => practitioner.userId === userId,
-        );
-
-        expect(isAssociated).toBe(expectedAssociation);
-      });
-    });
+    await verifyDocketEntryCountsAfterFiling(
+      snapshots,
+      consolidatedCaseDocketNumbers,
+    );
+    await cerebralTest.runSequence('gotoCaseDetailSequence', { docketNumber });
+    expect(cerebralTest.getState('caseDetail.docketEntries')).toHaveLength(
+      docketEntryCountBefore + 1,
+    );
   });
 
-  describe('petitioner', () => {
-    loginAs(cerebralTest, 'petitioner@example.com');
-    getConsolidatedCasesDetails(cerebralTest, docketNumberAt(1));
+  it('private practitioner who is not associated with the case can request association', async () => {
+    const requestedCaseDocketNumber = consolidatedCaseDocketNumbers[1];
+    await loginAsUser('privatePractitioner@example.com');
+    await loadConsolidatedCaseSnapshots(requestedCaseDocketNumber);
 
-    externalUserFilesDocumentForOwnedCase(
+    await loginAsUser('privatePractitioner2@example.com');
+    verifyPractitionerAssociation(false, 'privatePractitioner');
+    await verifyCorrectFileDocumentButton(requestedCaseDocketNumber, {
+      shouldShowRepresentAPartyButton: true,
+    });
+    const requestingPractitionerUserId: string =
+      cerebralTest.getState('user.userId');
+
+    await cerebralTest.runSequence('gotoCaseAssociationRequestSequence', {
+      docketNumber: requestedCaseDocketNumber,
+    });
+    await cerebralTest.runSequence('updateCaseAssociationFormValueSequence', {
+      key: 'documentType',
+      value: 'Limited Entry of Appearance',
+    });
+    await cerebralTest.runSequence('updateCaseAssociationFormValueSequence', {
+      key: 'certificateOfService',
+      value: false,
+    });
+    await cerebralTest.runSequence('updateCaseAssociationFormValueSequence', {
+      key: 'documentTitleTemplate',
+      value: 'Limited Entry of Appearance for [Petitioner Names]',
+    });
+    await cerebralTest.runSequence('updateCaseAssociationFormValueSequence', {
+      key: 'eventCode',
+      value: 'LEA',
+    });
+    await cerebralTest.runSequence('updateCaseAssociationFormValueSequence', {
+      key: 'scenario',
+      value: 'Standard',
+    });
+    await cerebralTest.runSequence('updateCaseAssociationFormValueSequence', {
+      key: 'primaryDocumentFile',
+      value: fakeFile,
+    });
+
+    const contactPrimary = cerebralTest.getState('caseDetail.petitioners.0');
+    await cerebralTest.runSequence('updateCaseAssociationFormValueSequence', {
+      key: `filersMap.${contactPrimary.contactId}`,
+      value: true,
+    });
+    await cerebralTest.runSequence('validateCaseAssociationRequestSequence');
+    expect(cerebralTest.getState('validationErrors')).toEqual({});
+
+    await cerebralTest.runSequence('reviewCaseAssociationRequestSequence');
+    expect(cerebralTest.getState('validationErrors')).toEqual({});
+
+    await cerebralTest.runSequence('submitCaseAssociationRequestSequence');
+    const createdDocketEntry = cerebralTest
+      .getState('caseDetail.docketEntries')
+      .find(entry => entry.eventCode === 'LEA');
+    expect(createdDocketEntry.filedBy).toEqual('Lilah Gilbert');
+
+    await loginAsUser('privatePractitioner@example.com');
+    await loadConsolidatedCaseSnapshots(requestedCaseDocketNumber);
+    const consolidatedCases = cerebralTest.getState(
+      'caseDetail.consolidatedCases',
+    );
+    expect(consolidatedCases).toHaveLength(2);
+    for (const consolidatedCase of consolidatedCases) {
+      const isAssociated = consolidatedCase.privatePractitioners.some(
+        practitioner => practitioner.userId === requestingPractitionerUserId,
+      );
+      expect(isAssociated).toBe(
+        consolidatedCase.docketNumber === requestedCaseDocketNumber,
+      );
+    }
+  });
+
+  it('petitioner files a document across the consolidated case group', async () => {
+    await loginAsUser('petitioner1@example.com');
+    const docketNumber = consolidatedCaseDocketNumbers[1];
+    const snapshots = await loadConsolidatedCaseSnapshots(docketNumber);
+    const docketEntryCountBefore = getDocketEntryCount(snapshots, docketNumber);
+
+    await performExternalUserFilesDocumentForOwnedCase(
       cerebralTest,
       fakeFile,
       true,
-      docketNumberAt(1),
+      docketNumber,
     );
 
-    verifyDocketEntryCountsAfterFiling(cerebralTest);
+    await verifyDocketEntryCountsAfterFiling(
+      snapshots,
+      consolidatedCaseDocketNumbers,
+    );
+    await cerebralTest.runSequence('gotoCaseDetailSequence', { docketNumber });
+    expect(cerebralTest.getState('caseDetail.docketEntries')).toHaveLength(
+      docketEntryCountBefore + 1,
+    );
   });
 });

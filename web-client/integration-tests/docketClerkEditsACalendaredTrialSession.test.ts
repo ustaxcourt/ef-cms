@@ -3,109 +3,176 @@ import {
   CASE_STATUS_TYPES,
   SYSTEM_GENERATED_DOCUMENT_TYPES,
 } from '@shared/business/entities/EntityConstants';
-import { docketClerkCreatesATrialSession } from './journey/docketClerkCreatesATrialSession';
-import { docketClerkEditsTrialSession } from './journey/docketClerkEditsTrialSession';
-import { docketClerkUpdatesCaseStatusTo } from './journey/docketClerkUpdatesCaseStatusTo';
-import { docketClerkVerifiesCaseStatusIsUnchanged } from './journey/docketClerkVerifiesCaseStatusIsUnchanged';
-import { docketClerkViewsTrialSessionList } from './journey/docketClerkViewsTrialSessionList';
-import { formattedTrialSessionDetails as formattedTrialSessionDetailsComputed } from '@web-client/presenter/computeds/formattedTrialSessionDetails';
 import { getCurrentDateTimeInMillis } from '@shared/business/utilities/DateHandler';
+import { formattedTrialSessionDetails as formattedTrialSessionDetailsComputed } from '@web-client/presenter/computeds/formattedTrialSessionDetails';
+import { runCompute } from '@web-client/presenter/test.cerebral';
+import { withAppContextDecorator } from '@web-client/withAppContext';
 import {
-  loginAs,
+  loginAsOperation,
   setupTest,
   uploadPetition,
   waitForCondition,
+  waitForLoadingComponentToHide,
+  waitForModalsToHide,
 } from './helpers';
-import { markAllCasesAsQCed } from './journey/markAllCasesAsQCed';
-import { petitionsClerkManuallyAddsCaseToTrial } from './journey/petitionsClerkManuallyAddsCaseToTrial';
-import { petitionsClerkSetsATrialSessionsSchedule } from './journey/petitionsClerkSetsATrialSessionsSchedule';
-import { runCompute } from '@web-client/presenter/test.cerebral';
-import { withAppContextDecorator } from '@web-client/withAppContext';
+import { docketClerkCreatesATrialSessionOperation } from './journey/docketClerkCreatesATrialSession';
+import { petitionsClerkManuallyAddsCaseToTrialOperation } from './journey/petitionsClerkManuallyAddsCaseToTrial';
+
+const formattedTrialSessionDetails = withAppContextDecorator(
+  formattedTrialSessionDetailsComputed,
+);
 
 describe('Docket Clerk edits a calendared trial session', () => {
   const cerebralTest = setupTest();
-
-  const formattedTrialSessionDetails = withAppContextDecorator(
-    formattedTrialSessionDetailsComputed,
-  );
-
-  const trialLocation = `Helena, Montana, ${getCurrentDateTimeInMillis()}`;
-  const overrides = {
-    fieldToUpdate: 'judge',
-    valueToUpdate: {
-      name: 'Gustafson',
-      userId: 'dabbad05-18d0-43ec-bafb-654e83405416',
-    },
-  };
 
   afterAll(() => {
     cerebralTest.closeSocket();
   });
 
-  loginAs(cerebralTest, 'docketclerk@example.com');
-  docketClerkCreatesATrialSession(cerebralTest, {
-    trialLocation,
-  });
-  docketClerkViewsTrialSessionList(cerebralTest);
+  const createCalendaredTrialSession = async (): Promise<void> => {
+    await loginAsOperation(cerebralTest, 'docketclerk@example.com');
+    await docketClerkCreatesATrialSessionOperation(cerebralTest, {
+      trialLocation: `Helena, Montana, ${getCurrentDateTimeInMillis()}`,
+    });
 
-  let caseDetail;
-  cerebralTest.casesReadyForTrial = [];
+    cerebralTest.casesReadyForTrial = [];
 
-  for (let i = 0; i < 3; i++) {
-    loginAs(cerebralTest, 'petitioner@example.com');
-    it('login as a petitioner and create 3 cases', async () => {
-      caseDetail = await uploadPetition(cerebralTest);
+    for (let index = 0; index < 3; index++) {
+      const caseDetail = await uploadPetition(
+        cerebralTest,
+        {},
+        'petitioner1@example.com',
+      );
+
       expect(caseDetail.docketNumber).toBeDefined();
       cerebralTest.casesReadyForTrial.push({
         docketNumber: caseDetail.docketNumber,
       });
       cerebralTest.docketNumber = caseDetail.docketNumber;
-    });
 
-    loginAs(cerebralTest, 'petitionsclerk@example.com');
-    petitionsClerkManuallyAddsCaseToTrial(cerebralTest);
-  }
+      await loginAsOperation(cerebralTest, 'petitionsclerk@example.com');
+      await petitionsClerkManuallyAddsCaseToTrialOperation(cerebralTest);
+    }
 
-  it('verify that there are 3 cases on the trial session', async () => {
     await cerebralTest.runSequence('gotoTrialSessionDetailSequence', {
       trialSessionId: cerebralTest.trialSessionId,
     });
 
-    expect(cerebralTest.getState('trialSession.caseOrder').length).toBe(3);
-  });
+    for (const trialCase of cerebralTest.casesReadyForTrial) {
+      await cerebralTest.runSequence('updateQcCompleteForTrialSequence', {
+        docketNumber: trialCase.docketNumber,
+        qcCompleteForTrial: true,
+      });
+    }
 
-  markAllCasesAsQCed(cerebralTest, () =>
-    cerebralTest.casesReadyForTrial.map(d => d.docketNumber),
-  );
-  petitionsClerkSetsATrialSessionsSchedule(cerebralTest);
-
-  it('verify that there are 3 cases on the trial session after scheduling the trial session', async () => {
-    await cerebralTest.runSequence('gotoTrialSessionDetailSequence', {
-      trialSessionId: cerebralTest.trialSessionId,
+    await cerebralTest.runSequence('openSetCalendarModalSequence');
+    await cerebralTest.runSequence('setTrialSessionCalendarSequence');
+    await waitForLoadingComponentToHide({ cerebralTest, maxWait: 120000 });
+    await waitForModalsToHide({ cerebralTest, maxWait: 120000 });
+    await waitForCondition({
+      booleanExpressionCondition: () =>
+        cerebralTest.getState('currentPage') === 'PrintPaperTrialNotices' ||
+        (cerebralTest.getState('currentPage') === 'TrialSessionDetails' &&
+          cerebralTest.getState('alertSuccess.message') ===
+            'Eligible cases set for trial.'),
+      maxWait: 30000,
     });
 
-    expect(cerebralTest.getState('trialSession.caseOrder').length).toBe(3);
-  });
+    await loginAsOperation(cerebralTest, 'docketclerk@example.com');
+  };
 
-  loginAs(cerebralTest, 'docketclerk@example.com');
-  docketClerkUpdatesCaseStatusTo(cerebralTest, CASE_STATUS_TYPES.closed);
-
-  docketClerkEditsTrialSession(cerebralTest, overrides);
-
-  it('verify that there are 3 cases on the trial session after the docket clerk edits the trial session', async () => {
-    await cerebralTest.runSequence('gotoTrialSessionDetailSequence', {
-      trialSessionId: cerebralTest.trialSessionId,
-    });
-
-    expect(cerebralTest.getState('trialSession.caseOrder').length).toBe(3);
-  });
-
-  it('should throw validation error when "Other" is selected and no alternateTrialClerkName provided', async () => {
+  const updateTrialSession = async (
+    field: string,
+    value: unknown,
+  ): Promise<void> => {
     await cerebralTest.runSequence('gotoEditTrialSessionSequence', {
       trialSessionId: cerebralTest.trialSessionId,
     });
+    await cerebralTest.runSequence('updateTrialSessionFormDataSequence', {
+      key: field,
+      value,
+    });
+    await cerebralTest.runSequence('updateTrialSessionSequence');
 
-    expect(cerebralTest.getState('currentPage')).toEqual('EditTrialSession');
+    expect(cerebralTest.getState('validationErrors')).toEqual({});
+
+    await waitForCondition({
+      booleanExpressionCondition: () =>
+        cerebralTest.getState('currentPage') === 'TrialSessionDetails' &&
+        cerebralTest.getState('alertSuccess.message') ===
+          'Trial session updated.' &&
+        !cerebralTest.getState('progressIndicator.waitingForResponse'),
+      maxWait: 60000,
+    });
+  };
+
+  const closeLastCase = async (): Promise<void> => {
+    await cerebralTest.runSequence('gotoCaseDetailSequence', {
+      docketNumber: cerebralTest.docketNumber,
+    });
+    await cerebralTest.runSequence('openUpdateCaseModalSequence');
+    await cerebralTest.runSequence('updateModalValueSequence', {
+      key: 'caseStatus',
+      value: CASE_STATUS_TYPES.closed,
+    });
+    await cerebralTest.runSequence('updateModalValueSequence', {
+      key: 'associatedJudge',
+      value: 'Chief Judge',
+    });
+    await cerebralTest.runSequence('updateModalValueSequence', {
+      key: 'associatedJudgeId',
+      value: undefined,
+    });
+    await cerebralTest.runSequence('submitUpdateCaseModalSequence');
+
+    expect(cerebralTest.getState('caseDetail.status')).toBe(
+      CASE_STATUS_TYPES.closed,
+    );
+  };
+
+  beforeEach(async () => {
+    await createCalendaredTrialSession();
+  });
+
+  it('shows the created trial session in the trial session list', async () => {
+    await cerebralTest.runSequence('gotoTrialSessionsSequence');
+
+    expect(cerebralTest.getState('currentPage')).toBe('TrialSessions');
+
+    const trialSessions = cerebralTest.getState(
+      'trialSessionsPage.trialSessions',
+    );
+    expect(
+      trialSessions.find(
+        session =>
+          session.trialSessionId === cerebralTest.lastCreatedTrialSessionId,
+      ),
+    ).toBeDefined();
+  });
+
+  it('shows all three cases on the scheduled trial session', async () => {
+    await cerebralTest.runSequence('gotoTrialSessionDetailSequence', {
+      trialSessionId: cerebralTest.trialSessionId,
+    });
+
+    expect(cerebralTest.getState('trialSession.caseOrder')).toHaveLength(3);
+  });
+
+  it('preserves all three cases after the docket clerk edits the trial session', async () => {
+    await updateTrialSession('judge', {
+      name: 'Gustafson',
+      userId: 'dabbad05-18d0-43ec-bafb-654e83405416',
+    });
+
+    expect(cerebralTest.getState('currentPage')).toBe('TrialSessionDetails');
+    expect(cerebralTest.getState('trialSession.caseOrder')).toHaveLength(3);
+  });
+
+  it('requires an alternate trial clerk name when Other is selected', async () => {
+    await cerebralTest.runSequence('gotoEditTrialSessionSequence', {
+      trialSessionId: cerebralTest.trialSessionId,
+    });
+    expect(cerebralTest.getState('currentPage')).toBe('EditTrialSession');
 
     await cerebralTest.runSequence('updateTrialSessionFormDataSequence', {
       key: 'trialClerkId',
@@ -122,40 +189,25 @@ describe('Docket Clerk edits a calendared trial session', () => {
     });
   });
 
-  it('should set the alternateTrialClerkName', async () => {
+  it('sets the alternate trial clerk name', async () => {
     const alternateTrialClerkName = 'Incredible Hulk';
-    await cerebralTest.runSequence('updateTrialSessionFormDataSequence', {
-      key: 'alternateTrialClerkName',
-      value: alternateTrialClerkName,
-    });
-    await cerebralTest.runSequence('updateTrialSessionSequence');
-
-    expect(cerebralTest.getState('validationErrors')).toEqual({});
-
-    await waitForCondition({
-      booleanExpressionCondition: () =>
-        cerebralTest.getState('currentPage') === 'TrialSessionDetails' &&
-        cerebralTest.getState('alertSuccess.message') ===
-          'Trial session updated.' &&
-        !cerebralTest.getState('progressIndicator.waitingForResponse'),
-      maxWait: 60000,
-    });
-    expect(cerebralTest.getState('currentPage')).toEqual('TrialSessionDetails');
+    await updateTrialSession(
+      'alternateTrialClerkName',
+      alternateTrialClerkName,
+    );
 
     const formatted = runCompute(formattedTrialSessionDetails, {
       state: cerebralTest.getState(),
     });
 
-    expect(formatted.formattedTrialClerk).toEqual(alternateTrialClerkName);
-  }, 90000);
+    expect(formatted.formattedTrialClerk).toBe(alternateTrialClerkName);
+  });
 
-  it('should unset the alternateTrialClerkName by setting trial clerk name', async () => {
+  it('unsets the alternate trial clerk name when a trial clerk is selected', async () => {
     const testClerkName = 'Test Clerk';
     await cerebralTest.runSequence('gotoEditTrialSessionSequence', {
       trialSessionId: cerebralTest.trialSessionId,
     });
-    expect(cerebralTest.getState('currentPage')).toEqual('EditTrialSession');
-
     await cerebralTest.runSequence('updateTrialSessionFormDataSequence', {
       key: 'trialClerkId',
       value: {
@@ -163,11 +215,9 @@ describe('Docket Clerk edits a calendared trial session', () => {
         userId: 'dabbad05-18d0-43ec-bafb-654e83405415',
       },
     });
-
     await cerebralTest.runSequence('updateTrialSessionSequence');
 
     expect(cerebralTest.getState('validationErrors')).toEqual({});
-
     await waitForCondition({
       booleanExpressionCondition: () =>
         cerebralTest.getState('currentPage') === 'TrialSessionDetails' &&
@@ -176,27 +226,31 @@ describe('Docket Clerk edits a calendared trial session', () => {
         !cerebralTest.getState('progressIndicator.waitingForResponse'),
       maxWait: 60000,
     });
-    expect(cerebralTest.getState('currentPage')).toEqual('TrialSessionDetails');
 
     const formatted = runCompute(formattedTrialSessionDetails, {
       state: cerebralTest.getState(),
     });
 
-    expect(formatted.formattedTrialClerk).toEqual(testClerkName);
+    expect(formatted.formattedTrialClerk).toBe(testClerkName);
     expect(
       cerebralTest.getState('trialSession.alternateTrialClerkName'),
-    ).toEqual(undefined);
-  }, 90000);
+    ).toBeUndefined();
+  });
 
-  it('verify that a Notice of Change of Trial Judge was generated for each open case', async () => {
-    for (const calendaredCase of cerebralTest.casesReadyForTrial) {
+  it('generates a notice of change of trial judge for each open case', async () => {
+    await closeLastCase();
+    await updateTrialSession('judge', {
+      name: 'Gustafson',
+      userId: 'dabbad05-18d0-43ec-bafb-654e83405416',
+    });
+
+    for (const trialCase of cerebralTest.casesReadyForTrial) {
       await cerebralTest.runSequence('gotoCaseDetailSequence', {
-        docketNumber: calendaredCase.docketNumber,
+        docketNumber: trialCase.docketNumber,
       });
 
       const { docketEntries, status } = cerebralTest.getState('caseDetail');
-
-      const expectedGeneratedNotice = docketEntries.find(
+      const generatedNotice = docketEntries.find(
         entry =>
           entry.documentType ===
           SYSTEM_GENERATED_DOCUMENT_TYPES.noticeOfChangeOfTrialJudge
@@ -204,12 +258,23 @@ describe('Docket Clerk edits a calendared trial session', () => {
       );
 
       if (status === CASE_STATUS_TYPES.closed) {
-        expect(expectedGeneratedNotice).toBeUndefined();
+        expect(generatedNotice).toBeUndefined();
       } else {
-        expect(expectedGeneratedNotice).toBeDefined();
+        expect(generatedNotice).toBeDefined();
       }
     }
   });
 
-  docketClerkVerifiesCaseStatusIsUnchanged(cerebralTest);
+  it('does not change the case status or associated judge when closing a case', async () => {
+    await closeLastCase();
+    await cerebralTest.runSequence('gotoCaseDetailSequence', {
+      docketNumber: cerebralTest.docketNumber,
+    });
+
+    expect(cerebralTest.getState('currentPage')).toBe('CaseDetailInternal');
+    expect(cerebralTest.getState('caseDetail.status')).toBe(
+      CASE_STATUS_TYPES.closed,
+    );
+    expect(cerebralTest.getState('caseDetail.associatedJudge')).toBe('Cohen');
+  });
 });

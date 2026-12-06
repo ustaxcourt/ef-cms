@@ -1,9 +1,10 @@
+import { CASE_STATUS_TYPES } from '@shared/business/entities/EntityConstants';
 import { createAndServePaperPetition } from '../../../../helpers/fileAPetition/create-and-serve-paper-petition';
+import { externalUserCreatesElectronicCase } from '../../../../helpers/fileAPetition/petitioner-creates-electronic-case';
 import {
   createMessage,
   enterSubject,
   fillOutMessageField,
-  goToDocumentNeedingQC,
   openCompleteAndSendMessageDialog,
   progressIndicatorDoesNotExist,
   selectRecipient,
@@ -22,53 +23,110 @@ import {
   loginAsColvin,
   loginAsColvinChambers,
   loginAsDocketClerk,
+  loginAsPetitioner,
   loginAsPetitionsClerk,
+  loginAsPetitionsClerk1,
   loginAsReportersOffice,
   loginAsTrialClerk,
 } from '../../../../helpers/authentication/login-as-helpers';
+import { calendarTrialSession } from '../../../../helpers/trialSession/calendar-trial-session';
+import { createTrialSession } from '../../../../helpers/trialSession/create-trial-session';
+import { scheduleTrialSession } from '../../../../helpers/trialSession/schedule-trial-session';
+import { updateCaseStatus } from '../../../../helpers/caseDetail/caseInformation/update-case-status';
+import { petitionsClerkQcsAndServesElectronicCase } from '../../../../helpers/documentQC/petitions-clerk-qcs-and-serves-electronic-case';
+import { petitionerFilesDocumentForDocketClerkQc } from '../../../../helpers/caseDetail/docketRecord/electronicFiling/petitioner-files-and-docket-clerk-completes-document-qc';
 
 describe('Messages', () => {
+  const createFreshNewCase = (): Cypress.Chainable<string> => {
+    loginAsPetitioner();
+    return externalUserCreatesElectronicCase().then(docketNumber => {
+      loginAsDocketClerk();
+      goToCase(docketNumber);
+      cy.get('[data-testid="case-status"]').should(
+        'have.text',
+        CASE_STATUS_TYPES.new,
+      );
+      return cy.wrap(docketNumber);
+    });
+  };
+
+  const createFreshCalendaredCase = (): Cypress.Chainable<string> => {
+    loginAsPetitionsClerk1();
+    return createTrialSession({
+      endDate: '02/02/2100',
+      judge: 'Colvin',
+      startDate: '02/02/2099',
+      trialLocation: 'Anchorage, Alaska',
+    }).then(({ trialSessionId }) => {
+      return createAndServePaperPetition({
+        includeApwDocument: false,
+        trialLocation: 'Anchorage, Alaska',
+      }).then(({ docketNumber }) => {
+        loginAsDocketClerk();
+        goToCase(docketNumber);
+        updateCaseStatus(CASE_STATUS_TYPES.generalDocketReadyForTrial);
+        calendarTrialSession(trialSessionId);
+        scheduleTrialSession(docketNumber, trialSessionId);
+        loginAsDocketClerk();
+        goToCase(docketNumber);
+        cy.get('[data-testid="case-status"]').should(
+          'have.text',
+          CASE_STATUS_TYPES.calendared,
+        );
+        return cy.wrap(docketNumber);
+      });
+    });
+  };
+
   describe('Message filtering', () => {
     describe('Docket clerk completes qc and sends a message', () => {
-      it('should go to section document QC inbox, complete an item needing qc, and send a message', () => {
-        loginAsDocketClerk();
-        cy.visit('/document-qc/section/inbox');
-        cy.get('.big-blue-header').should('exist');
-        goToDocumentNeedingQC();
-        openCompleteAndSendMessageDialog();
-        selectSection('ADC');
-        selectRecipient('Test ADC');
-        fillOutMessageField();
-        sendMessage();
-        progressIndicatorDoesNotExist();
+      it('should complete a docket entry needing qc and send a message', () => {
+        const primaryFilerName = 'Messages QC Petitioner';
+        loginAsPetitioner();
+        externalUserCreatesElectronicCase(primaryFilerName).then(
+          docketNumber => {
+            petitionsClerkQcsAndServesElectronicCase(docketNumber);
+            petitionerFilesDocumentForDocketClerkQc({
+              docketNumber,
+              documentType: 'Motion to Dismiss',
+              primaryFilerName,
+            });
+            openCompleteAndSendMessageDialog();
+            selectSection('ADC');
+            selectRecipient('Test ADC');
+            fillOutMessageField();
+            sendMessage();
+            progressIndicatorDoesNotExist();
+          },
+        );
       });
     });
 
     describe('Docket clerk creates and sends a message on a "Calendared" case', () => {
       it('should go to case detail and open the dialog to create a new message', () => {
-        loginAsDocketClerk();
-        cy.visit('/case-detail/103-20');
-        createMessage();
-        selectSection('ADC');
-        selectRecipient('Test ADC');
-        enterSubject();
-        fillOutMessageField();
-        sendMessage();
-        progressIndicatorDoesNotExist();
+        createFreshCalendaredCase().then(() => {
+          createMessage();
+          selectSection('ADC');
+          selectRecipient('Test ADC');
+          enterSubject();
+          fillOutMessageField();
+          sendMessage();
+          progressIndicatorDoesNotExist();
+        });
       });
     });
 
     describe('Docket clerk creates and sends a message on a "New" case', () => {
       it('should go to case detail and open the dialog to create a new message', () => {
-        loginAsDocketClerk();
-        cy.visit('/case-detail/102-20');
-        createMessage();
-        selectSection('ADC');
-        selectRecipient('Test ADC');
-        enterSubject();
-        fillOutMessageField();
-        sendMessage();
-        progressIndicatorDoesNotExist();
+        createFreshNewCase().then(() => {
+          createMessage();
+          selectSection('ADC');
+          selectRecipient('Test ADC');
+          enterSubject();
+          fillOutMessageField();
+          sendMessage();
+          progressIndicatorDoesNotExist();
+        });
       });
     });
 

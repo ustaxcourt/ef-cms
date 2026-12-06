@@ -90,6 +90,15 @@ const expectIndexNumbersToBeSorted = (
   }
 };
 
+const virtualizedListSelector =
+  '[data-testid="document-viewer-documents-list"] > [role="list"]';
+const virtualizedRowSelector = `${virtualizedListSelector} [data-row-index]`;
+
+const parseRenderedRowIndices = ($rows: JQuery<HTMLElement>): number[] =>
+  Array.from($rows)
+    .map(row => Number.parseInt(row.getAttribute('data-row-index') ?? '', 10))
+    .filter(Number.isFinite);
+
 describe('DocumentViewer - virtualized index nav (>1000 docket entries)', () => {
   const LARGE_ENTRY_COUNT = 1050;
 
@@ -158,6 +167,9 @@ describe('DocumentViewer - virtualized index nav (>1000 docket entries)', () => 
   });
 
   it('should render entries correctly after scrolling the virtualized list', () => {
+    let initialRenderedIndices: number[] = [];
+    let scrollMetrics = '';
+
     cy.get<string>('@docketNumber').then(docketNumber => {
       goToCase(docketNumber);
     });
@@ -166,19 +178,55 @@ describe('DocumentViewer - virtualized index nav (>1000 docket entries)', () => 
     cy.wait('@getDocketEntries');
 
     cy.get('[data-testid="document-view-container"]').should('exist');
+    cy.get('.attachment-viewer-button.virtualized').first().click();
+    cy.get('.attachment-viewer-button.virtualized.active').should('exist');
 
-    cy.get('.document-viewer--documents-list > div').first().scrollTo(0, 5000);
+    cy.get(virtualizedListSelector).first().scrollTo(0, 0);
+    cy.get(virtualizedListSelector)
+      .first()
+      .should($list => {
+        expect($list[0].scrollTop).to.equal(0);
+      });
 
-    cy.get('.attachment-viewer-button.virtualized').should(
-      'have.length.greaterThan',
-      0,
-    );
+    cy.get(virtualizedRowSelector)
+      .should($cells => {
+        expectIndexNumbersToBeSorted(
+          parseRenderedRowIndices($cells),
+          'ascending',
+        );
+      })
+      .then($cells => {
+        initialRenderedIndices = parseRenderedRowIndices($cells);
+      });
+
+    cy.get(virtualizedListSelector).first().scrollTo('bottom');
+    cy.get(virtualizedListSelector)
+      .first()
+      .should($list => {
+        expect($list[0].scrollTop).to.be.greaterThan(0);
+      })
+      .then($list => {
+        const list = $list[0];
+        scrollMetrics = JSON.stringify({
+          clientHeight: list.clientHeight,
+          scrollHeight: list.scrollHeight,
+          scrollTop: list.scrollTop,
+        });
+      });
+
+    cy.get(virtualizedRowSelector).should($rows => {
+      const renderedIndices = parseRenderedRowIndices($rows);
+      expect(renderedIndices[0]).to.be.greaterThan(
+        initialRenderedIndices[0],
+        `rendered rows after scrolling: ${renderedIndices.join(', ')}; ${scrollMetrics}`,
+      );
+      expectIndexNumbersToBeSorted(renderedIndices, 'ascending');
+    });
   });
 
   it('should maintain correct sort order by No. when scrolling through the virtualized list', () => {
     let initialScrollTop = 0;
-    const virtualizedListSelector =
-      '[data-testid="document-viewer-documents-list"] > div';
+    let initialRenderedIndices: number[] = [];
 
     cy.get<string>('@docketNumber').then(docketNumber => {
       goToCase(docketNumber);
@@ -188,12 +236,26 @@ describe('DocumentViewer - virtualized index nav (>1000 docket entries)', () => 
     cy.wait('@getDocketEntries');
 
     cy.get('[data-testid="document-view-container"]').should('exist');
+    cy.get('.attachment-viewer-button.virtualized').first().click();
+    cy.get('.attachment-viewer-button.virtualized.active').should('exist');
 
-    cy.get('.attachment-viewer-button.virtualized .grid-col-2').should(
-      $cols => {
-        expectIndexNumbersToBeSorted(parseIndexNumbers($cols), 'ascending');
-      },
-    );
+    cy.get(virtualizedListSelector).first().scrollTo(0, 0);
+    cy.get(virtualizedListSelector)
+      .first()
+      .should($list => {
+        expect($list[0].scrollTop).to.equal(0);
+      });
+
+    cy.get(virtualizedRowSelector)
+      .should($rows => {
+        expectIndexNumbersToBeSorted(
+          parseRenderedRowIndices($rows),
+          'ascending',
+        );
+      })
+      .then($rows => {
+        initialRenderedIndices = parseRenderedRowIndices($rows);
+      });
 
     cy.get(virtualizedListSelector)
       .first()
@@ -201,7 +263,7 @@ describe('DocumentViewer - virtualized index nav (>1000 docket entries)', () => 
         initialScrollTop = $list[0].scrollTop;
       });
 
-    cy.get(virtualizedListSelector).first().scrollTo(0, 5000);
+    cy.get(virtualizedListSelector).first().scrollTo('bottom');
 
     cy.get(virtualizedListSelector)
       .first()
@@ -209,11 +271,14 @@ describe('DocumentViewer - virtualized index nav (>1000 docket entries)', () => 
         expect($list[0].scrollTop).to.be.greaterThan(initialScrollTop);
       });
 
-    cy.get('.attachment-viewer-button.virtualized .grid-col-2').should(
-      $cols => {
-        expectIndexNumbersToBeSorted(parseIndexNumbers($cols), 'ascending');
-      },
-    );
+    cy.get(virtualizedRowSelector).should($rows => {
+      const renderedIndices = parseRenderedRowIndices($rows);
+      expect(renderedIndices[0]).to.be.greaterThan(
+        initialRenderedIndices[0],
+        `rendered rows after scrolling: ${renderedIndices.join(', ')}`,
+      );
+      expectIndexNumbersToBeSorted(renderedIndices, 'ascending');
+    });
   });
 
   it('should paginate the docket record tab when entries exceed threshold', () => {

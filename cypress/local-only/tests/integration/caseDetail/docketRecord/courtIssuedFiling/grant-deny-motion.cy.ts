@@ -322,7 +322,7 @@ describe('Judge grants/denies a motion (replaces Apply Stamp flow)', () => {
       loginAsCaseServicesSupervisor();
       createTrialSession().then(({ trialSessionId }) => {
         cy.get('[data-testid="new-trial-sessions-tab"]').click();
-        cy.contains('Anchorage, Alaska').last().click();
+        cy.get(`[data-testid="trial-location-link-${trialSessionId}"]`).click();
         cy.get('[data-testid="set-calendar-button"]').click();
         cy.get('[data-testid="modal-button-confirm"]').click();
 
@@ -373,7 +373,7 @@ describe('Judge grants/denies a motion (replaces Apply Stamp flow)', () => {
       loginAsCaseServicesSupervisor();
       createTrialSession().then(({ trialSessionId }) => {
         cy.get('[data-testid="new-trial-sessions-tab"]').click();
-        cy.contains('Anchorage, Alaska').last().click();
+        cy.get(`[data-testid="trial-location-link-${trialSessionId}"]`).click();
         cy.get('[data-testid="set-calendar-button"]').click();
         cy.get('[data-testid="modal-button-confirm"]').click();
 

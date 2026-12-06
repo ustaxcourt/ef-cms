@@ -10,21 +10,29 @@ describe('Edit Petitioner Contact Information', () => {
   let docketNumber: string;
   let petitionerSpouseContactId: string;
 
-  before(() => {
+  const createFreshCase = (): Cypress.Chainable<void> => {
     loginAsPetitioner();
-    petitionerCreatesElectronicCaseWithSpouse('Jane').then(
-      docketNumberWithSuffix => {
-        docketNumber = docketNumberWithSuffix;
+    return petitionerCreatesElectronicCaseWithSpouse('Jane').then(
+      createdDocketNumber => {
+        docketNumber = createdDocketNumber;
         cy.intercept('GET', `**/cases/${docketNumber}?*`).as('getCase');
         petitionsClerkServesPetition(docketNumber);
-        cy.wait('@getCase').then(({ response }) => {
-          petitionerSpouseContactId = response?.body.petitioners.find(
+        return cy.wait('@getCase').then(({ response }) => {
+          const spouse = response?.body.petitioners.find(
             (petitioner: { email?: string }) => petitioner.email === undefined,
-          ).contactId;
+          );
+          if (!spouse?.contactId) {
+            throw new Error(
+              'Expected the new case to include a spouse contact',
+            );
+          }
+          petitionerSpouseContactId = spouse.contactId;
         });
       },
     );
-  });
+  };
+
+  beforeEach(() => createFreshCase());
 
   describe('Petitioners updating contact information', () => {
     it('should allow petitioner to edit their contact information', () => {
@@ -49,8 +57,7 @@ describe('Edit Petitioner Contact Information', () => {
   });
 
   describe('Practitioners updating contact information', () => {
-    before(() => {
-      cy.log('runnig?');
+    beforeEach(() => {
       loginAsPrivatePractitioner();
       cy.visit(`/case-detail/${docketNumber}`);
       cy.get('[data-testid="request-represent-a-party-button"]').click();

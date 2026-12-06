@@ -32,6 +32,11 @@ import {
   deleteCasesByDocketNumbers,
   insertCasesWithStatusHistory,
 } from './cypress/helpers/cypressTasks/postgres/caseStatusHistoryCypress';
+import {
+  deleteTestUsers,
+  insertTestDocketClerks,
+} from './cypress/helpers/cypressTasks/postgres/testUsersCypress';
+import { updateTestTrialSessionStartDate } from './cypress/helpers/cypressTasks/postgres/trialSessionCypress';
 
 export default defineConfig({
   chromeWebSecurity: true,
@@ -52,6 +57,9 @@ export default defineConfig({
         },
         deleteCasesByDocketNumbers({ docketNumbers }) {
           return deleteCasesByDocketNumbers({ docketNumbers });
+        },
+        deleteTestUsers({ userIds }: { userIds: string[] }) {
+          return deleteTestUsers({ userIds });
         },
         deleteAllFilesInFolder(dir) {
           return deleteAllFilesInFolder(dir);
@@ -110,6 +118,9 @@ export default defineConfig({
         insertCasesWithStatusHistory({ cases }) {
           return insertCasesWithStatusHistory({ cases });
         },
+        insertTestDocketClerks({ users }) {
+          return insertTestDocketClerks({ users });
+        },
         parsePdf({ filePath }) {
           return parsePdf({ filePath });
         },
@@ -125,6 +136,13 @@ export default defineConfig({
         },
         toggleFeatureFlag(args) {
           return toggleFeatureFlag(args);
+        },
+        updateTestTrialSessionStartDate(args: {
+          docketNumber?: string;
+          startDate: string;
+          trialSessionId: string;
+        }) {
+          return updateTestTrialSessionStartDate(args);
         },
         unzipFile({ fileName }) {
           return unzipFile({ fileName });
