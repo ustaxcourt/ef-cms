@@ -158,17 +158,13 @@ describe('file motion response order', () => {
   };
 
   describe('from document view', () => {
-    // One shared case: creating a served petition per test times out in CI.
     let motionCase: MotionCaseFixture;
 
-    before(() => {
-      createMotionCaseForJudge().then(fixture => {
-        motionCase = fixture;
-      });
-    });
-
     beforeEach(() => {
-      openOrderResponseFromDocumentView(motionCase);
+      return createMotionCaseForJudge().then(fixture => {
+        motionCase = fixture;
+        openOrderResponseFromDocumentView(motionCase);
+      });
     });
 
     it('should allow a judge to create a simple motion response order', () => {
@@ -398,7 +394,7 @@ describe('file motion response order', () => {
     loginAsCaseServicesSupervisor();
     createTrialSession().then(({ trialSessionId }) => {
       cy.get('[data-testid="new-trial-sessions-tab"]').click();
-      cy.contains('Anchorage, Alaska').last().click();
+      cy.get(`[data-testid="trial-location-link-${trialSessionId}"]`).click();
       cy.contains('Set Calendar').click();
       cy.contains('Yes, Set Calendar').click();
 
@@ -442,7 +438,7 @@ describe('file motion response order', () => {
     loginAsCaseServicesSupervisor();
     createTrialSession().then(({ trialSessionId }) => {
       cy.get('[data-testid="new-trial-sessions-tab"]').click();
-      cy.contains('Anchorage, Alaska').last().click();
+      cy.get(`[data-testid="trial-location-link-${trialSessionId}"]`).click();
       cy.contains('Set Calendar').click();
       cy.contains('Yes, Set Calendar').click();
 

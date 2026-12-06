@@ -1,7 +1,6 @@
 import {
-  createPaperPetition,
   fillInCreateCaseFromPaperForm,
-  postPaperPetition,
+  createPaperPetition,
   updateAlreadyCreatedCaseFromPaperForm,
 } from '../../../support/pages/create-paper-petition';
 
@@ -18,20 +17,22 @@ import { loginAsPetitionsClerk } from 'cypress/helpers/authentication/login-as-h
 import { NEW_TRIAL_CITY_STRINGS } from '@shared/business/entities/EntityConstants';
 
 describe('Petition clerk creates a paper filing', function () {
+  const startFreshPaperPetition = (): void => {
+    loginAsPetitionsClerk();
+    cy.visit('/document-qc');
+    getCreateACaseButton().click();
+    cy.get('#tab-parties').should('have.attr', 'aria-selected');
+    fillInCreateCaseFromPaperForm();
+  };
+
   describe('Create and submit a paper petition', () => {
     beforeEach(() => {
       cy.window().then(win => {
         cy.stub(win, 'open').as('windowOpen');
       });
     });
-    it('should create a paper petition', () => {
-      loginAsPetitionsClerk();
-      cy.visit('/document-qc');
-
-      getCreateACaseButton().click();
-      cy.get('#tab-parties').should('have.attr', 'aria-selected');
-
-      fillInCreateCaseFromPaperForm();
+    it('should display available trial cities in the case information tab', () => {
+      startFreshPaperPetition();
 
       cy.get('#tab-case-info').click();
       NEW_TRIAL_CITY_STRINGS.forEach(trialCity => {
@@ -48,6 +49,7 @@ describe('Petition clerk creates a paper filing', function () {
     });
 
     it('should display check icons on file upload tabs', () => {
+      startFreshPaperPetition();
       cy.get('[data-testid="icon-petitionFile"]').should('be.visible');
       cy.get('[data-testid="icon-stinFile"]').should('be.visible');
       cy.get('[data-testid="icon-attachmentToPetitionFile"]').should(
@@ -56,10 +58,11 @@ describe('Petition clerk creates a paper filing', function () {
     });
 
     it('should submit the petition', () => {
-      postPaperPetition();
+      createPaperPetition();
     });
 
     it('should display attachment links in the attachment section', () => {
+      createPaperPetition();
       cy.get('[data-testid="petitionFileButton"]').should('be.visible');
       cy.get('[data-testid="petitionFileButton"]').click();
       cy.get('[data-testid="stinFileDisplay"]').should('be.visible');
@@ -76,11 +79,17 @@ describe('Petition clerk creates a paper filing', function () {
     });
 
     it('should display Orders/Notices Automatically Created notification', () => {
+      createPaperPetition();
+      cy.get('#file-a-document-header').should(
+        'have.text',
+        'Review and Serve Petition',
+      );
       cy.get('#orders-notices-needed-header').should('exist');
       cy.get('#orders-notices-auto-created-in-draft').should('exist');
     });
 
     it('should uncheck the previously selected Notices/Orders needed in Case Info Tab', () => {
+      createPaperPetition();
       cy.get('#case-information-edit-button').click();
       unchecksOrdersAndNoticesBoxesInCase();
 

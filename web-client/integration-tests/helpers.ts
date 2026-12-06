@@ -543,21 +543,35 @@ export const uploadPetition = async (
   return response.data;
 };
 
+export const loginAsOperation = async (
+  cerebralTest,
+  email: string,
+  password = 'Testing1234$',
+): Promise<void> => {
+  await cerebralTest.runSequence('signOutSequence');
+
+  await cerebralTest.runSequence('updateAuthenticationFormValueSequence', {
+    email,
+  });
+
+  await cerebralTest.runSequence('updateAuthenticationFormValueSequence', {
+    password,
+  });
+
+  await cerebralTest.runSequence('submitLoginSequence');
+
+  await waitForCondition({
+    booleanExpressionCondition: () =>
+      cerebralTest.getState('user.email') === email,
+    maxWait: 30000,
+  });
+
+  expect(cerebralTest.getState('user.email')).toBeDefined();
+};
+
 export const loginAs = (cerebralTest, email, password = 'Testing1234$') =>
   it(`login as ${email}`, async () => {
-    await cerebralTest.runSequence('signOutSequence');
-
-    await cerebralTest.runSequence('updateAuthenticationFormValueSequence', {
-      email,
-    });
-
-    await cerebralTest.runSequence('updateAuthenticationFormValueSequence', {
-      password,
-    });
-
-    await cerebralTest.runSequence('submitLoginSequence');
-
-    expect(cerebralTest.getState('user.email')).toBeDefined();
+    await loginAsOperation(cerebralTest, email, password);
   });
 
 export const setupTest = ({ constantsOverrides = {} } = {}) => {

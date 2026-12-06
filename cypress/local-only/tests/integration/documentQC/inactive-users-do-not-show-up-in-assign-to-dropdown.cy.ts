@@ -1,36 +1,59 @@
+import {
+  ACCOUNT_STATUS,
+  AccountStatus,
+} from '@shared/business/entities/EntityConstants';
 import { loginAsDocketClerk } from '../../../../helpers/authentication/login-as-helpers';
-import { ACCOUNT_STATUS } from '@shared/business/entities/EntityConstants';
+import { v4 } from 'uuid';
 
-describe('docketclerk verifies inactive users do not show up in', () => {
-  before(() => {
-    cy.task('changeUserAccountStatus', {
-      email: 'docketclerk1@example.com',
-      accountStatus: ACCOUNT_STATUS.active,
+type TestDocketClerk = {
+  accountStatus: AccountStatus;
+  email: string;
+  name: string;
+  userId: string;
+};
+
+describe('Docket clerk assignment options', () => {
+  let users: { activeUser: TestDocketClerk; inactiveUser: TestDocketClerk };
+
+  beforeEach(() => {
+    const createUser = (accountStatus: AccountStatus): TestDocketClerk => {
+      const userId = v4();
+
+      return {
+        accountStatus,
+        email: `cypress_test_account+${userId}@example.com`,
+        name: `Cypress ${accountStatus} Docket Clerk`,
+        userId,
+      };
+    };
+
+    users = {
+      activeUser: createUser(ACCOUNT_STATUS.active),
+      inactiveUser: createUser(ACCOUNT_STATUS.inactive),
+    };
+
+    cy.task('insertTestDocketClerks', {
+      users: [users.activeUser, users.inactiveUser],
     });
   });
 
-  after(() => {
-    cy.task('changeUserAccountStatus', {
-      email: 'docketclerk1@example.com',
-      accountStatus: ACCOUNT_STATUS.active,
+  afterEach(() => {
+    cy.task('deleteTestUsers', {
+      userIds: [users.activeUser.userId, users.inactiveUser.userId],
     });
   });
 
-  it('docketclerk loads up document qc, clicks a work item, clicks assign to, verifies a user shows up', () => {
+  it('includes active docket clerks and excludes inactive docket clerks', () => {
     loginAsDocketClerk();
     cy.visit('/document-qc/section/inbox');
-    cy.get('[data-testid="dropdown-select-assignee"]')
-      .find(`option[value="2805d1ab-18d0-43ec-bafb-654e83405416"]`)
-      .should('exist');
 
-    cy.task('changeUserAccountStatus', {
-      email: 'docketclerk1@example.com',
-      accountStatus: ACCOUNT_STATUS.inactive,
-    });
-
-    cy.reload();
     cy.get('[data-testid="dropdown-select-assignee"]')
-      .find(`option[value="2805d1ab-18d0-43ec-bafb-654e83405416"]`)
+      .find(`option[value="${users.activeUser.userId}"]`)
+      .should('exist')
+      .and('contain', users.activeUser.name);
+
+    cy.get('[data-testid="dropdown-select-assignee"]')
+      .find(`option[value="${users.inactiveUser.userId}"]`)
       .should('not.exist');
   });
 });
