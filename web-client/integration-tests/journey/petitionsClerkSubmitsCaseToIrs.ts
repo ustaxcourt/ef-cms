@@ -64,10 +64,10 @@ export const petitionsClerkSubmitsCaseToIrs = cerebralTest => {
 
     const documents = cerebralTest.getState('caseDetail.docketEntries');
     for (const document of documents) {
-      if (!DocketEntry.isMinuteEntry(document) && !document.isDraft) {
-        expect(document.servedAt).toBeDefined();
-      } else {
+      if (DocketEntry.isMinuteEntry(document) || document.isDraft) {
         expect(document.servedAt).toBeUndefined();
+      } else if (!DocketEntry.isUnservable(document)) {
+        expect(DocketEntry.isServed(document)).toBe(true);
       }
     }
   });
