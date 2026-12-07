@@ -106,6 +106,52 @@ describe('getDocumentSelectedForPreviewAction', () => {
     expect(output).toEqual({ fileFromBrowserMemory: replacementFile });
   });
 
+  it('should return the replacement file keyed by docket entry id for an existing attachment to petition', async () => {
+    const replacementFile = {
+      name: 'atp-replacement',
+      size: 100,
+    };
+    const otherAtpReplacementFile = {
+      name: 'other-atp-replacement',
+      size: 200,
+    };
+
+    const { output } = await runAction(getDocumentSelectedForPreviewAction, {
+      modules: {
+        presenter,
+      },
+      props: {
+        documentId: 'atp-docket-entry-id',
+      },
+      state: {
+        caseDetail: {
+          docketEntries: [
+            {
+              docketEntryId: 'atp-docket-entry-id',
+              documentType:
+                INITIAL_DOCUMENT_TYPES.attachmentToPetition.documentType,
+              eventCode: INITIAL_DOCUMENT_TYPES.attachmentToPetition.eventCode,
+            },
+            {
+              docketEntryId: 'atp-docket-entry-id-2',
+              documentType:
+                INITIAL_DOCUMENT_TYPES.attachmentToPetition.documentType,
+              eventCode: INITIAL_DOCUMENT_TYPES.attachmentToPetition.eventCode,
+            },
+          ],
+        },
+        form: {
+          'atp-docket-entry-id': replacementFile,
+          'atp-docket-entry-id-2': otherAtpReplacementFile,
+          attachmentToPetitionFile: otherAtpReplacementFile,
+          docketEntries: [],
+        },
+      },
+    });
+
+    expect(output).toEqual({ fileFromBrowserMemory: replacementFile });
+  });
+
   it('should return the uploaded file when the selected document is an initial filing document that is not on the case', async () => {
     const replacementFile = {
       name: 'stin-replacement',

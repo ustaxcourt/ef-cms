@@ -13,14 +13,35 @@ export const getFormValueDocumentAction = ({
   applicationContext,
   get,
   props,
+  store,
 }: ActionProps): { documentType: string; key: string; value: File } => {
   const { documentType, file } = props;
+  const caseDetailDocketEntries = get(state.caseDetail.docketEntries) || [];
+  const formDocketEntries = get(state.form.docketEntries) || [];
   const fileKey = getInitialFilingFileKey({
     applicationContext,
-    caseDetailDocketEntries: get(state.caseDetail.docketEntries),
+    caseDetailDocketEntries,
     documentType,
-    formDocketEntries: get(state.form.docketEntries),
+    formDocketEntries,
   });
+
+  const { INITIAL_DOCUMENT_TYPES } = applicationContext.getConstants();
+  const atpEventCode = INITIAL_DOCUMENT_TYPES.attachmentToPetition.eventCode;
+  const atpFileName = INITIAL_DOCUMENT_TYPES.attachmentToPetition.fileName;
+  const isExistingAtpReplacement = [
+    ...formDocketEntries,
+    ...caseDetailDocketEntries,
+  ].some(
+    entry =>
+      entry.docketEntryId === fileKey && entry.eventCode === atpEventCode,
+  );
+
+  // Mirror onto attachmentToPetitionFile so legacy readers (e.g. scanHelper)
+  // keep working without changing those files. Identity stays on fileKey.
+  if (isExistingAtpReplacement && fileKey !== atpFileName) {
+    store.set(state.form[atpFileName], file);
+    store.set(state.form[`${atpFileName}Size`], file.size);
+  }
 
   return {
     documentType: fileKey,
