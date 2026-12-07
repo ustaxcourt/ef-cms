@@ -73,6 +73,66 @@ describe('getDocumentSelectedForPreviewAction', () => {
     expect(output).toEqual({ documentInS3: mockDocketEntry });
   });
 
+  it('should return the replacement file when a documentId matches an initial filing document with a new file', async () => {
+    const replacementFile = {
+      name: 'petition-replacement',
+      size: 100,
+    };
+
+    const { output } = await runAction(getDocumentSelectedForPreviewAction, {
+      modules: {
+        presenter,
+      },
+      props: {
+        documentId: 'petition-docket-entry-id',
+      },
+      state: {
+        caseDetail: {
+          docketEntries: [
+            {
+              docketEntryId: 'petition-docket-entry-id',
+              documentType: INITIAL_DOCUMENT_TYPES.petition.documentType,
+              eventCode: INITIAL_DOCUMENT_TYPES.petition.eventCode,
+            },
+          ],
+        },
+        form: {
+          docketEntries: [],
+          petitionFile: replacementFile,
+        },
+      },
+    });
+
+    expect(output).toEqual({ fileFromBrowserMemory: replacementFile });
+  });
+
+  it('should return the uploaded file when the selected document is an initial filing document that is not on the case', async () => {
+    const replacementFile = {
+      name: 'stin-replacement',
+      size: 100,
+    };
+
+    const { output } = await runAction(getDocumentSelectedForPreviewAction, {
+      modules: {
+        presenter,
+      },
+      state: {
+        caseDetail: {
+          docketEntries: [],
+        },
+        currentViewMetadata: {
+          documentSelectedForPreview: INITIAL_DOCUMENT_TYPES.stin.documentType,
+        },
+        form: {
+          docketEntries: [],
+          stinFile: replacementFile,
+        },
+      },
+    });
+
+    expect(output).toEqual({ fileFromBrowserMemory: replacementFile });
+  });
+
   it('should return an empty object when no selected preview document exists', async () => {
     const { output } = await runAction(getDocumentSelectedForPreviewAction, {
       modules: {
