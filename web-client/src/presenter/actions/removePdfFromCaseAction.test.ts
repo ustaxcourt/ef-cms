@@ -70,6 +70,42 @@ describe('removePdfFromCaseAction', () => {
     expect(state.form.stinFile).toBeUndefined();
   });
 
+  it('should clear a replacement file keyed by docket entry id for an attachment to petition', async () => {
+    const { INITIAL_DOCUMENT_TYPES } = applicationContext.getConstants();
+    const { state } = await runAction(removePdfFromCaseAction, {
+      modules: {
+        presenter,
+      },
+      state: {
+        caseDetail: {
+          docketEntries: [
+            {
+              docketEntryId: mockDocketEntryId,
+              eventCode: INITIAL_DOCUMENT_TYPES.attachmentToPetition.eventCode,
+            },
+          ],
+        },
+        docketEntryId: mockDocketEntryId,
+        form: {
+          [mockDocketEntryId]: { name: 'atp-replacement' },
+          attachmentToPetitionFile: { name: 'atp-replacement' },
+          attachmentToPetitionFileSize: 100,
+          docketEntries: [
+            {
+              docketEntryId: mockDocketEntryId,
+              eventCode: INITIAL_DOCUMENT_TYPES.attachmentToPetition.eventCode,
+            },
+          ],
+        },
+      },
+    });
+
+    expect(state.form.docketEntries).toEqual([]);
+    expect(state.form[mockDocketEntryId]).toBeUndefined();
+    expect(state.form.attachmentToPetitionFile).toBeUndefined();
+    expect(state.form.attachmentToPetitionFileSize).toBeUndefined();
+  });
+
   it('should return case detail docket entries unchanged if requested docketEntryId is not found within', async () => {
     const docketEntries = [
       {

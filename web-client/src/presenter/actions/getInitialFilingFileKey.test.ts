@@ -89,6 +89,22 @@ describe('getInitialFilingFileKey', () => {
     expect(fileKey).toBe('attachmentToPetitionFile');
   });
 
+  it('should keep an existing attachment to petition docket entry id as its file key', () => {
+    const fileKey = getInitialFilingFileKey({
+      applicationContext,
+      caseDetailDocketEntries: [
+        {
+          docketEntryId: 'atp-docket-entry-id',
+          eventCode: INITIAL_DOCUMENT_TYPES.attachmentToPetition.eventCode,
+        },
+      ],
+      documentType: 'atp-docket-entry-id',
+      formDocketEntries: [],
+    });
+
+    expect(fileKey).toBe('atp-docket-entry-id');
+  });
+
   it('should keep a document type that is not an initial filing document', () => {
     const fileKey = getInitialFilingFileKey({
       applicationContext,

@@ -27,9 +27,8 @@ export function getInitialFilingFileKey({
     return documentType;
   }
 
-  const initialDocuments = Object.values(
-    applicationContext.getConstants().INITIAL_DOCUMENT_TYPES,
-  );
+  const { INITIAL_DOCUMENT_TYPES } = applicationContext.getConstants();
+  const initialDocuments = Object.values(INITIAL_DOCUMENT_TYPES);
   const selectedDocument = initialDocuments.find(
     document =>
       document.fileName === documentType ||
@@ -47,11 +46,18 @@ export function getInitialFilingFileKey({
     return documentType;
   }
 
-  return (
-    initialDocuments.find(
-      document =>
-        document.eventCode === selectedEntry.eventCode ||
-        document.documentType === selectedEntry.documentType,
-    )?.fileName ?? documentType
+  const selectedInitialDocument = initialDocuments.find(
+    document =>
+      document.eventCode === selectedEntry.eventCode ||
+      document.documentType === selectedEntry.documentType,
   );
+  const isAttachmentToPetition =
+    selectedInitialDocument?.eventCode ===
+    INITIAL_DOCUMENT_TYPES.attachmentToPetition.eventCode;
+
+  if (isAttachmentToPetition) {
+    return documentType;
+  }
+
+  return selectedInitialDocument?.fileName ?? documentType;
 }

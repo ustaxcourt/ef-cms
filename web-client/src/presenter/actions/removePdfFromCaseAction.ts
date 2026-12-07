@@ -33,6 +33,13 @@ export const removePdfFromCaseAction = ({
         documentType: docketEntryId,
         formDocketEntries: docketEntries,
       });
+      const atpFileName =
+        applicationContext.getConstants().INITIAL_DOCUMENT_TYPES
+          .attachmentToPetition.fileName;
+      const isAttachmentToPetition =
+        matchingEntry.eventCode ===
+        applicationContext.getConstants().INITIAL_DOCUMENT_TYPES
+          .attachmentToPetition.eventCode;
 
       store.set(
         state.form.docketEntries,
@@ -41,8 +48,13 @@ export const removePdfFromCaseAction = ({
         ),
       );
 
-      if (fileKey && fileKey !== docketEntryId) {
+      if (fileKey) {
         store.unset(state.form[fileKey]);
+      }
+
+      if (isAttachmentToPetition) {
+        store.unset(state.form[atpFileName]);
+        store.unset(state.form[`${atpFileName}Size`]);
       }
     }
   } else {

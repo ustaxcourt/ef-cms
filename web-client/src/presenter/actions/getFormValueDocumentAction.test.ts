@@ -87,4 +87,43 @@ describe('getFormValueDocumentAction', () => {
       value: fakeFile,
     });
   });
+
+  it('should store an existing attachment to petition upload on its docket entry id', async () => {
+    const result = await runAction(getFormValueDocumentAction, {
+      modules: {
+        presenter,
+      },
+      props: {
+        documentType: 'atp-docket-entry-id',
+        file: fakeFile,
+      },
+      state: {
+        caseDetail: {
+          docketEntries: [
+            {
+              docketEntryId: 'atp-docket-entry-id',
+              eventCode: INITIAL_DOCUMENT_TYPES.attachmentToPetition.eventCode,
+            },
+            {
+              docketEntryId: 'atp-docket-entry-id-2',
+              eventCode: INITIAL_DOCUMENT_TYPES.attachmentToPetition.eventCode,
+            },
+          ],
+        },
+        form: {
+          docketEntries: [],
+        },
+      },
+    });
+
+    expect(result.output).toMatchObject({
+      documentType: 'atp-docket-entry-id',
+      key: 'atp-docket-entry-id',
+      value: fakeFile,
+    });
+    expect(result.state.form.attachmentToPetitionFile).toEqual(fakeFile);
+    expect(result.state.form.attachmentToPetitionFileSize).toEqual(
+      fakeFile.size,
+    );
+  });
 });

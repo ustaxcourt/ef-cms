@@ -43,16 +43,6 @@ export const getDocumentSelectedForPreviewAction = ({
     return {};
   }
 
-  const documentFromDocketEntryId = docketEntries.find(
-    docketEntry => docketEntry.docketEntryId === documentSelectedForPreview,
-  );
-
-  if (documentFromDocketEntryId) {
-    return {
-      documentInS3: documentFromDocketEntryId,
-    };
-  }
-
   const selectedFileKey = getInitialFilingFileKey({
     applicationContext,
     caseDetailDocketEntries: get(state.caseDetail.docketEntries),
@@ -63,6 +53,16 @@ export const getDocumentSelectedForPreviewAction = ({
 
   if (file) {
     return { fileFromBrowserMemory: file };
+  }
+
+  const documentFromDocketEntryId = docketEntries.find(
+    docketEntry => docketEntry.docketEntryId === documentSelectedForPreview,
+  );
+
+  if (documentFromDocketEntryId) {
+    return {
+      documentInS3: documentFromDocketEntryId,
+    };
   }
 
   const documentTypeSelectedForPreview =
