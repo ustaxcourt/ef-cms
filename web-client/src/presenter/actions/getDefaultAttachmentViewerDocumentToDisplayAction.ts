@@ -53,7 +53,9 @@ export const getDefaultAttachmentViewerDocumentToDisplayAction = ({
     }
   }
 
+  // Return null (not {}) when there is nothing to preview. A truthy empty
+  // object renders the PDF viewer, and the next message would reuse it.
   return {
-    messageViewerDocumentToDisplay: messageViewerDocumentToDisplay || {},
+    messageViewerDocumentToDisplay: messageViewerDocumentToDisplay || null,
   };
 };

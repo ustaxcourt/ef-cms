@@ -128,6 +128,76 @@ describe('Message detail - Forward/Reply modal after browser back navigation', (
   );
 });
 
+describe('Message detail - attachment preview after browser back navigation', () => {
+  it('should not show the previous message attachment in the preview when the next message has no attachments', () => {
+    const timestamp = getCurrentDateTimeInMillis();
+    const withAttachmentSubject = `Back nav attachment ${timestamp}`;
+    const noAttachmentSubject = `Back nav no attachment ${timestamp}`;
+    const [judgeCase] = recipientCases;
+
+    createAndServePaperPetition().then(({ docketNumber }) => {
+      loginAsPetitionsClerk1();
+      sendMessageOnCase({
+        attachFirstDocument: true,
+        docketNumber,
+        subject: withAttachmentSubject,
+        to: judgeCase.to,
+      });
+      sendMessageOnCase({
+        docketNumber,
+        subject: noAttachmentSubject,
+        to: judgeCase.to,
+      });
+
+      judgeCase.login();
+      judgeCase.goToMessageList();
+
+      // Open the message with an attachment, then start a reply
+      judgeCase.messageLink(withAttachmentSubject).click();
+      assertMessageDetailWithoutModal(withAttachmentSubject);
+      assertAttachmentPreviewShown();
+      cy.get('#button-reply').click();
+      cy.get('[data-testid="confirm-modal-header"]').should(
+        'contain.text',
+        'Reply to Message',
+      );
+
+      // Browser back, then open the message with no attachments
+      cy.go('back');
+      cy.location('pathname').should('eq', judgeCase.messageListPath);
+      judgeCase.messageLink(noAttachmentSubject).click();
+      assertMessageDetailWithoutModal(noAttachmentSubject);
+      cy.get('[data-testid="message-attachments"]').should(
+        'contain.text',
+        'There are no attachments',
+      );
+      cy.contains('There are no attachments to preview').should('exist');
+      cy.contains('button', 'View Full PDF').should('not.exist');
+      cy.get('iframe[title="pdf"]').should('not.exist');
+
+      // Forward, browser back, then open the message with an attachment again
+      cy.get('#button-forward').click();
+      cy.get('[data-testid="confirm-modal-header"]').should(
+        'contain.text',
+        'Forward Message',
+      );
+      cy.go('back');
+      cy.location('pathname').should('eq', judgeCase.messageListPath);
+      judgeCase.messageLink(withAttachmentSubject).click();
+      assertMessageDetailWithoutModal(withAttachmentSubject);
+      assertAttachmentPreviewShown();
+    });
+  });
+});
+
+function assertAttachmentPreviewShown(): void {
+  cy.get('[data-testid="message-attachments"]')
+    .find('button')
+    .should('have.length', 1);
+  cy.contains('There are no attachments to preview').should('not.exist');
+  cy.contains('button', 'View Full PDF').should('exist');
+}
+
 function assertMessageDetailWithoutModal(subject: string): void {
   cy.location('pathname').should('include', '/message-detail/');
   // Wait for the newly selected message to render before asserting on the

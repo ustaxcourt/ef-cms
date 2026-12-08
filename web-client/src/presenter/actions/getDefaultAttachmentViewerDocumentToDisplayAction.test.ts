@@ -82,7 +82,7 @@ describe('getDefaultAttachmentViewerDocumentToDisplayAction', () => {
     });
   });
 
-  it('returns messageViewerDocumentToDisplay empty object if there are no attachments on the message', async () => {
+  it('returns messageViewerDocumentToDisplay null if there are no attachments on the message', async () => {
     const result = await runAction(
       getDefaultAttachmentViewerDocumentToDisplayAction,
       {
@@ -97,7 +97,31 @@ describe('getDefaultAttachmentViewerDocumentToDisplayAction', () => {
       },
     );
     expect(result.output).toEqual({
-      messageViewerDocumentToDisplay: {},
+      messageViewerDocumentToDisplay: null,
+    });
+  });
+
+  it('returns messageViewerDocumentToDisplay null when the previous message showed an attachment and this message has no attachments', async () => {
+    const result = await runAction(
+      getDefaultAttachmentViewerDocumentToDisplayAction,
+      {
+        modules: {
+          presenter,
+        },
+        props: {
+          mostRecentMessage: {
+            attachments: [],
+          },
+        },
+        state: {
+          messageViewerDocumentToDisplay: {
+            documentId: 'previous-message-attachment-id',
+          },
+        },
+      },
+    );
+    expect(result.output).toEqual({
+      messageViewerDocumentToDisplay: null,
     });
   });
 
