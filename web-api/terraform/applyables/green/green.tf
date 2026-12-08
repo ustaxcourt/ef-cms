@@ -137,9 +137,6 @@ module "api-east-green" {
 
   # lambda to seal cases in lower environment (only deployed to lower environments)
   create_seal_in_lower = var.prod_env_account_id == data.aws_caller_identity.current.account_id ? 0 : 1
-
-  # pay.gov pending petition payment updater (lower environments only, runs every 24 hours)
-  create_update_pending_petition_payments_cron = var.prod_env_account_id == data.aws_caller_identity.current.account_id ? 0 : 1
   prod_env_account_id  = var.prod_env_account_id
 
   # lambda to handle bounced service email notifications

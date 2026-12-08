@@ -63,8 +63,3 @@ variable "alert_sns_topic_arn" {
   type = string
 }
 
-
-variable "create_update_pending_petition_payments_cron" {
-  type    = number
-  default = 0
-}
