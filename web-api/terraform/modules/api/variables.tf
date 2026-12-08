@@ -63,3 +63,14 @@ variable "alert_sns_topic_arn" {
   type = string
 }
 
+
+variable "update_pending_petition_payments_schedule" {
+  type        = string
+  description = "EventBridge Scheduler expression (cron/rate) for the pending petition payment update, evaluated in update_pending_petition_payments_schedule_timezone"
+  default     = "cron(0 12 * * ? *)"
+}
+
+variable "update_pending_petition_payments_schedule_timezone" {
+  type    = string
+  default = "America/New_York"
+}
