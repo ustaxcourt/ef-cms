@@ -20,13 +20,18 @@ import { withLocking } from '@web-api/persistence/postgres/utils/mutex';
 type PaymentUpdateOutcome = 'paid' | 'unpaid' | 'skipped';
 type PaymentUpdateCounts = Record<PaymentUpdateOutcome | 'failed', number>;
 type PortalTransaction = GetDetailsResponse['transactions'][number];
+type TimestampedTransaction = PortalTransaction & { updatedTimestamp: string };
+
+const hasUpdatedTimestamp = (
+  transaction: PortalTransaction,
+): transaction is TimestampedTransaction => !!transaction.updatedTimestamp;
 
 const latestTransaction = (
   transactions: PortalTransaction[],
-): PortalTransaction | undefined =>
+): TimestampedTransaction | undefined =>
   transactions
-    .filter(transaction => transaction.updatedTimestamp)
-    .sort((a, b) => b.updatedTimestamp!.localeCompare(a.updatedTimestamp!))[0];
+    .filter(hasUpdatedTimestamp)
+    .sort((a, b) => b.updatedTimestamp.localeCompare(a.updatedTimestamp))[0];
 
 const updateCasePayment = withLocking(
   async (
