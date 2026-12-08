@@ -12,8 +12,8 @@ module "update_pending_petition_payments_lambda" {
 resource "aws_cloudwatch_event_rule" "update_pending_petition_payments_rule" {
   count               = var.create_update_pending_petition_payments_cron
   name                = "update_pending_petition_payments_${var.environment}_${var.current_color}"
-  description         = "Updates pending pay.gov petition payment statuses every 24 hours"
-  schedule_expression = "rate(24 hours)"
+  description         = "Updates pending pay.gov petition payment statuses daily at 12 PM Eastern (17:00 UTC)"
+  schedule_expression = "cron(0 17 * * ? *)"
 }
 
 resource "aws_cloudwatch_event_target" "update_pending_petition_payments_target" {
