@@ -62,6 +62,7 @@ const updateCasePayment = withLocking(
       caseEntity.petitionPaymentStatus = PAYMENT_STATUS.UNPAID;
       caseEntity.petitionPaymentDate = undefined;
       caseEntity.petitionPaymentMethod = undefined;
+      caseEntity.orderForFilingFee = true;
       await updateCaseAndAssociations({
         authorizedUser: undefined,
         caseToUpdate: caseEntity,
@@ -133,6 +134,7 @@ export const updatePendingPetitionPaymentsInteractor = async (
     reader
       .selectFrom('dwCase')
       .where('petitionPaymentStatus', '=', PAYMENT_STATUS.PENDING)
+      .where('petitionPaymentTransactionReferenceId', 'is not', null)
       .select('docketNumber')
       .execute(),
   );
