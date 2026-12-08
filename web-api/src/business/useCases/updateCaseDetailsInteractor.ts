@@ -78,6 +78,9 @@ export const updateCaseDetails = async (
   const isPaid = editableFields.petitionPaymentStatus === PAYMENT_STATUS.PAID;
   const isWaived =
     editableFields.petitionPaymentStatus === PAYMENT_STATUS.WAIVED;
+  const isPaymentStatusChanged =
+    'petitionPaymentStatus' in editableFields &&
+    editableFields.petitionPaymentStatus !== oldCase.petitionPaymentStatus;
 
   const newCaseEntity = new Case(
     {
@@ -94,6 +97,11 @@ export const updateCaseDetails = async (
         petitionPaymentWaivedDate: isWaived
           ? editableFields.petitionPaymentWaivedDate
           : null,
+      }),
+      // A manually set payment status takes precedence over pay.gov, so the
+      // case is no longer tied to its pay.gov transaction.
+      ...(isPaymentStatusChanged && {
+        petitionPaymentTransactionReferenceId: null,
       }),
     },
     { authorizedUser },

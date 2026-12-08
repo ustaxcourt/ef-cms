@@ -133,6 +133,7 @@ export const updatePendingPetitionPaymentsInteractor = async (
     reader
       .selectFrom('dwCase')
       .where('petitionPaymentStatus', '=', PAYMENT_STATUS.PENDING)
+      .where('petitionPaymentTransactionReferenceId', 'is not', null)
       .select('docketNumber')
       .execute(),
   );

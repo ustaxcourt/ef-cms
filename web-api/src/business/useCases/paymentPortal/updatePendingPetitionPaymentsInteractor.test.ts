@@ -104,7 +104,7 @@ describe('updatePendingPetitionPaymentsInteractor', () => {
     await getPendingCases.mock.calls[0][0](reader);
     expect(executeQuery).toHaveBeenCalledWith(
       expect.objectContaining({
-        sql: 'select "docketNumber" from "dwCase" where "petitionPaymentStatus" = $1',
+        sql: 'select "docketNumber" from "dwCase" where "petitionPaymentStatus" = $1 and "petitionPaymentTransactionReferenceId" is not null',
         parameters: [PAYMENT_STATUS.PENDING],
       }),
     );
