@@ -541,8 +541,7 @@ export class DocketEntry extends JoiValidationEntity {
     return (
       !!rootDocument &&
       DocketEntry.isMotion(rootDocument.eventCode) &&
-      PUBLIC_SUPPORTING_EVENT_CODES_FOR_MOTIONS.includes(entry.eventCode) &&
-      entry.filingDate === rootDocument.filingDate
+      PUBLIC_SUPPORTING_EVENT_CODES_FOR_MOTIONS.includes(entry.eventCode)
     );
   }
 
@@ -583,7 +582,6 @@ export class DocketEntry extends JoiValidationEntity {
     return (
       !!parentDocument &&
       PUBLIC_SUPPORTING_EVENT_CODES_FOR_MOTIONS.includes(entry.eventCode) &&
-      entry.filingDate === parentDocument.filingDate &&
       DocketEntry.isMotionResponse(parentDocument, docketEntries)
     );
   }
@@ -670,7 +668,21 @@ export class DocketEntry extends JoiValidationEntity {
       }
 
       return false;
+    } else if (
+      PUBLIC_SUPPORTING_EVENT_CODES_FOR_MOTIONS.includes(entry.eventCode)
+    ) {
+      if (
+        DocketEntry.isMotionOrMotionResponsePublic(
+          entry,
+          rootDocument,
+          docketEntries,
+          motionVisibilityChangeDate,
+        )
+      ) {
+        return true;
+      }
     }
+
     if ([AMICUS_BRIEF_EVENT_CODE, 'SDEC'].includes(entry.eventCode)) {
       return true;
     }

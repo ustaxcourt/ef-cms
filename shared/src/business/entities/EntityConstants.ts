@@ -707,7 +707,15 @@ export const POLICY_DATE_IMPACTED_EVENTCODES = [
   'SUPM',
 ];
 
-export const PUBLIC_SUPPORTING_EVENT_CODES_FOR_MOTIONS = ['BRF', 'MISP'];
+export const PUBLIC_SUPPORTING_EVENT_CODES_FOR_MOTIONS = [
+  'BRF',
+  'MISP',
+  'AMAT',
+  'ADMT',
+  'REDC',
+  'SPML',
+  'SUPM',
+];
 
 export const PUBLIC_MOTION_RESPONSE_EVENT_CODES = [
   'NNOB',
