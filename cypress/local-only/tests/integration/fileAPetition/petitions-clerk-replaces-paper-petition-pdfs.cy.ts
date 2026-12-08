@@ -154,6 +154,56 @@ describe('Petitions clerk replaces paper petition PDFs before service', () => {
     });
   });
 
+  it('should clear petition QC validation errors when a required document is re-uploaded', () => {
+    const rqtTab = '[data-testid="Request for Place of Trial"]';
+
+    loginAsPetitionsClerk();
+    cy.visit('/document-qc');
+    getCreateACaseButton().click();
+    fillInCreateCaseFromPaperForm(undefined, originalFiles);
+
+    postPaperPetition().then(() => {
+      cy.get('#attachments-card').find('a').click();
+      cy.get('[data-testid="petition-qc-page-heading"]').should('exist');
+
+      removePaperPetitionPdf({ tabSelector: rqtTab });
+      cy.get('[data-testid="error-alert"]').should('not.exist');
+
+      cy.get('[data-testid="submit-case"]').click();
+      cy.get('[data-testid="error-alert"]').should('be.visible');
+      cy.contains('Upload or scan a Request for Place of Trial (RQT)').should(
+        'be.visible',
+      );
+
+      addPaperPetitionPdf({
+        filePath: 'paper-petition/document-4.pdf',
+        tabSelector: rqtTab,
+      });
+      cy.get('[data-testid="icon-Request for Place of Trial"]').should(
+        'be.visible',
+      );
+      cy.get('[data-testid="error-alert"]').should('not.exist');
+      cy.contains('Upload or scan a Request for Place of Trial (RQT)').should(
+        'not.exist',
+      );
+
+      removePaperPetitionPdf({ tabSelector: rqtTab });
+      cy.get('[data-testid="icon-Request for Place of Trial"]').should(
+        'not.exist',
+      );
+      cy.get('[data-testid="error-alert"]').should('not.exist');
+      cy.contains('Upload or scan a Request for Place of Trial (RQT)').should(
+        'not.exist',
+      );
+
+      cy.get('[data-testid="submit-case"]').click();
+      cy.get('[data-testid="error-alert"]').should('be.visible');
+      cy.contains('Upload or scan a Request for Place of Trial (RQT)').should(
+        'be.visible',
+      );
+      cy.contains('h1', 'Review and Serve Petition').should('not.exist');
+    });
+  });
   it('should save a STIN added after the original STIN was removed from the case before service', () => {
     loginAsPetitionsClerk();
     cy.visit('/document-qc');

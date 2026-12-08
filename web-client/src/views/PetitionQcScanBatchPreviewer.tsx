@@ -23,7 +23,7 @@ const props = cerebralProps as unknown as {
   documentType: string;
   scanOnly?: boolean;
   title: string;
-  validateSequence?: () => void;
+  validateSequence?: Function;
 };
 
 const petitionQcScanBatchPreviewerDeps = {
@@ -113,6 +113,14 @@ export const PetitionQcScanBatchPreviewer = connect<
       !pdfPreviewUrl ||
       !selectedTabHasAttachment;
 
+    const selectedDocumentTab = documentTabs?.find(
+      tab =>
+        tab.documentId === documentType ||
+        tab.documentType === documentType ||
+        tab.fileName === documentType,
+    );
+    const validationDocumentKey = selectedDocumentTab?.fileName || documentType;
+
     return (
       <>
         {showModal === 'ConfirmRescanBatchModal' && <ConfirmRescanBatchModal />}
@@ -161,8 +169,8 @@ export const PetitionQcScanBatchPreviewer = connect<
           {shouldShowUploadControls && (
             <ScanModeRadios
               errorText={[
-                validationErrors[documentType],
-                documentType === 'requestForPlaceOfTrialFile' &&
+                validationErrors[validationDocumentKey],
+                validationDocumentKey === 'requestForPlaceOfTrialFile' &&
                   validationErrors['object.missing'],
               ]}
               hasDocumentTabs={!!(documentTabs && documentTabs.length > 0)}
@@ -228,16 +236,15 @@ export const PetitionQcScanBatchPreviewer = connect<
               <ScanPdfPreview
                 confirmSequence={() => {
                   deletePdfSequence();
-                  if (validateSequence) validateSequence();
                 }}
                 isPetitionFile={isPetitionFile}
                 onConfirmDelete={openConfirmDeletePDFModalSequence}
                 onConfirmReplace={openConfirmReplacePetitionPdfSequence}
                 pdfPreviewUrl={pdfPreviewUrl}
                 showModal={showModal}
-              showRemovePdfButton={showRemovePdfButton}
-            />
-          )}
+                showRemovePdfButton={showRemovePdfButton}
+              />
+            )}
         </div>
 
         {scanBatchPreviewerHelper.uploadMode === 'scan' &&

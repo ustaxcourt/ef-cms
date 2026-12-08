@@ -16,66 +16,69 @@ export const removePdfFromCaseAction = ({
 }: ActionProps): {
   caseDetail: Record<string, unknown>;
   documentUploadMode: string;
+  key?: string;
 } => {
   const form = get(state.form);
   const docketEntryId = get(state.docketEntryId);
+  const caseDetailDocketEntries = get(state.caseDetail.docketEntries) || [];
+  let formDocketEntries = form.docketEntries || [];
+
+  const { INITIAL_DOCUMENT_TYPES } = applicationContext.getConstants();
+  const atpFileName = INITIAL_DOCUMENT_TYPES.attachmentToPetition.fileName;
+  const atpEventCode = INITIAL_DOCUMENT_TYPES.attachmentToPetition.eventCode;
+
+  let isAttachmentToPetition = false;
+  let clearedFileKey: string | undefined;
 
   if (docketEntryId) {
-    const docketEntries = form.docketEntries || [];
-    const matchingEntry = docketEntries.find(
+    const matchingEntry = formDocketEntries.find(
       document => document.docketEntryId === docketEntryId,
     );
 
     if (matchingEntry) {
-      const fileKey = getInitialFilingFileKey({
-        applicationContext,
-        caseDetailDocketEntries: get(state.caseDetail.docketEntries),
-        documentType: docketEntryId,
-        formDocketEntries: docketEntries,
-      });
-      const atpFileName =
-        applicationContext.getConstants().INITIAL_DOCUMENT_TYPES
-          .attachmentToPetition.fileName;
-      const isAttachmentToPetition =
-        matchingEntry.eventCode ===
-        applicationContext.getConstants().INITIAL_DOCUMENT_TYPES
-          .attachmentToPetition.eventCode;
-
-      store.set(
-        state.form.docketEntries,
-        docketEntries.filter(
-          document => document.docketEntryId !== docketEntryId,
-        ),
+      isAttachmentToPetition = matchingEntry.eventCode === atpEventCode;
+      formDocketEntries = formDocketEntries.filter(
+        document => document.docketEntryId !== docketEntryId,
       );
-
-      if (fileKey) {
-        store.unset(state.form[fileKey]);
-      }
-
-      if (isAttachmentToPetition) {
-        store.unset(state.form[atpFileName]);
-        store.unset(state.form[`${atpFileName}Size`]);
-      }
+      store.set(state.form.docketEntries, formDocketEntries);
+    } else {
+      isAttachmentToPetition = [
+        ...formDocketEntries,
+        ...caseDetailDocketEntries,
+      ].some(
+        entry =>
+          entry.docketEntryId === docketEntryId &&
+          entry.eventCode === atpEventCode,
+      );
     }
-  } else {
-    const fileKeyToRemove = get(
-      state.currentViewMetadata.documentSelectedForPreview,
-    );
+  }
 
-    if (fileKeyToRemove && typeof fileKeyToRemove === 'string') {
-      const fileKey = getInitialFilingFileKey({
-        applicationContext,
-        caseDetailDocketEntries: get(state.caseDetail.docketEntries),
-        documentType: fileKeyToRemove,
-        formDocketEntries: form.docketEntries,
-      });
+  const documentTypeForRemoval =
+    docketEntryId || get(state.currentViewMetadata.documentSelectedForPreview);
 
+  if (documentTypeForRemoval && typeof documentTypeForRemoval === 'string') {
+    const fileKey = getInitialFilingFileKey({
+      applicationContext,
+      caseDetailDocketEntries,
+      documentType: documentTypeForRemoval,
+      formDocketEntries,
+    });
+
+    if (fileKey) {
       store.unset(state.form[fileKey]);
+      store.unset(state.form[`${fileKey}Size`]);
+      clearedFileKey = fileKey;
+    }
+
+    if (isAttachmentToPetition) {
+      store.unset(state.form[atpFileName]);
+      store.unset(state.form[`${atpFileName}Size`]);
     }
   }
 
   return {
     caseDetail: get(state.form),
     documentUploadMode: 'scan',
+    key: clearedFileKey,
   };
 };

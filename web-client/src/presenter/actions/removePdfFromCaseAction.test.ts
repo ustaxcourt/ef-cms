@@ -62,14 +62,51 @@ describe('removePdfFromCaseAction', () => {
             },
           ],
           stinFile: { name: 'replacement' },
+          stinFileSize: 2,
         },
       },
     });
 
     expect(state.form.docketEntries).toEqual([]);
     expect(state.form.stinFile).toBeUndefined();
+    expect(state.form.stinFileSize).toBeUndefined();
   });
 
+  it('should clear a re-uploaded initial filing file when docketEntryId is set but the form docket entry was already removed', async () => {
+    const { INITIAL_DOCUMENT_TYPES } = applicationContext.getConstants();
+    const { output, state } = await runAction(removePdfFromCaseAction, {
+      modules: {
+        presenter,
+      },
+      state: {
+        caseDetail: {
+          docketEntries: [
+            {
+              docketEntryId: mockDocketEntryId,
+              eventCode:
+                INITIAL_DOCUMENT_TYPES.requestForPlaceOfTrial.eventCode,
+            },
+          ],
+        },
+        currentViewMetadata: {
+          documentSelectedForPreview: mockDocketEntryId,
+        },
+        docketEntryId: mockDocketEntryId,
+        form: {
+          docketEntries: [],
+          requestForPlaceOfTrialFile: { name: 'replacement-rqt' },
+          requestForPlaceOfTrialFileSize: 3,
+        },
+      },
+    });
+
+    expect(state.form.docketEntries).toEqual([]);
+    expect(state.form.requestForPlaceOfTrialFile).toBeUndefined();
+    expect(state.form.requestForPlaceOfTrialFileSize).toBeUndefined();
+    expect(output.key).toEqual(
+      INITIAL_DOCUMENT_TYPES.requestForPlaceOfTrial.fileName,
+    );
+  });
   it('should clear a replacement file keyed by docket entry id for an attachment to petition', async () => {
     const { INITIAL_DOCUMENT_TYPES } = applicationContext.getConstants();
     const { state } = await runAction(removePdfFromCaseAction, {
