@@ -9,48 +9,34 @@ module "update_pending_petition_payments_lambda" {
   memory_size    = "3008"
 }
 
-# EventBridge Scheduler (unlike an EventBridge rule) evaluates the expression in
-# a named time zone, so a daily run stays at the same local time across
-# daylight saving changes and both colors run at the same moment.
-resource "aws_scheduler_schedule" "update_pending_petition_payments" {
-  name                         = "update_pending_petition_payments_${var.environment}_${var.current_color}"
-  description                  = "Updates pending pay.gov petition payment statuses"
-  schedule_expression          = var.update_pending_petition_payments_schedule
-  schedule_expression_timezone = var.update_pending_petition_payments_schedule_timezone
-
-  flexible_time_window {
-    mode = "OFF"
-  }
-
-  target {
-    arn      = module.update_pending_petition_payments_lambda.arn
-    role_arn = aws_iam_role.update_pending_petition_payments_scheduler.arn
-  }
+# EventBridge rules evaluate cron expressions in UTC. Both colors use the same
+# fixed time, so they stay aligned across color switches.
+resource "aws_cloudwatch_event_rule" "update_pending_petition_payments_rule" {
+  name                = "update_pending_petition_payments_${var.environment}_${var.current_color}"
+  description         = "Updates pending pay.gov petition payment statuses"
+  schedule_expression = var.update_pending_petition_payments_schedule
 }
 
-resource "aws_iam_role" "update_pending_petition_payments_scheduler" {
-  name = "update_pending_petition_payments_scheduler_${var.environment}_${var.current_color}"
-
-  assume_role_policy = jsonencode({
-    Version = "2012-10-17"
-    Statement = [{
-      Effect    = "Allow"
-      Action    = "sts:AssumeRole"
-      Principal = { Service = "scheduler.amazonaws.com" }
-    }]
-  })
+resource "aws_cloudwatch_event_target" "update_pending_petition_payments_target" {
+  rule      = aws_cloudwatch_event_rule.update_pending_petition_payments_rule.name
+  target_id = module.update_pending_petition_payments_lambda.function_name
+  arn       = module.update_pending_petition_payments_lambda.arn
 }
 
-resource "aws_iam_role_policy" "update_pending_petition_payments_scheduler" {
-  name = "invoke_update_pending_petition_payments"
-  role = aws_iam_role.update_pending_petition_payments_scheduler.id
+resource "terraform_data" "update_pending_petition_payments_lambda_last_modified" {
+  input = module.update_pending_petition_payments_lambda.last_modified
+}
 
-  policy = jsonencode({
-    Version = "2012-10-17"
-    Statement = [{
-      Effect   = "Allow"
-      Action   = "lambda:InvokeFunction"
-      Resource = module.update_pending_petition_payments_lambda.arn
-    }]
-  })
+resource "aws_lambda_permission" "allow_cloudwatch_to_call_update_pending_petition_payments" {
+  statement_id  = "AllowExecutionFromCloudWatch_${var.environment}_${var.current_color}"
+  action        = "lambda:InvokeFunction"
+  function_name = module.update_pending_petition_payments_lambda.function_name
+  principal     = "events.amazonaws.com"
+  source_arn    = aws_cloudwatch_event_rule.update_pending_petition_payments_rule.arn
+
+  lifecycle {
+    replace_triggered_by = [
+      terraform_data.update_pending_petition_payments_lambda_last_modified
+    ]
+  }
 }
