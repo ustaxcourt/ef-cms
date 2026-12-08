@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -e
 
-required_version="1.17.2"
+required_version="1.17.3"
 
 tf_version=$(terraform --version)
 tf_version_line=${tf_version%%$'\n'*}
