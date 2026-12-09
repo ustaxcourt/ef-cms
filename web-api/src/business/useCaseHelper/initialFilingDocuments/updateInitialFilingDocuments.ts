@@ -1,11 +1,11 @@
-import { Case } from '../../../../../shared/src/business/entities/cases/Case';
-import { DocketEntry } from '../../../../../shared/src/business/entities/DocketEntry';
+import { Case } from '@shared/business/entities/cases/Case';
+import { DocketEntry } from '@shared/business/entities/DocketEntry';
 import { UnknownAuthUser } from '@shared/business/entities/authUser/AuthUser';
 import { deleteDocketEntry } from '@web-api/persistence/postgres/docketEntries/deleteDocketEntry';
 import {
   INITIAL_DOCUMENT_TYPES,
   INITIAL_DOCUMENT_TYPES_MAP,
-} from '../../../../../shared/src/business/entities/EntityConstants';
+} from '@shared/business/entities/EntityConstants';
 import { omit } from 'lodash';
 
 const addNewInitialFilingToCase = ({
@@ -112,6 +112,53 @@ const isDocketEntryVisibleToUser = ({
   );
 };
 
+const updateAttachmentToPetitionDocuments = async ({
+  applicationContext,
+  authorizedUser,
+  caseEntity,
+  caseToUpdate,
+}) => {
+  const { documentType } = INITIAL_DOCUMENT_TYPES.attachmentToPetition;
+
+  const originalAtps = caseEntity.docketEntries.filter(
+    doc => doc.documentType === documentType,
+  );
+  const currentAtps = caseToUpdate.docketEntries.filter(
+    doc => doc.documentType === documentType,
+  );
+  const currentAtpIds = new Set(currentAtps.map(doc => doc.docketEntryId));
+  const originalAtpIds = new Set(originalAtps.map(doc => doc.docketEntryId));
+
+  for (const originalAtp of originalAtps) {
+    if (
+      !currentAtpIds.has(originalAtp.docketEntryId) &&
+      isDocketEntryVisibleToUser({
+        authorizedUser,
+        caseEntity,
+        docketEntryId: originalAtp.docketEntryId,
+      })
+    ) {
+      await deleteInitialFilingFromCase({
+        applicationContext,
+        caseEntity,
+        originalCaseDocument: originalAtp,
+      });
+    }
+  }
+
+  for (const currentAtp of currentAtps) {
+    if (!originalAtpIds.has(currentAtp.docketEntryId)) {
+      addNewInitialFilingToCase({
+        authorizedUser,
+        caseEntity,
+        currentCaseDocument: currentAtp,
+        documentType,
+        originalCaseDocument: undefined,
+      });
+    }
+  }
+};
+
 /**
  * updateInitialFilingDocuments
  *
@@ -136,6 +183,19 @@ export const updateInitialFilingDocuments = async ({
 
   for (const key of Object.keys(initialDocumentTypesWithoutPetition)) {
     const documentType = INITIAL_DOCUMENT_TYPES_MAP[key];
+
+    if (
+      documentType === INITIAL_DOCUMENT_TYPES.attachmentToPetition.documentType
+    ) {
+      await updateAttachmentToPetitionDocuments({
+        applicationContext,
+        authorizedUser,
+        caseEntity,
+        caseToUpdate,
+      });
+      continue;
+    }
+
     const originalCaseDocument = caseEntity.docketEntries.find(
       doc => doc.documentType === documentType,
     );
