@@ -86,10 +86,5 @@ variable "idp_name" {
 
 variable "update_pending_petition_payments_schedule" {
   type    = string
-  default = "cron(0 12 * * ? *)"
-}
-
-variable "update_pending_petition_payments_schedule_timezone" {
-  type    = string
-  default = "America/New_York"
+  default = "cron(0 17 * * ? *)"
 }
