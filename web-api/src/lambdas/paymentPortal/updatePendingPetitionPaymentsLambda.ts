@@ -4,7 +4,7 @@ import { getSsmParameter } from '@web-api/persistence/ssm/ssmClientService';
 import { updatePendingPetitionPaymentsInteractor } from '@web-api/business/useCases/paymentPortal/updatePendingPetitionPaymentsInteractor';
 
 // Runs on a daily schedule in both colors; only the active color does the work.
-export const handler = async event => {
+export const handler = async (event: Record<string, unknown>) => {
   const response = await genericHandler(
     event,
     async ({ applicationContext }) => {

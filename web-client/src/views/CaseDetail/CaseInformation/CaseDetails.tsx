@@ -56,7 +56,10 @@ export const CaseDetails: React.FC<CaseDetailsProps> = connect(
           </div>
           <div className="grid-col-6">
             <p className="label">Filing fee</p>
-            <p className="pay-gov-id-display margin-bottom-0">
+            <p
+              className="pay-gov-id-display margin-bottom-0"
+              data-testid="filing-fee"
+            >
               {caseDetail.filingFee}
             </p>
           </div>
