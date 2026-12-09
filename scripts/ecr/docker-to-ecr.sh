@@ -7,7 +7,7 @@ export DOCKER_DEFAULT_PLATFORM=linux/amd64
   "AWS_ACCESS_KEY_ID" \
   "AWS_SECRET_ACCESS_KEY"
 
-[[ -z "$DESTINATION_TAG" ]] && DESTINATION_TAG=$(grep 'docker-image:' .circleci/config.yml | awk -F':' '{print $3}')
+[[ -z "$DESTINATION_TAG" ]] && DESTINATION_TAG=$(cat .container-version)
 IMAGE_TAG=$(git rev-parse --short HEAD)
 MANIFEST=$(aws ecr batch-get-image --repository-name ef-cms-us-east-1 --image-ids imageTag="${DESTINATION_TAG}" --region us-east-1 --query 'images[].imageManifest' --output text)
 
