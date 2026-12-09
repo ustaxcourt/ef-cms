@@ -1,3 +1,25 @@
+<details><summary>Dependency Updates - Week of 2026-12-07</summary>
+
+## Local
+
+#### Upgrade NodeJS to `26.15.0`
+
+Node 26 is a new major version, so reinstall dependencies after switching; native modules built for Node 24 will not load.
+
+```bash
+nvm install
+nvm use
+nvm alias default "$(cat .nvmrc)"
+npm ci
+```
+
+#### Deploy Docker container `4.3.108` from dev
+
+```bash
+npm run deploy:ci-image:from dev
+```
+
+</details>
 <details><summary>Dependency Updates - Week of 2026-11-23</summary>
 
 ## Local

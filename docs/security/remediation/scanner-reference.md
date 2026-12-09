@@ -121,7 +121,7 @@ table. Each entry was checked against `staging` on 2026-10-20.
 
 | Where | What it says | What is true |
 | --- | --- | --- |
-| `container-scanning.md`, "Images scanned" | `ef-cms-us-east-1` is the "Production Lambda base image" | It is the CircleCI image. Lambdas run on the AWS-managed `nodejs24.x` runtime. |
+| `container-scanning.md`, "Images scanned" | `ef-cms-us-east-1` is the "Production Lambda base image" | It is the CircleCI image. Lambdas run on the AWS-managed `nodejs26.x` runtime. |
 | `container-scanning.md`, "Images scanned" | The Puppeteer Dockerfile is the "Puppeteer / PDF generation base" | It is only used to build the layer on a developer machine. The deployed layer is built by `build.sh`. |
 | `container-scanning.md`, introduction | SARIF reaches the Security tab only from staging pushes and same-repository PRs | It also comes from scheduled and manual runs (`dawson-upload-sarif`). |
 | `container-scanning.md`, and a comment in `security-containers.yml` | Triage findings into `.trivyignore` | There is no `.trivyignore`, and nothing reads one. Trivy findings are dismissed in the Security tab ([Suppression mechanisms](#suppression-mechanisms)). |

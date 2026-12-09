@@ -84,7 +84,7 @@ jobs:
       security-events: write
     timeout-minutes: 15
     container:
-      image: semgrep/semgrep:1.185.0
+      image: semgrep/semgrep:1.188.0
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -163,7 +163,7 @@ jobs:
           python-version: '3.12'
 
       - name: Install Checkov
-        run: pip install checkov==3.4.5
+        run: pip install checkov==3.4.14
 
       - name: Run Checkov
         run: |
@@ -293,7 +293,7 @@ jobs:
 
       - name: Install shellcheck
         run: |
-          SHELLCHECK_VERSION=0.11.0
+          SHELLCHECK_VERSION=0.12.0
           curl -sSL "https://github.com/koalaman/shellcheck/releases/download/v${SHELLCHECK_VERSION}/shellcheck-v${SHELLCHECK_VERSION}.linux.x86_64.tar.xz" \
             | tar -xJf - -C /tmp
           sudo mv "/tmp/shellcheck-v${SHELLCHECK_VERSION}/shellcheck" /usr/local/bin/shellcheck

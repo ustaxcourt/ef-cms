@@ -4,14 +4,14 @@
   "version": "0.0.2",
   "license": "CC0-1.0",
   "engines": {
-    "node": ">=24.22.1 <25.0.0",
+    "node": ">=26.15.0 <27.0.0",
     "npm": ">=11.19.1 <12.0.0"
   },
   "dependencies": {
-    "@sparticuz/chromium": "153.0.0",
+    "@sparticuz/chromium": "158.0.1",
     "pug": "3.0.4",
-    "puppeteer-core": "25.11.0",
-    "sass": "1.108.2"
+    "puppeteer-core": "25.19.0",
+    "sass": "1.109.0"
   },
   "scripts": {},
   "main": "index.js",
