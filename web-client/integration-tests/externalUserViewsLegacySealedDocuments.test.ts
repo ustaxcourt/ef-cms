@@ -37,7 +37,7 @@ describe('External user views legacy sealed documents', () => {
       where: qb => qb.where('docketNumber', '=', caseDetail.docketNumber),
     });
 
-    await pgUpdateTable({
+    const updatedDocketEntries = await pgUpdateTable({
       table: 'dwDocketEntry',
       values: {
         isLegacy: true,
@@ -45,8 +45,15 @@ describe('External user views legacy sealed documents', () => {
         isSealed: true,
         sealedTo: DOCKET_ENTRY_SEALED_TO_TYPES.EXTERNAL,
       },
-      where: qb => qb.where('docketNumber', '=', caseDetail.docketNumber),
+      where: qb =>
+        qb
+          .where('docketEntryId', '=', legacySealedDocketEntry.docketEntryId)
+          .where('docketNumber', '=', caseDetail.docketNumber),
     });
+
+    expect(updatedDocketEntries.map(entry => entry.docketEntryId)).toEqual([
+      legacySealedDocketEntry.docketEntryId,
+    ]);
 
     const storedCase = await getDbReader(reader =>
       reader
@@ -62,6 +69,7 @@ describe('External user views legacy sealed documents', () => {
       reader
         .selectFrom('dwDocketEntry')
         .where('docketEntryId', '=', legacySealedDocketEntry.docketEntryId)
+        .where('docketNumber', '=', caseDetail.docketNumber)
         .select(['isLegacy', 'isLegacySealed', 'isSealed', 'sealedTo'])
         .executeTakeFirst(),
     );
