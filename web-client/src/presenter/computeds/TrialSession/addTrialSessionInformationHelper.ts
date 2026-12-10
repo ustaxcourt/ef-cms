@@ -42,7 +42,12 @@ export const addTrialSessionInformationHelper = (
     proceedingType === TRIAL_SESSION_PROCEEDING_TYPES.reporting;
   const showReportingOption =
     get(state.user.role) !== ROLES.docketClerk &&
-    !!get(state.featureFlags[ALLOWLIST_FEATURE_FLAGS.REPORTING_CALENDARS.key]);
+    (!!get(
+      state.featureFlags[ALLOWLIST_FEATURE_FLAGS.REPORTING_CALENDARS.key],
+    ) ||
+      (isReportingSession &&
+        get(state.trialSession.proceedingType) ===
+          TRIAL_SESSION_PROCEEDING_TYPES.reporting));
 
   const title = isStandaloneSession
     ? 'Remote Proceeding Information'
