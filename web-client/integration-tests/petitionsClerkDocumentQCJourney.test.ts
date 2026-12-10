@@ -1,54 +1,87 @@
 import {
-  loginAs,
+  getFormattedDocumentQCMyInbox,
+  getFormattedDocumentQCSectionInbox,
+  loginAsOperation,
   refreshElasticsearchIndex,
   setupTest,
   uploadPetition,
+  waitForCondition,
 } from './helpers';
-import { petitionsClerkBulkAssignsCases } from './journey/petitionsClerkBulkAssignsCases';
-import { petitionsClerkGetsMyDocumentQCInboxCount } from './journey/petitionsClerkGetsMyDocumentQCInboxCount';
-import { petitionsClerkGetsSectionDocumentQCInboxCount } from './journey/petitionsClerkGetsSectionDocumentQCInboxCount';
-import { petitionsClerkVerifiesAssignedWorkItem } from './journey/petitionsClerkVerifiesAssignedWorkItem';
-import { petitionsClerkViewsMyDocumentQC } from './journey/petitionsClerkViewsMyDocumentQC';
-import { petitionsClerkViewsSectionDocumentQC } from './journey/petitionsClerkViewsSectionDocumentQC';
-import { TAssociatedCase } from '@shared/business/useCases/getCasesForUserInteractor';
 
 describe('Petitions Clerk Document QC Journey', () => {
   const cerebralTest = setupTest();
-
-  const createdCases: TAssociatedCase[] = [];
   const caseCreationCount = 3;
 
   afterAll(() => {
     cerebralTest.closeSocket();
   });
 
-  loginAs(cerebralTest, 'petitionsclerk@example.com');
-  petitionsClerkViewsSectionDocumentQC(cerebralTest, true);
-  petitionsClerkViewsMyDocumentQC(cerebralTest, true);
+  it('creates and assigns only its own petition work items', async () => {
+    await loginAsOperation(cerebralTest, 'petitioner@example.com');
 
-  loginAs(cerebralTest, 'petitioner@example.com');
-
-  // Create multiple cases for testing
-  for (let i = 0; i < caseCreationCount; i++) {
-    it(`create case ${i + 1}`, async () => {
+    const docketNumbers: string[] = [];
+    for (let index = 0; index < caseCreationCount; index += 1) {
       const caseDetail = await uploadPetition(cerebralTest);
-      expect(caseDetail.docketNumber).toBeDefined();
-      createdCases.push(caseDetail);
+      if (!caseDetail.docketNumber) {
+        throw new Error('Petition upload did not return a docket number');
+      }
+      docketNumbers.push(caseDetail.docketNumber);
+    }
+
+    await loginAsOperation(cerebralTest, 'petitionsclerk@example.com');
+    await waitForCondition({
+      booleanExpressionCondition: async (): Promise<boolean> => {
+        await refreshElasticsearchIndex();
+        const sectionInbox =
+          await getFormattedDocumentQCSectionInbox(cerebralTest);
+        return docketNumbers.every(docketNumber =>
+          sectionInbox.some(workItem => workItem.docketNumber === docketNumber),
+        );
+      },
+      maxWait: 120000,
     });
-  }
 
-  it('refresh elasticsearch index', async () => {
-    await refreshElasticsearchIndex();
-  });
+    const sectionInbox = await getFormattedDocumentQCSectionInbox(cerebralTest);
+    const ownWorkItems = sectionInbox.filter(workItem =>
+      docketNumbers.includes(workItem.docketNumber),
+    );
+    expect(ownWorkItems).toHaveLength(caseCreationCount);
 
-  loginAs(cerebralTest, 'petitionsclerk@example.com');
-  petitionsClerkViewsSectionDocumentQC(cerebralTest);
-  petitionsClerkGetsSectionDocumentQCInboxCount(
-    cerebralTest,
-    caseCreationCount,
-  );
-  petitionsClerkBulkAssignsCases(cerebralTest, createdCases);
-  petitionsClerkViewsMyDocumentQC(cerebralTest);
-  petitionsClerkGetsMyDocumentQCInboxCount(cerebralTest, caseCreationCount);
-  petitionsClerkVerifiesAssignedWorkItem(cerebralTest, createdCases);
+    const currentUserId = cerebralTest.getState('user.userId');
+    const selectedWorkItems = ownWorkItems.map(workItem => ({
+      workItemId: workItem.workItemId,
+    }));
+    cerebralTest.setState('assigneeId', currentUserId);
+    cerebralTest.setState('assigneeName', 'Petitions Clerk1');
+    cerebralTest.setState('selectedWorkItems', selectedWorkItems);
+
+    const result = await cerebralTest.runSequence(
+      'assignSelectedWorkItemsSequence',
+    );
+    for (const { workItemId } of selectedWorkItems) {
+      const workItem = result.state.workQueue.find(
+        item => item.workItemId === workItemId,
+      );
+      expect(workItem?.assigneeId).toBe(currentUserId);
+    }
+
+    await waitForCondition({
+      booleanExpressionCondition: async (): Promise<boolean> => {
+        const myInbox = await getFormattedDocumentQCMyInbox(cerebralTest);
+        return docketNumbers.every(docketNumber =>
+          myInbox.some(item => item.docketNumber === docketNumber),
+        );
+      },
+      maxWait: 30000,
+    });
+
+    const myInbox = await getFormattedDocumentQCMyInbox(cerebralTest);
+    const assignedItems = myInbox.filter(item =>
+      docketNumbers.includes(item.docketNumber),
+    );
+    expect(assignedItems).toHaveLength(caseCreationCount);
+    expect(assignedItems.every(item => item.assigneeId === currentUserId)).toBe(
+      true,
+    );
+  }, 180000);
 });

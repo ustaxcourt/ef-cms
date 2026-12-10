@@ -3,9 +3,9 @@ import { createFreshScheduledConsolidatedStatusReportCase } from '../../../suppo
 import { loginAsColvin } from 'cypress/helpers/authentication/login-as-helpers';
 
 describe('status report order on consolidated cases', () => {
-  const today = formatNow(FORMATS.MMDDYYYY);
-
   it('should verify when case is a lead consolidated with all cases is stricken from trial session and jurisdiction is restored', () => {
+    const today = formatNow(FORMATS.MMDDYYYY);
+
     createFreshScheduledConsolidatedStatusReportCase(1).then(
       ({ leadDocketNumber }) => {
         judgeCreatesStatusReportOrder(today, leadDocketNumber);
