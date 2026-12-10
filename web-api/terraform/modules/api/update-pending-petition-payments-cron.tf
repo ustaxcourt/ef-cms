@@ -9,12 +9,18 @@ module "update_pending_petition_payments_lambda" {
   memory_size    = "3008"
 }
 
-# EventBridge rules evaluate cron expressions in UTC. Both colors use the same
-# fixed time, so they stay aligned across color switches.
+# EventBridge rules evaluate cron expressions in UTC. The variable only sets the
+# schedule when the rule is created; after that, change it in the AWS console
+# (EventBridge > Rules) on both the blue and green rules. Deploys keep the
+# console value.
 resource "aws_cloudwatch_event_rule" "update_pending_petition_payments_rule" {
   name                = "update_pending_petition_payments_${var.environment}_${var.current_color}"
   description         = "Updates pending pay.gov petition payment statuses"
   schedule_expression = var.update_pending_petition_payments_schedule
+
+  lifecycle {
+    ignore_changes = [schedule_expression]
+  }
 }
 
 resource "aws_cloudwatch_event_target" "update_pending_petition_payments_target" {
