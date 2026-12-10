@@ -695,7 +695,7 @@ describe('DocketEntry isPublic', () => {
             },
           );
           it.each(PUBLIC_SUPPORTING_EVENT_CODES_FOR_MOTIONS)(
-            `should return false for briefs or memoranda in support of a motion filed by a ${role} after the motion`,
+            `should return true for briefs or memoranda in support of a motion filed by a ${role} after the motion`,
             supportingEventCode => {
               const isPublic = DocketEntry.isPublic(
                 {
@@ -716,7 +716,7 @@ describe('DocketEntry isPublic', () => {
                 },
               );
 
-              expect(isPublic).toBe(false);
+              expect(isPublic).toBe(true);
             },
           );
           it.each(NON_PUBLIC_SAME_FILING_MOTION_SUPPORTING_EVENT_CODES)(

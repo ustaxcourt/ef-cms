@@ -56,7 +56,9 @@ describe('DocketEntry isPublic - motion response visibility', () => {
         )
         .map(event => event.eventCode)
         .filter(
-          eventCode => !PUBLIC_MOTION_RESPONSE_EVENT_CODES.includes(eventCode),
+          eventCode =>
+            !PUBLIC_MOTION_RESPONSE_EVENT_CODES.includes(eventCode) &&
+            !PUBLIC_SUPPORTING_EVENT_CODES_FOR_MOTIONS.includes(eventCode),
         ),
     ),
   ];
@@ -310,7 +312,7 @@ describe('DocketEntry isPublic - motion response visibility', () => {
               filingDate: laterFilingDate,
             });
 
-            expect(isPublic(support, [motion, response, support])).toBe(false);
+            expect(isPublic(support, [motion, response, support])).toBe(true);
           });
 
           it('should return false when filed before the policy date', () => {
