@@ -3,9 +3,18 @@ import { getDawsonLogger } from '@web-api/utilities/logger/getDawsonLogger';
 import { getSsmParameter } from '@web-api/persistence/ssm/ssmClientService';
 import { updatePendingPetitionPaymentsInteractor } from '@web-api/business/useCases/paymentPortal/updatePendingPetitionPaymentsInteractor';
 
+// The response genericHandler builds from the job's counts.
+type UpdatePendingPetitionPaymentsResponse = {
+  body: string;
+  headers: Record<string, string>;
+  statusCode: number | string;
+};
+
 // Runs on a daily schedule in both colors; only the active color does the work.
-export const handler = async (event: Record<string, unknown>) => {
-  const response = await genericHandler(
+export const handler = async (
+  event: Record<string, unknown>,
+): Promise<UpdatePendingPetitionPaymentsResponse> => {
+  const response: UpdatePendingPetitionPaymentsResponse = await genericHandler(
     event,
     async ({ applicationContext }) => {
       const activeColor = await getSsmParameter({
