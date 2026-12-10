@@ -212,6 +212,17 @@ export const updateTrialSession = async (
     ...editableFields,
   });
 
+  if (
+    authorizedUser.role === ROLES.docketClerk &&
+    (currentTrialSession.proceedingType ===
+      TRIAL_SESSION_PROCEEDING_TYPES.reporting ||
+      updatedTrialSessionEntity.isReporting())
+  ) {
+    throw new UnauthorizedError(
+      'Docket clerks cannot edit Reporting sessions.',
+    );
+  }
+
   updatedTrialSessionEntity.validate();
   const isChangingToOrFromReporting =
     updatedTrialSessionEntity.isReporting() !==

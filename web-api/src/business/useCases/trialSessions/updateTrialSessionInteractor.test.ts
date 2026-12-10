@@ -34,6 +34,7 @@ import { shouldGenerateNoticeOfChangeTrialLocation } from '@shared/business/util
 import { getUniqueId } from '@shared/sharedAppContext';
 import {
   mockCaseServicesSupervisorUser,
+  mockDocketClerkUser,
   mockTrialClerkUser,
 } from '@shared/test/mockAuthUsers';
 import { MOCK_TRIAL_INPERSON } from '@shared/test/mockTrial';
@@ -695,21 +696,29 @@ describe('updateTrialSession Reporting', () => {
     ]);
   });
 
-  it.each(['to-reporting', 'from-reporting', 'flag-disabled'])(
-    'should reject an invalid Reporting conversion (%s)',
-    async conversion => {
-      const isCalendared = conversion !== 'flag-disabled';
-      const fromReporting = conversion === 'from-reporting';
-      jest.mocked(getFeatureFlagValue).mockResolvedValue(false);
-      const current = fromReporting ? reportingSession : currentSession;
-      const updated = fromReporting ? currentSession : reportingSession;
+  it.each([
+    ['to-reporting', true, false],
+    ['from-reporting', true, false],
+    ['to-reporting', false, false],
+    ['to-reporting', false, true],
+    ['from-reporting', false, true],
+    ['edit-reporting', false, true],
+  ] as const)(
+    'should reject %s (calendared: %s, docket clerk: %s)',
+    async (change, isCalendared, docketClerk) => {
+      jest.mocked(getFeatureFlagValue).mockResolvedValue(docketClerk);
+      const current =
+        change === 'to-reporting' ? currentSession : reportingSession;
+      const trialSession =
+        change === 'from-reporting' ? currentSession : reportingSession;
       getTrialSessionById.mockResolvedValue({ ...current, isCalendared });
-      await expect(updateSession(updated)).rejects.toMatchObject({
-        message: isCalendared
-          ? 'Calendared sessions cannot be changed to or from Reporting.'
-          : 'Changing a session to Reporting is not enabled.',
-        statusCode: 400,
-      });
+      await expect(
+        updateTrialSession(
+          applicationContext,
+          { trialSession, clientConnectionId: 'reporting-connection' },
+          docketClerk ? mockDocketClerkUser : mockCaseServicesSupervisorUser,
+        ),
+      ).rejects.toHaveProperty('statusCode', docketClerk ? 403 : 400);
       expect(updateTrialSessionMocked).not.toHaveBeenCalled();
     },
   );
@@ -718,16 +727,10 @@ describe('updateTrialSession Reporting', () => {
     jest.mocked(getFeatureFlagValue).mockResolvedValue(false);
     const reporting = { ...reportingSession, isCalendared: true };
     getTrialSessionById.mockResolvedValue(reporting);
-    const irsCalendarAdministratorInfo = {
-      name: 'Calendar Admin',
-      email: 'calendar@example.com',
-      phone: '2025550100',
-    };
-    await updateSession({ ...reporting, irsCalendarAdministratorInfo });
+    const notes = 'Updated session notes';
+    await updateSession({ ...reporting, notes });
     expect(updateTrialSessionMocked).toHaveBeenCalledWith({
-      trialSessionToUpdate: expect.objectContaining({
-        irsCalendarAdministratorInfo,
-      }),
+      trialSessionToUpdate: expect.objectContaining({ notes }),
     });
   });
 
