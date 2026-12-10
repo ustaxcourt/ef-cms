@@ -9,7 +9,11 @@ import {
 } from '@shared/business/entities/EntityConstants';
 import { applicationContext } from '@shared/business/test/createTestApplicationContext';
 import { createTrialSessionInteractor } from './createTrialSessionInteractor';
-import { mockDocketClerkUser, mockJudgeUser } from '@shared/test/mockAuthUsers';
+import {
+  mockCaseServicesSupervisorUser,
+  mockDocketClerkUser,
+  mockJudgeUser,
+} from '@shared/test/mockAuthUsers';
 
 const MOCK_TRIAL = {
   ...MOCK_TRIAL_REGULAR,
@@ -33,7 +37,7 @@ describe('createTrialSessionInteractor', () => {
             isCalendared: true,
           },
         },
-        mockDocketClerkUser,
+        mockCaseServicesSupervisorUser,
       ),
     ).rejects.toMatchObject({
       message: 'Reporting sessions must be created without a calendar.',
@@ -62,7 +66,7 @@ describe('createTrialSessionInteractor', () => {
       const result = createTrialSessionInteractor(
         applicationContext,
         { trialSession },
-        mockDocketClerkUser,
+        mockCaseServicesSupervisorUser,
       );
       await expect(result).rejects.toMatchObject({
         message: 'Reporting session creation is not enabled.',
@@ -74,7 +78,7 @@ describe('createTrialSessionInteractor', () => {
     },
   );
 
-  it('should create an uncalendared Reporting session when enabled', async () => {
+  it('should create Reporting sessions only for authorized roles when enabled', async () => {
     jest
       .mocked(getFeatureFlagValues)
       .mockResolvedValue([
@@ -91,6 +95,16 @@ describe('createTrialSessionInteractor', () => {
         applicationContext,
         { trialSession },
         mockDocketClerkUser,
+      ),
+    ).rejects.toMatchObject({ statusCode: 403 });
+    expect(
+      applicationContext.getUseCaseHelpers().createTrialSessionAndWorkingCopy,
+    ).not.toHaveBeenCalled();
+    await expect(
+      createTrialSessionInteractor(
+        applicationContext,
+        { trialSession },
+        mockCaseServicesSupervisorUser,
       ),
     ).resolves.toMatchObject({
       proceedingType: 'Reporting',
