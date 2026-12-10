@@ -14,9 +14,12 @@ import {
 } from '../../../../helpers/authentication/login-as-helpers';
 import { createTestPaperCase } from '../../../../helpers/fileAPetition/create-test-paper-case';
 import { goToCase } from '../../../../helpers/caseDetail/go-to-case';
+import { getCurrentDateTimeInMillis } from '@shared/business/utilities/DateHandler';
 
-describe('Message Count', () => {
-  it("should display the message count on the Chamber's dashboard", () => {
+describe('Chambers dashboard', () => {
+  it("should display recent messages and the assigned judge on the Chamber's dashboard", () => {
+    const subject = `Chambers dashboard ${getCurrentDateTimeInMillis()}`;
+
     createTestPaperCase().then(({ docketNumber }) => {
       loginAsDocketClerk();
       goToCase(docketNumber);
@@ -24,7 +27,7 @@ describe('Message Count', () => {
       selectSection('Chambers');
       selectChambers('colvinsChambers');
       selectRecipient("Test Colvin's Chambers");
-      enterSubject();
+      enterSubject(subject);
       fillOutMessageField();
       sendMessage();
 
@@ -32,6 +35,15 @@ describe('Message Count', () => {
         loginAsColvinChambers();
         return assertExists('[data-testid="header-message-count"]');
       });
+
+      cy.contains('[data-testid="message-header-link"]', subject).should(
+        'be.visible',
+      );
+      cy.get('[data-testid="view-all-trial-sessions-button"]').should(
+        'have.attr',
+        'href',
+        '/trial-sessions?judgeId=dabbad00-18d0-43ec-bafb-654e83405416',
+      );
     });
   });
 });
