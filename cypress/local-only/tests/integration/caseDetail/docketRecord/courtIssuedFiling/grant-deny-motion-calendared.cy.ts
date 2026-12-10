@@ -28,6 +28,10 @@ describe('Grant/Deny Motion calendared case (T13536)', () => {
           documentType: GRANT_DENY_MOTION_TYPE,
         });
 
+        // Paper service completes asynchronously, so wait for the motion to reach the docket.
+        cy.get('[data-testid="tab-docket-record"]').click();
+        cy.contains(GRANT_DENY_MOTION_TYPE).should('be.visible');
+
         cy.get('[data-testid="tab-case-information"]').click();
         cy.get('[data-testid="add-to-trial-session-btn"]').click();
         cy.get('[data-testid="all-locations-option"]').click({ force: true });
