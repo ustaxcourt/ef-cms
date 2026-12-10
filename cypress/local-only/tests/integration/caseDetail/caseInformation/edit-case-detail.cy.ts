@@ -6,12 +6,14 @@ import {
   getCaseTitleContaining,
   getEditCaseCaptionButton,
 } from '../../../../support/pages/case-detail';
-import { createAndServePaperPetition } from 'cypress/helpers/fileAPetition/create-and-serve-paper-petition';
+import { createTestPaperCase } from 'cypress/helpers/fileAPetition/create-test-paper-case';
+import { updateCaseStatus } from 'cypress/helpers/caseDetail/caseInformation/update-case-status';
 import {
   CASE_STATUS_TYPES,
   CASE_TYPES_MAP,
   PENALTY_TYPES,
 } from '@shared/business/entities/EntityConstants';
+import type { CaseType } from '@shared/business/entities/EntityConstants';
 import { RawStatistic } from '@shared/business/entities/Statistic';
 import { Penalty } from '@shared/business/entities/Penalty';
 import {
@@ -133,18 +135,38 @@ const sortDeficiencyStatistics = (docketNumber: string): RawStatistic[] => {
 };
 
 const createFreshCaseAndOpenAsDocketClerk = (): Cypress.Chainable<string> => {
-  return createAndServePaperPetition({ yearReceived: '1950' }).then(
-    ({ docketNumber }) => {
-      loginAsDocketClerk();
-      cy.visit(`/case-detail/${docketNumber}`);
-      cy.get('[data-testid="docket-number-header"]').should(
-        'contain',
-        docketNumber,
-      );
+  return createTestPaperCase({
+    includeInitialCaseStatusHistory: true,
+  }).then(({ docketNumber }) => {
+    loginAsDocketClerk();
+    cy.visit(`/case-detail/${docketNumber}`);
+    cy.get('[data-testid="docket-number-header"]').should(
+      'contain',
+      docketNumber,
+    );
 
-      return cy.wrap(docketNumber);
-    },
-  );
+    return cy.wrap(docketNumber);
+  });
+};
+
+const createFreshOldCaseAndOpenAsDocketClerk = (
+  caseType?: CaseType,
+): Cypress.Chainable<string> => {
+  return createTestPaperCase({
+    caseType,
+    hasVerifiedIrsNotice: false,
+    includeStatistics: false,
+    yearReceived: '1950',
+  }).then(({ docketNumber }) => {
+    loginAsDocketClerk();
+    cy.visit(`/case-detail/${docketNumber}`);
+    cy.get('[data-testid="docket-number-header"]').should(
+      'contain',
+      docketNumber,
+    );
+
+    return cy.wrap(docketNumber);
+  });
 };
 
 const addDeficiencyStatistics = (docketNumber: string): void => {
@@ -205,15 +227,10 @@ const addDeficiencyStatistics = (docketNumber: string): void => {
 
 const createFreshDeficiencyCaseWithStatistics =
   (): Cypress.Chainable<string> => {
-    return createFreshCaseAndOpenAsDocketClerk().then(docketNumber => {
+    return createFreshOldCaseAndOpenAsDocketClerk(
+      CASE_TYPES_MAP.deficiency,
+    ).then(docketNumber => {
       getCaseDetailTab('case-information').click();
-      cy.get('[data-testid="edit-case-details-button"]').click();
-      cy.get('[data-testid="case-type-select"]').select(
-        CASE_TYPES_MAP.deficiency,
-      );
-      getButton('Save').click();
-      cy.contains('p', CASE_TYPES_MAP.deficiency);
-
       cy.get('[data-testid="case-statistics-tab"]').click();
       addDeficiencyStatistics(docketNumber);
 
@@ -246,6 +263,26 @@ describe('View/Edit case detail', () => {
     });
   });
 
+  it('should change a fresh case to General Docket - Ready for Trial and record the status history', () => {
+    createFreshCaseAndOpenAsDocketClerk().then(() => {
+      updateCaseStatus(CASE_STATUS_TYPES.generalDocketReadyForTrial);
+
+      cy.get('[data-testid="case-status"]').should(
+        'have.text',
+        CASE_STATUS_TYPES.generalDocketReadyForTrial,
+      );
+      getCaseDetailTab('case-information').click();
+      cy.get('[data-testid="case-status-history-tab"]').click();
+      cy.get('[data-testid="case-status-history-container"]')
+        .find('tbody tr')
+        .should('have.length', 3)
+        .last()
+        .find('td')
+        .eq(1)
+        .should('have.text', CASE_STATUS_TYPES.generalDocketReadyForTrial);
+    });
+  });
+
   it('should change the title of the case', () => {
     createFreshCaseAndOpenAsDocketClerk().then(() => {
       getCaseDetailTab('case-information').click();
@@ -259,7 +296,7 @@ describe('View/Edit case detail', () => {
   });
 
   it('should change type of case (to deficiency)', () => {
-    createFreshCaseAndOpenAsDocketClerk().then(() => {
+    createFreshOldCaseAndOpenAsDocketClerk().then(() => {
       getCaseDetailTab('case-information').click();
       cy.get('[data-testid="edit-case-details-button"]').click();
       cy.get('[data-testid="case-type-select"]').select(

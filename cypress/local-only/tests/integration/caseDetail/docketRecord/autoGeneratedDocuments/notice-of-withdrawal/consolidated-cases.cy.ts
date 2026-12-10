@@ -14,7 +14,7 @@ import { petitionsClerkAddsRespondentToCase } from 'cypress/helpers/caseDetail/c
 import { selectDocumentType } from 'cypress/helpers/caseDetail/select-document-type';
 import { createAndServeConsolidatedGroup } from 'cypress/helpers/fileAPetition/create-consolidated-case-group';
 import { calendarTrialSession } from 'cypress/helpers/trialSession/calendar-trial-session';
-import { createTrialSession } from 'cypress/helpers/trialSession/create-trial-session';
+import { createTestTrialSession as createTrialSession } from 'cypress/helpers/trialSession/create-test-trial-session';
 import { scheduleTrialSession } from 'cypress/helpers/trialSession/schedule-trial-session';
 import { updateTrialSessionStartDate } from 'cypress/helpers/trialSession/update-trial-session-start-date';
 

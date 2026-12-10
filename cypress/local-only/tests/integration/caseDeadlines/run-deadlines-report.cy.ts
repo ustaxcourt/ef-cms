@@ -9,11 +9,10 @@ import {
   loginAsDocketClerk,
   loginAsPetitionsClerk1,
 } from 'cypress/helpers/authentication/login-as-helpers';
-import { updateCaseStatus } from 'cypress/helpers/caseDetail/caseInformation/update-case-status';
 import { goToCase } from 'cypress/helpers/caseDetail/go-to-case';
-import { createAndServePaperPetition } from 'cypress/helpers/fileAPetition/create-and-serve-paper-petition';
+import { createTestPaperCase } from 'cypress/helpers/fileAPetition/create-test-paper-case';
 import { calendarTrialSession } from 'cypress/helpers/trialSession/calendar-trial-session';
-import { createTrialSession } from 'cypress/helpers/trialSession/create-trial-session';
+import { createTestTrialSession as createTrialSession } from 'cypress/helpers/trialSession/create-test-trial-session';
 import { scheduleTrialSession } from 'cypress/helpers/trialSession/schedule-trial-session';
 
 describe('user runs a case deadlines report', () => {
@@ -77,10 +76,12 @@ const setupCaseDeadlineReportFixture = ({
   loginAsPetitionsClerk1();
 
   return createTrialSession({ judge }).then(({ trialSessionId }) => {
-    return createAndServePaperPetition().then(({ docketNumber }) => {
+    return createTestPaperCase({
+      caseStatus: CASE_STATUS_TYPES.generalDocketReadyForTrial,
+      includeApwDocument: false,
+    }).then(({ docketNumber }) => {
       loginAsDocketClerk();
       goToCase(docketNumber);
-      updateCaseStatus(CASE_STATUS_TYPES.generalDocketReadyForTrial);
       calendarTrialSession(trialSessionId);
       scheduleTrialSession(docketNumber, trialSessionId);
 

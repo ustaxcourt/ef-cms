@@ -2,6 +2,8 @@ import { defineConfig } from 'cypress';
 import { getExposedCypressEnv } from './cypress/helpers/env/exposedCypressEnv';
 import { toggleFeatureFlag } from './cypress/helpers/cypressTasks/postgres/featureFlagsCypress';
 import { assertCorrectNetworkData } from './cypress/helpers/cypressTasks/network/assertCorrectNetworkData';
+import { createCypressTestCaseGroup } from './cypress/helpers/cypressTasks/postgres/testCaseFixtures';
+import type { CypressTestCaseGroupOptions } from './cypress/helpers/cypressTasks/postgres/testCaseFixtures';
 import fs from 'fs';
 import path from 'path';
 
@@ -13,6 +15,9 @@ export default defineConfig({
       on('task', {
         assertCorrectNetworkData(payloads) {
           return assertCorrectNetworkData(payloads);
+        },
+        createCypressTestCaseGroup(args: CypressTestCaseGroupOptions) {
+          return createCypressTestCaseGroup(args);
         },
         modifyDeployedDateTextFile(deployedDate) {
           fs.writeFileSync(

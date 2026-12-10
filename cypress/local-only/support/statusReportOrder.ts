@@ -1,71 +1,68 @@
-import { CASE_STATUS_TYPES } from '../../../shared/src/business/entities/EntityConstants';
 import {
   FORMATS,
   formatNow,
 } from '../../../shared/src/business/utilities/DateHandler';
 import { createStatusReport } from '../../helpers/caseDetail/docketRecord/courtIssuedFiling/create-status-report-order';
 import { sendMessageOnCase } from '../../helpers/messages/send-message-on-case';
-import { createAndServeConsolidatedGroup } from '../../helpers/fileAPetition/create-consolidated-case-group';
-import { createAndServePaperPetition } from '../../helpers/fileAPetition/create-and-serve-paper-petition';
-import { loginAsPetitionsClerk1 } from '../../helpers/authentication/login-as-helpers';
-import { calendarTrialSession } from '../../helpers/trialSession/calendar-trial-session';
-import { createTrialSession } from '../../helpers/trialSession/create-trial-session';
-import { scheduleTrialSession } from '../../helpers/trialSession/schedule-trial-session';
-import { updateCaseStatus } from '../../helpers/caseDetail/caseInformation/update-case-status';
+import { createTestCaseGroup } from '../../helpers/fileAPetition/create-test-case-group';
 
-export const createFreshStatusReportCase = (): Cypress.Chainable<string> => {
-  return createAndServePaperPetition().then(({ docketNumber }) => {
-    createStatusReport(docketNumber);
-    return cy.wrap(docketNumber);
+export const createFreshStatusReportCase = (
+  trialSessionId?: string,
+): Cypress.Chainable<string> => {
+  return createTestCaseGroup({ numberOfMemberCases: 0, trialSessionId }).then(
+    ({ leadDocketNumber }) => {
+      const docketNumber = leadDocketNumber;
+      createStatusReport(docketNumber);
+      return cy.wrap(docketNumber);
+    },
+  );
+};
+
+export const createFreshStatusReportCaseWithMessage = (
+  trialSessionId?: string,
+): Cypress.Chainable<string> => {
+  return createFreshStatusReportCase(trialSessionId).then(docketNumber => {
+    cy.visit(`/case-detail/${docketNumber}`);
+    cy.get('[data-testid="tab-document-view"]').click();
+
+    return getStatusReportDocketEntry().then(({ docketEntryId }) => {
+      sendMessageOnCase({
+        attachmentDocumentIds: [docketEntryId],
+        docketNumber,
+        subject: 'Status Report',
+        to: {
+          section: 'Chambers',
+          chambers: 'colvinsChambers',
+          recipient: 'Judge Colvin',
+        },
+      });
+      return cy.wrap(docketNumber);
+    });
   });
 };
 
-export const createFreshStatusReportCaseWithMessage =
-  (): Cypress.Chainable<string> => {
-    return createFreshStatusReportCase().then(docketNumber => {
-      cy.visit(`/case-detail/${docketNumber}`);
-      cy.get('#tab-document-view').click();
-
-      return getStatusReportDocketEntry().then(({ docketEntryId }) => {
-        sendMessageOnCase({
-          attachmentDocumentIds: [docketEntryId],
-          docketNumber,
-          subject: 'Status Report',
-          to: {
-            section: 'Chambers',
-            chambers: 'colvinsChambers',
-            recipient: 'Judge Colvin',
-          },
-        });
-        return cy.wrap(docketNumber);
-      });
-    });
-  };
-
 export const createFreshScheduledStatusReportCase =
   (): Cypress.Chainable<string> => {
-    loginAsPetitionsClerk1();
-    return createTrialSession().then(({ trialSessionId }) => {
-      return createFreshStatusReportCase().then(docketNumber => {
-        updateCaseStatus(CASE_STATUS_TYPES.generalDocketReadyForTrial);
-        calendarTrialSession(trialSessionId);
-        scheduleTrialSession(docketNumber, trialSessionId);
-        return cy.wrap(docketNumber);
+    return cy
+      .task<{ trialSessionId: string }>('createTestTrialSession', {
+        isCalendared: true,
+        startDate: '2099-02-02T00:00:00.000Z',
+      })
+      .then(({ trialSessionId }) => {
+        return createFreshStatusReportCase(trialSessionId);
       });
-    });
   };
 
 export const createFreshScheduledStatusReportCaseWithMessage =
   (): Cypress.Chainable<string> => {
-    loginAsPetitionsClerk1();
-    return createTrialSession().then(({ trialSessionId }) => {
-      return createFreshStatusReportCaseWithMessage().then(docketNumber => {
-        updateCaseStatus(CASE_STATUS_TYPES.generalDocketReadyForTrial);
-        calendarTrialSession(trialSessionId);
-        scheduleTrialSession(docketNumber, trialSessionId);
-        return cy.wrap(docketNumber);
+    return cy
+      .task<{ trialSessionId: string }>('createTestTrialSession', {
+        isCalendared: true,
+        startDate: '2099-02-02T00:00:00.000Z',
+      })
+      .then(({ trialSessionId }) => {
+        return createFreshStatusReportCaseWithMessage(trialSessionId);
       });
-    });
   };
 
 export const createFreshConsolidatedStatusReportCase = (
@@ -74,12 +71,10 @@ export const createFreshConsolidatedStatusReportCase = (
   leadDocketNumber: string;
   memberDocketNumbers: string[];
 }> => {
-  return createAndServeConsolidatedGroup({ numberOfMemberCases }).then(
-    group => {
-      createStatusReport(group.leadDocketNumber);
-      return cy.wrap(group);
-    },
-  );
+  return createTestCaseGroup({ numberOfMemberCases }).then(group => {
+    createStatusReport(group.leadDocketNumber);
+    return cy.wrap(group);
+  });
 };
 
 export const createFreshScheduledConsolidatedStatusReportCase = (
@@ -88,17 +83,20 @@ export const createFreshScheduledConsolidatedStatusReportCase = (
   leadDocketNumber: string;
   memberDocketNumbers: string[];
 }> => {
-  loginAsPetitionsClerk1();
-  return createTrialSession().then(({ trialSessionId }) => {
-    return createFreshConsolidatedStatusReportCase(numberOfMemberCases).then(
-      group => {
-        updateCaseStatus(CASE_STATUS_TYPES.generalDocketReadyForTrial);
-        calendarTrialSession(trialSessionId);
-        scheduleTrialSession(group.leadDocketNumber, trialSessionId);
+  return cy
+    .task<{ trialSessionId: string }>('createTestTrialSession', {
+      isCalendared: true,
+      startDate: '2099-02-02T00:00:00.000Z',
+    })
+    .then(({ trialSessionId }) => {
+      return createTestCaseGroup({
+        numberOfMemberCases,
+        trialSessionId,
+      }).then(group => {
+        createStatusReport(group.leadDocketNumber);
         return cy.wrap(group);
-      },
-    );
-  });
+      });
+    });
 };
 
 export const getStatusReportDocketEntry = (): Cypress.Chainable<{
@@ -151,7 +149,9 @@ export const expectedPdfLines = (statusReportIndex: number): string[] => [
 
 export const selectAllOptionsInForm = (): void => {
   cy.get('#order-type-status-report').check({ force: true });
-  cy.get('#status-report-due-date-picker').type(formatNow(FORMATS.MMDDYYYY));
+  cy.get(
+    '[data-testid="status-report-due-date-picker"].usa-date-picker__external-input',
+  ).type(formatNow(FORMATS.MMDDYYYY));
   cy.get('#stricken-from-trial-sessions').check({ force: true });
   cy.get('#jurisdiction-retained').check({ force: true });
   cy.get('#additional-order-text-array-0').type(

@@ -12,12 +12,12 @@ import {
   loginAsColvinChambers,
   loginAsDocketClerk,
 } from '../../../../helpers/authentication/login-as-helpers';
-import { createAndServePaperPetition } from '../../../../helpers/fileAPetition/create-and-serve-paper-petition';
+import { createTestPaperCase } from '../../../../helpers/fileAPetition/create-test-paper-case';
 import { goToCase } from '../../../../helpers/caseDetail/go-to-case';
 
 describe('Message Count', () => {
   it("should display the message count on the Chamber's dashboard", () => {
-    createAndServePaperPetition().then(({ docketNumber }) => {
+    createTestPaperCase().then(({ docketNumber }) => {
       loginAsDocketClerk();
       goToCase(docketNumber);
       createMessage();

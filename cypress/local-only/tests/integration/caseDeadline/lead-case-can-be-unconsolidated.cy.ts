@@ -2,10 +2,8 @@ import { CASE_STATUS_TYPES } from '@shared/business/entities/EntityConstants';
 import { loginAsDocketClerk1 } from 'cypress/helpers/authentication/login-as-helpers';
 import { faker } from '@faker-js/faker';
 import { goToCase } from 'cypress/helpers/caseDetail/go-to-case';
-import {
-  createAndServeConsolidatedGroup,
-  GroupInfoType,
-} from 'cypress/helpers/fileAPetition/create-consolidated-case-group';
+import { createTestCaseGroup } from 'cypress/helpers/fileAPetition/create-test-case-group';
+import type { CypressTestCaseGroup } from 'cypress/helpers/cypressTasks/postgres/testCaseFixtures';
 import { attachFile } from 'cypress/helpers/file/upload-file';
 import { selectTypeaheadInput } from 'cypress/helpers/components/typeAhead/select-typeahead-input';
 
@@ -13,16 +11,15 @@ describe('Case Deadline - Consolidated Group', () => {
   const JUDGE_NAME = 'Ashford';
   const CASE_STATUS = CASE_STATUS_TYPES.submitted;
   const CASE_YEAR = '2025';
-  let groupInfo: GroupInfoType;
+  let groupInfo: CypressTestCaseGroup;
 
   before(() => {
-    createAndServeConsolidatedGroup({
+    createTestCaseGroup({
       caseStatus: CASE_STATUS,
       leadCaseJudge: JUDGE_NAME,
       memberCaseJudge: JUDGE_NAME,
       numberOfMemberCases: 1,
-      leadYearReceived: CASE_YEAR,
-      memberYearReceived: CASE_YEAR,
+      yearReceived: CASE_YEAR,
     }).then(consolidatedGroupInfo => {
       groupInfo = consolidatedGroupInfo;
     });

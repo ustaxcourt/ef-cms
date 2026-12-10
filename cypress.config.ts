@@ -28,6 +28,8 @@ import {
   toggleFeatureFlag,
 } from './cypress/helpers/cypressTasks/postgres/featureFlagsCypress';
 import { assertCorrectNetworkData } from './cypress/helpers/cypressTasks/network/assertCorrectNetworkData';
+import { createCypressTestCaseGroup } from './cypress/helpers/cypressTasks/postgres/testCaseFixtures';
+import type { CypressTestCaseGroupOptions } from './cypress/helpers/cypressTasks/postgres/testCaseFixtures';
 import {
   deleteCasesByDocketNumbers,
   insertCasesWithStatusHistory,
@@ -36,7 +38,11 @@ import {
   deleteTestUsers,
   insertTestDocketClerks,
 } from './cypress/helpers/cypressTasks/postgres/testUsersCypress';
-import { updateTestTrialSessionStartDate } from './cypress/helpers/cypressTasks/postgres/trialSessionCypress';
+import {
+  createTestTrialSession,
+  updateTestTrialSessionStartDate,
+} from './cypress/helpers/cypressTasks/postgres/trialSessionCypress';
+import type { CypressTestTrialSessionOptions } from './cypress/helpers/cypressTasks/postgres/trialSessionCypress';
 
 export default defineConfig({
   chromeWebSecurity: true,
@@ -84,6 +90,12 @@ export default defineConfig({
           accountStatus: string;
         }) {
           return changeUserAccountStatus({ email, accountStatus });
+        },
+        createCypressTestCaseGroup(args: CypressTestCaseGroupOptions) {
+          return createCypressTestCaseGroup(args);
+        },
+        createTestTrialSession(args: CypressTestTrialSessionOptions) {
+          return createTestTrialSession(args);
         },
         getDocketEntryIdsByDocketNumberAndEventCode({
           docketNumber,

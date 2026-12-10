@@ -13,10 +13,9 @@ import {
   loginAsPetitionsClerk1,
 } from 'cypress/helpers/authentication/login-as-helpers';
 import { CASE_STATUS_TYPES } from '@shared/business/entities/EntityConstants';
-import { createAndServePaperPetition } from 'cypress/helpers/fileAPetition/create-and-serve-paper-petition';
+import { createTestPaperCase } from 'cypress/helpers/fileAPetition/create-test-paper-case';
 import { goToCase } from 'cypress/helpers/caseDetail/go-to-case';
-import { updateCaseStatus } from 'cypress/helpers/caseDetail/caseInformation/update-case-status';
-import { createTrialSession } from 'cypress/helpers/trialSession/create-trial-session';
+import { createTestTrialSession as createTrialSession } from 'cypress/helpers/trialSession/create-test-trial-session';
 import { calendarTrialSession } from 'cypress/helpers/trialSession/calendar-trial-session';
 import { scheduleTrialSession } from 'cypress/helpers/trialSession/schedule-trial-session';
 import { selectTypeaheadInput } from 'cypress/helpers/components/typeAhead/select-typeahead-input';
@@ -40,18 +39,15 @@ describe('Case Services Supervisor edits an ongoing trial session', () => {
   const createAndCalendarTrialSession = (
     startDate: string,
   ): Cypress.Chainable<string> => {
-    loginAsPetitionsClerk1();
-    return createTrialSession({
-      judge: 'Cohen',
-      trialLocation,
-    }).then(({ trialSessionId }) => {
-      calendarTrialSession(trialSessionId);
-      cy.task('updateTestTrialSessionStartDate', {
+    return cy
+      .task<{ trialSessionId: string }>('createTestTrialSession', {
+        isCalendared: true,
+        judgeEmail: 'judgecohen@example.com',
+        judgeName: 'Cohen',
         startDate,
-        trialSessionId,
-      });
-      return cy.wrap(trialSessionId);
-    });
+        trialLocation,
+      })
+      .then(({ trialSessionId }) => cy.wrap(trialSessionId));
   };
 
   const openTrialSessionAsCaseServicesSupervisor = (
@@ -70,13 +66,13 @@ describe('Case Services Supervisor edits an ongoing trial session', () => {
       judge: 'Cohen',
       trialLocation,
     }).then(({ trialSessionId }) => {
-      return createAndServePaperPetition({
+      return createTestPaperCase({
+        caseStatus: CASE_STATUS_TYPES.generalDocketReadyForTrial,
         includeApwDocument: false,
         trialLocation,
       }).then(({ docketNumber }) => {
         loginAsDocketClerk();
         goToCase(docketNumber);
-        updateCaseStatus(CASE_STATUS_TYPES.generalDocketReadyForTrial);
         loginAsPetitionsClerk1();
         cy.visit(`/trial-session-detail/${trialSessionId}`);
         cy.get(`[data-testid="qc-complete-${docketNumber}"]`).click({

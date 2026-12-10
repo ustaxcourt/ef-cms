@@ -1,13 +1,13 @@
 import { FORMATS, formatNow } from '@shared/business/utilities/DateHandler';
 import { loginAsDocketClerk } from 'cypress/helpers/authentication/login-as-helpers';
 import { createAndServePaperFiling } from 'cypress/helpers/caseDetail/docketRecord/paperFiling/create-and-serve-paper-filing';
-import { createAndServePaperPetition } from 'cypress/helpers/fileAPetition/create-and-serve-paper-petition';
+import { createTestPaperCase } from 'cypress/helpers/fileAPetition/create-test-paper-case';
 import { selectTypeaheadInput } from '../../../../../../helpers/components/typeAhead/select-typeahead-input';
 
 describe('Edit Docket Entry - Change Doc Type', function () {
   it('should clear service date input when a new doc type is selected', () => {
     loginAsDocketClerk();
-    createAndServePaperPetition().then(({ docketNumber }) => {
+    createTestPaperCase().then(({ docketNumber }) => {
       loginAsDocketClerk();
       cy.visit(`/case-detail/${docketNumber}`);
       createAndServePaperFiling({

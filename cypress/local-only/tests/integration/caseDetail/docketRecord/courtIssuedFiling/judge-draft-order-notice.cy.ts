@@ -1,13 +1,13 @@
 import { loginAsColvin } from 'cypress/helpers/authentication/login-as-helpers';
 import { createOrderAndDecision } from '../../../../../../helpers/caseDetail/docketRecord/courtIssuedFiling/create-order-and-decision';
 import { goToCase } from '../../../../../../helpers/caseDetail/go-to-case';
-import { createAndServePaperPetition } from '../../../../../../helpers/fileAPetition/create-and-serve-paper-petition';
+import { createTestPaperCase } from '../../../../../../helpers/fileAPetition/create-test-paper-case';
 
 describe('Judge Draft Order or Notice', () => {
   let docketNumber: string;
 
   beforeEach(() => {
-    return createAndServePaperPetition().then(
+    return createTestPaperCase().then(
       ({ docketNumber: createdDocketNumber }) => {
         docketNumber = createdDocketNumber;
         loginAsColvin();

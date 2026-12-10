@@ -1,0 +1,540 @@
+import { randomInt } from 'node:crypto';
+import axios from 'axios';
+import { Case } from '@shared/business/entities/cases/Case';
+import {
+  CASE_STATUS_TYPES,
+  CASE_TYPES_MAP,
+  CONTACT_TYPES,
+  INITIAL_DOCUMENT_TYPES,
+  PAYMENT_STATUS,
+  PARTY_TYPES,
+  PROCEDURE_TYPES_MAP,
+  ROLES,
+  SERVICE_INDICATOR_TYPES,
+} from '@shared/business/entities/EntityConstants';
+import type {
+  CaseStatus,
+  CaseType,
+  ProcedureType,
+} from '@shared/business/entities/EntityConstants';
+import { DocketEntry } from '@shared/business/entities/DocketEntry';
+import { FORMATS, formatNow } from '@shared/business/utilities/DateHandler';
+import { getUniqueId } from '@shared/sharedAppContext';
+import { MOCK_CASE } from '@shared/test/mockCase';
+import { docketClerkUser } from '@shared/test/mockUsers';
+import { MOCK_PETITION } from '@shared/test/mockDocketEntry';
+import { toKyselyNewCase } from '@web-api/persistence/postgres/cases/mapper';
+import { toKyselyNewDocketEntry } from '@web-api/persistence/postgres/docketEntries/mapper';
+import type { Database } from '@web-api/persistence/postgres/database-schema';
+import { getCypressPostgresDb } from './getCypressPostgresDb';
+import type { Transaction } from 'kysely';
+import { indexOpenSearchCases } from '../../../../web-api/elasticsearch/cases/indexOpenSearchCases';
+import { TrialSession } from '@shared/business/entities/trialSessions/TrialSession';
+import {
+  fromKyselyTrialSession,
+  toKyselyNewTrialSessionCase,
+} from '@web-api/persistence/postgres/trialSessions/mapper';
+
+export type CypressTestCaseGroupOptions = {
+  caseStatus?: CaseStatus;
+  includeInitialCaseStatusHistory?: boolean;
+  leadCaseJudge?: string;
+  memberCaseJudge?: string;
+  numberOfMemberCases?: number;
+  includeApwDocument?: boolean;
+  includeStatistics?: boolean;
+  petitionerEmail?: string;
+  associatePetitionerWithUser?: boolean;
+  trialSessionId?: string;
+  additionalPetitionerNames?: string[];
+  petitionerNames?: string[];
+  petitionerName?: string;
+  caseCaptions?: string[];
+  procedureType?: ProcedureType;
+  caseType?: CaseType;
+  hasVerifiedIrsNotice?: boolean;
+  remoteTrialGranted?: boolean;
+  remoteTrialGrantedDate?: string;
+  yearReceived?: string;
+  trialLocation?: string;
+};
+
+export type CypressTestCaseGroup = {
+  leadDocketNumber: string;
+  memberDocketNumbers: string[];
+};
+
+const MAX_CASES_PER_GROUP = 10;
+
+const getCaseStatusHistory = (
+  caseStatus: CaseStatus,
+  caseReceivedAt: string,
+  now: string,
+  includeInitialCaseStatusHistory: boolean,
+): {
+  date: string;
+  updatedCaseStatus: CaseStatus;
+  changedBy: string;
+}[] => {
+  if (!includeInitialCaseStatusHistory) {
+    return [
+      {
+        date: caseReceivedAt,
+        updatedCaseStatus: caseStatus,
+        changedBy: 'Cypress',
+      },
+    ];
+  }
+
+  const history: {
+    date: string;
+    updatedCaseStatus: CaseStatus;
+    changedBy: string;
+  }[] = [
+    {
+      date: caseReceivedAt,
+      updatedCaseStatus: CASE_STATUS_TYPES.new,
+      changedBy: 'Cypress',
+    },
+  ];
+
+  if (caseStatus !== CASE_STATUS_TYPES.new) {
+    history.push({
+      date: caseReceivedAt,
+      updatedCaseStatus: CASE_STATUS_TYPES.generalDocket,
+      changedBy: 'Cypress',
+    });
+  }
+
+  if (
+    caseStatus !== CASE_STATUS_TYPES.new &&
+    caseStatus !== CASE_STATUS_TYPES.generalDocket
+  ) {
+    history.push({
+      date: now,
+      updatedCaseStatus: caseStatus,
+      changedBy: 'Cypress',
+    });
+  }
+
+  return history;
+};
+
+const getUniqueDocketNumber = async (
+  transaction: Transaction<Database>,
+  reservedDocketNumbers: Set<string>,
+  year = formatNow(FORMATS.YEAR).slice(-2),
+): Promise<string> => {
+  for (let attempt = 0; attempt < 100; attempt += 1) {
+    const docketNumber = `${randomInt(100, 100000)}-${year}`;
+    const existingCase = await transaction
+      .selectFrom('dwCase')
+      .select('docketNumber')
+      .where('docketNumber', '=', docketNumber)
+      .executeTakeFirst();
+
+    if (!existingCase && !reservedDocketNumbers.has(docketNumber)) {
+      reservedDocketNumbers.add(docketNumber);
+      return docketNumber;
+    }
+  }
+
+  throw new Error('Unable to allocate a unique Cypress test docket number');
+};
+
+export const createCypressTestCaseGroup = async ({
+  caseStatus = CASE_STATUS_TYPES.generalDocketReadyForTrial,
+  includeInitialCaseStatusHistory = false,
+  leadCaseJudge,
+  memberCaseJudge,
+  numberOfMemberCases = 1,
+  includeApwDocument = false,
+  includeStatistics = true,
+  petitionerEmail = 'petitioner@example.com',
+  associatePetitionerWithUser = false,
+  trialSessionId,
+  additionalPetitionerNames,
+  petitionerName = 'Cypress Test Petitioner',
+  petitionerNames,
+  caseCaptions,
+  procedureType = PROCEDURE_TYPES_MAP.regular,
+  caseType = CASE_TYPES_MAP.cdp,
+  hasVerifiedIrsNotice = true,
+  remoteTrialGranted,
+  remoteTrialGrantedDate,
+  yearReceived,
+  trialLocation = 'Birmingham, Alabama',
+}: CypressTestCaseGroupOptions = {}): Promise<CypressTestCaseGroup> => {
+  if (
+    !Number.isInteger(numberOfMemberCases) ||
+    numberOfMemberCases < 0 ||
+    numberOfMemberCases > MAX_CASES_PER_GROUP
+  ) {
+    throw new Error(
+      `numberOfMemberCases must be an integer between 0 and ${MAX_CASES_PER_GROUP}`,
+    );
+  }
+
+  if (petitionerNames && petitionerNames.length !== numberOfMemberCases + 1) {
+    throw new Error(
+      'petitionerNames must have one name for the lead case and each member case',
+    );
+  }
+
+  if (caseCaptions && caseCaptions.length !== numberOfMemberCases + 1) {
+    throw new Error(
+      'caseCaptions must have one caption for the lead case and each member case',
+    );
+  }
+
+  if (yearReceived && !/^\d{4}$/.test(yearReceived)) {
+    throw new Error(`yearReceived must be a four-digit year: ${yearReceived}`);
+  }
+  const dbConnection = await getCypressPostgresDb();
+  const now = formatNow(FORMATS.ISO);
+  const caseReceivedAt = yearReceived
+    ? `${yearReceived}-01-02T05:00:00.000Z`
+    : now;
+  const docketYear = caseReceivedAt.slice(2, 4);
+  let group: CypressTestCaseGroup | undefined;
+
+  try {
+    group = await dbConnection.transaction().execute(async transaction => {
+      const trialSessionRecord = trialSessionId
+        ? await transaction
+            .selectFrom('dwTrialSession')
+            .selectAll()
+            .where('trialSessionId', '=', trialSessionId)
+            .executeTakeFirst()
+        : undefined;
+
+      if (trialSessionId && !trialSessionRecord) {
+        throw new Error(`Unable to find test trial session ${trialSessionId}`);
+      }
+
+      const trialSessionEntity = trialSessionRecord
+        ? new TrialSession(fromKyselyTrialSession(trialSessionRecord, [], []))
+        : undefined;
+      const petitionerUser = associatePetitionerWithUser
+        ? await transaction
+            .selectFrom('dwUser')
+            .select('userId')
+            .where('email', '=', petitionerEmail)
+            .executeTakeFirst()
+        : undefined;
+
+      if (associatePetitionerWithUser && !petitionerUser) {
+        throw new Error(
+          `Unable to find test petitioner user ${petitionerEmail}`,
+        );
+      }
+
+      const reservedDocketNumbers = new Set<string>();
+      const candidateDocketNumbers: string[] = [];
+      for (let index = 0; index <= numberOfMemberCases; index += 1) {
+        candidateDocketNumbers.push(
+          await getUniqueDocketNumber(
+            transaction,
+            reservedDocketNumbers,
+            docketYear,
+          ),
+        );
+      }
+
+      const docketNumbers = candidateDocketNumbers
+        .map(docketNumber => ({
+          docketNumber,
+          sortableDocketNumber: Case.getSortableDocketNumber(docketNumber),
+        }))
+        .sort((first, second) => {
+          if (
+            first.sortableDocketNumber === undefined ||
+            second.sortableDocketNumber === undefined
+          ) {
+            throw new Error('Unable to sort test docket numbers');
+          }
+
+          return first.sortableDocketNumber - second.sortableDocketNumber;
+        })
+        .map(({ docketNumber }) => docketNumber);
+      const createdDocketNumbers: string[] = [];
+      const getJudgeUserId = async (
+        judgeName: string | undefined,
+      ): Promise<string | undefined> => {
+        if (!judgeName) {
+          return undefined;
+        }
+
+        const judge = await transaction
+          .selectFrom('dwUser')
+          .select('userId')
+          .where('name', '=', judgeName)
+          .executeTakeFirst();
+
+        if (!judge) {
+          throw new Error(`Unable to find test judge ${judgeName}`);
+        }
+
+        return judge.userId;
+      };
+      const leadCaseJudgeId = await getJudgeUserId(leadCaseJudge);
+      const memberCaseJudgeId = await getJudgeUserId(memberCaseJudge);
+
+      for (let index = 0; index < docketNumbers.length; index += 1) {
+        const docketNumber = docketNumbers[index];
+        if (!docketNumber) {
+          throw new Error('Unable to allocate a test case docket number');
+        }
+        const casePetitionerName = petitionerNames?.[index] ?? petitionerName;
+        const contactId = petitionerUser?.userId ?? getUniqueId();
+        const docketEntryId = getUniqueId();
+        const docketEntries: RawDocketEntry[] = [
+          {
+            ...MOCK_PETITION,
+            createdAt: caseReceivedAt,
+            docketEntryId,
+            docketNumber,
+            documentStorageId: docketEntryId,
+            filedBy: casePetitionerName,
+            filers: [casePetitionerName],
+            filingDate: caseReceivedAt,
+            isFileAttached: false,
+            isPaper: true,
+            originallyFiledDocketNumber: docketNumber,
+            receivedAt: caseReceivedAt,
+            serviceDate: caseReceivedAt,
+            servedAt: caseReceivedAt,
+          },
+        ];
+        if (includeApwDocument) {
+          const apwDocketEntryId = getUniqueId();
+          docketEntries.push({
+            ...MOCK_PETITION,
+            createdAt: caseReceivedAt,
+            docketEntryId: apwDocketEntryId,
+            docketNumber,
+            documentStorageId: apwDocketEntryId,
+            documentTitle:
+              INITIAL_DOCUMENT_TYPES.applicationForWaiverOfFilingFee
+                .documentTitle,
+            documentType:
+              INITIAL_DOCUMENT_TYPES.applicationForWaiverOfFilingFee
+                .documentType,
+            eventCode:
+              INITIAL_DOCUMENT_TYPES.applicationForWaiverOfFilingFee.eventCode,
+            filedBy: casePetitionerName,
+            filers: [casePetitionerName],
+            filingDate: caseReceivedAt,
+            index: 2,
+            isFileAttached: false,
+            isOnDocketRecord: true,
+            isPaper: true,
+            originallyFiledDocketNumber: docketNumber,
+            receivedAt: caseReceivedAt,
+            servedAt: caseReceivedAt,
+            serviceDate: caseReceivedAt,
+            servedParties: [
+              { name: casePetitionerName },
+              { name: 'IRS', role: 'irsSuperuser' },
+            ],
+            servedPartiesCode: 'R',
+            pending: true,
+          });
+        }
+        const basePetitioner = MOCK_CASE.petitioners[0];
+
+        if (!basePetitioner) {
+          throw new Error('The Cypress case fixture has no petitioner');
+        }
+
+        const petitioner = {
+          ...basePetitioner,
+          contactId,
+          email: petitionerEmail,
+          name: casePetitionerName,
+          serviceIndicator: SERVICE_INDICATOR_TYPES.SI_PAPER,
+        };
+        const additionalPetitioners = (additionalPetitionerNames ?? []).map(
+          name => ({
+            ...basePetitioner,
+            contactId: getUniqueId(),
+            contactType: CONTACT_TYPES.secondary,
+            email: petitionerEmail,
+            name,
+            serviceIndicator: SERVICE_INDICATOR_TYPES.SI_PAPER,
+          }),
+        );
+        const petition = docketEntries[0];
+        if (!petition) {
+          throw new Error('Unable to create the test petition docket entry');
+        }
+        docketEntries[0] = {
+          ...petition,
+          servedParties: [
+            { name: casePetitionerName },
+            { name: 'IRS', role: 'irsSuperuser' },
+          ],
+          servedPartiesCode: 'B',
+          userId: undefined,
+        };
+        const sortableDocketNumber = Case.getSortableDocketNumber(docketNumber);
+
+        if (sortableDocketNumber === undefined) {
+          throw new Error(`Unable to sort test docket number ${docketNumber}`);
+        }
+
+        const caseCaption =
+          caseCaptions?.[index] ??
+          (additionalPetitioners.length > 0
+            ? `${[
+                casePetitionerName,
+                ...additionalPetitioners.map(({ name }) => name),
+              ].join(', ')}, Petitioner`
+            : `${casePetitionerName}, Petitioner`);
+        const isLeadCase = index === 0;
+        const leadDocketNumber = createdDocketNumbers[0];
+        if (!isLeadCase && !leadDocketNumber) {
+          throw new Error('Unable to find the test lead case docket number');
+        }
+        const rawCase: RawCase = {
+          ...MOCK_CASE,
+          associatedJudge: isLeadCase ? leadCaseJudge : memberCaseJudge,
+          associatedJudgeId: isLeadCase ? leadCaseJudgeId : memberCaseJudgeId,
+          caseCaption,
+          caseStatusHistory: getCaseStatusHistory(
+            caseStatus,
+            caseReceivedAt,
+            now,
+            includeInitialCaseStatusHistory,
+          ),
+          caseType,
+          consolidatedCases: [],
+          createdAt: caseReceivedAt,
+          docketEntries,
+          docketNumber,
+          docketNumberWithSuffix: docketNumber,
+          filingType: 'Myself',
+          hasVerifiedIrsNotice,
+          initialCaption: caseCaption,
+          isPaper: true,
+          leadDocketNumber:
+            numberOfMemberCases > 0
+              ? (createdDocketNumbers[0] ?? docketNumber)
+              : undefined,
+          mailingDate: yearReceived
+            ? `01/02/${yearReceived}`
+            : formatNow(FORMATS.MMDDYYYY),
+          partyType:
+            additionalPetitioners.length > 0
+              ? PARTY_TYPES.petitionerSpouse
+              : PARTY_TYPES.petitioner,
+          petitionPaymentStatus: PAYMENT_STATUS.UNPAID,
+          petitioners: [petitioner, ...additionalPetitioners],
+          preferredTrialCity: trialLocation,
+          procedureType,
+          receivedAt: caseReceivedAt,
+          remoteTrialGranted,
+          remoteTrialGrantedDate,
+          sortableDocketNumber,
+          statistics: includeStatistics
+            ? [
+                {
+                  irsDeficiencyAmount: 1,
+                  irsTotalPenalties: 1,
+                  year: '2001',
+                  yearOrPeriod: 'Year',
+                },
+              ]
+            : [],
+          status: caseStatus,
+          trialLocation,
+        };
+
+        const validatedDocketEntries = docketEntries.map(docketEntry =>
+          new DocketEntry(docketEntry, {
+            authorizedUser: docketClerkUser,
+          }).validate(),
+        );
+        const caseEntity = new Case(rawCase, {
+          authorizedUser: docketClerkUser,
+        });
+        if (index === 0 && trialSessionEntity) {
+          caseEntity.setAsCalendared(trialSessionEntity);
+        }
+        const validatedCase = caseEntity.validate();
+
+        await transaction
+          .insertInto('dwCase')
+          .values(toKyselyNewCase(validatedCase.toRawObject()))
+          .execute();
+        for (const validatedDocketEntry of validatedDocketEntries) {
+          await transaction
+            .insertInto('dwDocketEntry')
+            .values(toKyselyNewDocketEntry(validatedDocketEntry.toRawObject()))
+            .execute();
+        }
+        if (index === 0 && trialSessionEntity && trialSessionId) {
+          const caseOrder = trialSessionEntity.manuallyAddCaseToCalendar({
+            calendarNotes: 'Cypress test fixture',
+            caseEntity: validatedCase,
+            isHearing: false,
+          });
+          await transaction
+            .insertInto('dwTrialSessionCase')
+            .values(
+              toKyselyNewTrialSessionCase({
+                ...caseOrder,
+                docketNumber,
+                isHearing: false,
+                trialSessionId,
+              }),
+            )
+            .execute();
+        }
+        if (petitionerUser) {
+          await transaction
+            .insertInto('dwUserOnCase')
+            .values({
+              actingAsRole: ROLES.petitioner,
+              docketNumber,
+              representing: null,
+              serviceIndicator: SERVICE_INDICATOR_TYPES.SI_PAPER,
+              userId: petitionerUser.userId,
+            })
+            .execute();
+        }
+
+        createdDocketNumbers.push(docketNumber);
+      }
+
+      const leadDocketNumber = createdDocketNumbers[0];
+      if (!leadDocketNumber) {
+        throw new Error('Unable to create the test lead case');
+      }
+
+      return {
+        leadDocketNumber,
+        memberDocketNumbers: createdDocketNumbers.slice(1),
+      };
+    });
+  } finally {
+    await dbConnection.destroy();
+  }
+
+  if (!group) {
+    throw new Error('Unable to create the Cypress test case group');
+  }
+
+  const docketNumbers = [group.leadDocketNumber, ...group.memberDocketNumbers];
+  await indexOpenSearchCases({
+    message: {
+      action: 'UPSERT',
+      payload: docketNumbers,
+      timestamp: now,
+      type: 'dwCase',
+    },
+  });
+  await axios.post('http://localhost:9200/_refresh');
+
+  return group;
+};
