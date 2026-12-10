@@ -147,19 +147,41 @@ export const updatePendingPetitionPaymentsInteractor = async (
       .execute(),
   );
 
+  const updatedCases: { docketNumber: string; outcome: 'paid' | 'unpaid' }[] =
+    [];
+  const notUpdatedCases: {
+    docketNumber: string;
+    outcome: 'skipped' | 'failed';
+  }[] = [];
+
   for (const { docketNumber } of pendingCases) {
     try {
-      counts[
-        await updateCasePayment(applicationContext, { docketNumber }, undefined)
-      ]++;
+      const outcome = await updateCasePayment(
+        applicationContext,
+        { docketNumber },
+        undefined,
+      );
+      counts[outcome]++;
+      if (outcome === 'skipped') {
+        notUpdatedCases.push({ docketNumber, outcome });
+      } else {
+        updatedCases.push({ docketNumber, outcome });
+      }
     } catch (error) {
       applicationContext.logger.error('Failed to update petition payment', {
         docketNumber,
         error,
       });
       counts.failed++;
+      notUpdatedCases.push({ docketNumber, outcome: 'failed' });
     }
   }
+
+  applicationContext.logger.info('Updated pending petition payments', {
+    counts,
+    notUpdatedCases,
+    updatedCases,
+  });
 
   return counts;
 };

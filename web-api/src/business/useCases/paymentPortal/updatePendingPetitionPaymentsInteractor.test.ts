@@ -155,6 +155,16 @@ describe('updatePendingPetitionPaymentsInteractor', () => {
       ]),
     );
     expect(() => updatedCase.validate()).not.toThrow();
+    expect(applicationContext.logger.info).toHaveBeenCalledWith(
+      'Updated pending petition payments',
+      {
+        counts: { failed: 0, paid: 1, skipped: 0, unpaid: 0 },
+        notUpdatedCases: [],
+        updatedCases: [
+          { docketNumber: updatedCase.docketNumber, outcome: 'paid' },
+        ],
+      },
+    );
   });
 
   it('marks a failed ACH payment as not paid', async () => {
@@ -175,6 +185,14 @@ describe('updatePendingPetitionPaymentsInteractor', () => {
     expect(updatedCase.petitionPaymentStatus).toBe(PAYMENT_STATUS.UNPAID);
     expect(updatedCase.orderForFilingFee).toBe(true);
     expect(updatedCase.petitionPaymentTransactionReferenceId).toBeUndefined();
+    expect(applicationContext.logger.info).toHaveBeenCalledWith(
+      'Updated pending petition payments',
+      expect.objectContaining({
+        updatedCases: [
+          { docketNumber: updatedCase.docketNumber, outcome: 'unpaid' },
+        ],
+      }),
+    );
   });
 
   it.each([
@@ -282,6 +300,16 @@ describe('updatePendingPetitionPaymentsInteractor', () => {
       expect.objectContaining({ docketNumber }),
     );
     expect(updateCase).not.toHaveBeenCalled();
+    expect(applicationContext.logger.info).toHaveBeenCalledWith(
+      'Updated pending petition payments',
+      expect.objectContaining({
+        notUpdatedCases: [
+          { docketNumber, outcome: 'failed' },
+          { docketNumber: '102-01', outcome: 'skipped' },
+        ],
+        updatedCases: [],
+      }),
+    );
   });
 
   it('processes pending cases in a nonlocal environment', async () => {
