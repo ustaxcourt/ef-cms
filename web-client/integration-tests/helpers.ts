@@ -563,18 +563,23 @@ export const loginAsOperation = async (
   await cerebralTest.runSequence('submitLoginSequence');
 
   await waitForCondition({
-    booleanExpressionCondition: () =>
-      cerebralTest.getState('user.email') === email ||
-      Boolean(cerebralTest.getState('alertError')),
+    booleanExpressionCondition: () => {
+      const loggedInEmail = cerebralTest.getState('user.email');
+      return (
+        Boolean(loggedInEmail) ||
+        Boolean(cerebralTest.getState('user.userId')) ||
+        Boolean(cerebralTest.getState('alertError'))
+      );
+    },
     maxWait: INTEGRATION_LOGIN_TIMEOUT_MS,
   });
 
   const loggedInEmail = cerebralTest.getState('user.email');
   if (loggedInEmail !== email) {
     throw new Error(
-      `Unable to log into ${email}: ${JSON.stringify(
-        cerebralTest.getState('alertError'),
-      )}`,
+      `Unable to log into ${email}; current user email is ${
+        loggedInEmail || '(none)'
+      }: ${JSON.stringify(cerebralTest.getState('alertError'))}`,
     );
   }
 };

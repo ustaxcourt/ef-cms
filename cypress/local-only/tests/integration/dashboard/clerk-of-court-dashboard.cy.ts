@@ -149,7 +149,7 @@ describe('Clerk of Court Dashboard', () => {
   });
 
   it('should display petitions data', () => {
-    createTestPaperCase({ yearReceived: year }).then(() => {
+    createTestPaperCase({ receivedAt: createISODateString() }).then(() => {
       cy.intercept('GET', '**/clerk-dashboard-stats/petitions').as(
         'clerkDashboardStats',
       );

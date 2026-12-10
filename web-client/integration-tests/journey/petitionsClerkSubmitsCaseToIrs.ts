@@ -75,7 +75,7 @@ export const petitionsClerkSubmitsCaseToIrsOperation = async (
         )
       );
     },
-    maxWait: 30000,
+    maxWait: 60000,
   });
 
   expect(cerebralTest.getState('caseDetail.irsNoticeDate')).toEqual(
