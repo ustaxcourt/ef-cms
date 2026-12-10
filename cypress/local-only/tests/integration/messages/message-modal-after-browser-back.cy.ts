@@ -6,6 +6,7 @@ import {
   createMessage,
   selectSection,
 } from '../../../support/pages/document-qc';
+import { checkA11y } from '../../../support/generalCommands/checkA11y';
 import { createAndServePaperPetition } from '../../../../helpers/fileAPetition/create-and-serve-paper-petition';
 import { getCurrentDateTimeInMillis } from '@shared/business/utilities/DateHandler';
 import {
@@ -133,132 +134,136 @@ describe('Message detail - Forward/Reply modal after browser back navigation', (
 });
 
 describe('Message detail - attachment preview after browser back navigation', () => {
-  it('should not show the previous message attachment in the preview when the next message has no attachments', () => {
-    const timestamp = getCurrentDateTimeInMillis();
-    const withAttachmentSubject = `Back nav attachment ${timestamp}`;
-    const noAttachmentSubject = `Back nav no attachment ${timestamp}`;
-    const [judgeCase] = recipientCases;
+  recipientCases.forEach(recipientCase => {
+    it(`should not show the previous message attachment in the preview when the next message has no attachments (${recipientCase.description})`, () => {
+      const timestamp = getCurrentDateTimeInMillis();
+      const withAttachmentSubject = `Back nav attachment ${timestamp}`;
+      const noAttachmentSubject = `Back nav no attachment ${timestamp}`;
 
-    createAndServePaperPetition().then(({ docketNumber }) => {
-      loginAsPetitionsClerk1();
-      sendMessageOnCase({
-        attachFirstDocument: true,
-        docketNumber,
-        subject: withAttachmentSubject,
-        to: judgeCase.to,
+      createAndServePaperPetition().then(({ docketNumber }) => {
+        loginAsPetitionsClerk1();
+        sendMessageOnCase({
+          attachFirstDocument: true,
+          docketNumber,
+          subject: withAttachmentSubject,
+          to: recipientCase.to,
+        });
+        sendMessageOnCase({
+          docketNumber,
+          subject: noAttachmentSubject,
+          to: recipientCase.to,
+        });
+
+        recipientCase.login();
+        recipientCase.goToMessageList();
+
+        // Open the message with an attachment, then start a reply
+        recipientCase.messageLink(withAttachmentSubject).click();
+        assertMessageDetailWithoutModal(withAttachmentSubject);
+        assertAttachmentPreviewShown();
+        cy.get('#button-reply').click();
+        cy.get('[data-testid="confirm-modal-header"]').should(
+          'contain.text',
+          'Reply to Message',
+        );
+
+        // Browser back, then open the message with no attachments
+        cy.go('back');
+        cy.location('pathname').should('eq', recipientCase.messageListPath);
+        recipientCase.messageLink(noAttachmentSubject).click();
+        assertMessageDetailWithoutModal(noAttachmentSubject);
+        cy.get('[data-testid="message-attachments"]').should(
+          'contain.text',
+          'There are no attachments',
+        );
+        cy.contains('There are no attachments to preview').should('exist');
+        cy.contains('button', 'View Full PDF').should('not.exist');
+        cy.get('iframe[title="pdf"]').should('not.exist');
+        checkA11y();
+
+        // Forward, browser back, then open the message with an attachment again
+        cy.get('#button-forward').click();
+        cy.get('[data-testid="confirm-modal-header"]').should(
+          'contain.text',
+          'Forward Message',
+        );
+        cy.go('back');
+        cy.location('pathname').should('eq', recipientCase.messageListPath);
+        recipientCase.messageLink(withAttachmentSubject).click();
+        assertMessageDetailWithoutModal(withAttachmentSubject);
+        assertAttachmentPreviewShown();
       });
-      sendMessageOnCase({
-        docketNumber,
-        subject: noAttachmentSubject,
-        to: judgeCase.to,
-      });
-
-      judgeCase.login();
-      judgeCase.goToMessageList();
-
-      // Open the message with an attachment, then start a reply
-      judgeCase.messageLink(withAttachmentSubject).click();
-      assertMessageDetailWithoutModal(withAttachmentSubject);
-      assertAttachmentPreviewShown();
-      cy.get('#button-reply').click();
-      cy.get('[data-testid="confirm-modal-header"]').should(
-        'contain.text',
-        'Reply to Message',
-      );
-
-      // Browser back, then open the message with no attachments
-      cy.go('back');
-      cy.location('pathname').should('eq', judgeCase.messageListPath);
-      judgeCase.messageLink(noAttachmentSubject).click();
-      assertMessageDetailWithoutModal(noAttachmentSubject);
-      cy.get('[data-testid="message-attachments"]').should(
-        'contain.text',
-        'There are no attachments',
-      );
-      cy.contains('There are no attachments to preview').should('exist');
-      cy.contains('button', 'View Full PDF').should('not.exist');
-      cy.get('iframe[title="pdf"]').should('not.exist');
-
-      // Forward, browser back, then open the message with an attachment again
-      cy.get('#button-forward').click();
-      cy.get('[data-testid="confirm-modal-header"]').should(
-        'contain.text',
-        'Forward Message',
-      );
-      cy.go('back');
-      cy.location('pathname').should('eq', judgeCase.messageListPath);
-      judgeCase.messageLink(withAttachmentSubject).click();
-      assertMessageDetailWithoutModal(withAttachmentSubject);
-      assertAttachmentPreviewShown();
     });
   });
 });
 
 describe('Message detail - Forward/Reply modal form state after browser back navigation', () => {
-  it('should not show the validation errors or the open add document form of the previous message modal', () => {
-    const timestamp = getCurrentDateTimeInMillis();
-    const firstSubject = `Back nav form first ${timestamp}`;
-    const secondSubject = `Back nav form second ${timestamp}`;
-    const [judgeCase] = recipientCases;
+  recipientCases.forEach(recipientCase => {
+    it(`should not show the validation errors or the open add document form of the previous message modal (${recipientCase.description})`, () => {
+      const timestamp = getCurrentDateTimeInMillis();
+      const firstSubject = `Back nav form first ${timestamp}`;
+      const secondSubject = `Back nav form second ${timestamp}`;
 
-    createAndServePaperPetition().then(({ docketNumber }) => {
-      loginAsPetitionsClerk1();
-      [firstSubject, secondSubject].forEach(subject =>
-        sendMessageOnCase({
-          attachFirstDocument: true,
-          docketNumber,
-          subject,
-          to: judgeCase.to,
-        }),
-      );
+      createAndServePaperPetition().then(({ docketNumber }) => {
+        loginAsPetitionsClerk1();
+        [firstSubject, secondSubject].forEach(subject =>
+          sendMessageOnCase({
+            attachFirstDocument: true,
+            docketNumber,
+            subject,
+            to: recipientCase.to,
+          }),
+        );
 
-      judgeCase.login();
-      judgeCase.goToMessageList();
+        recipientCase.login();
+        recipientCase.goToMessageList();
 
-      // Forward: open the add document form, send with no message, then go back
-      judgeCase.messageLink(firstSubject).click();
-      assertMessageDetailWithoutModal(firstSubject);
-      cy.get('#button-forward').click();
-      leaveMessageModalWithStaleFormState();
-      judgeCase.messageLink(secondSubject).click();
-      assertMessageDetailWithoutModal(secondSubject);
-      cy.get('#button-forward').click();
-      assertMessageModalHasNoStaleFormState('Forward Message');
+        // Forward: open the add document form, send with no message, then go back
+        recipientCase.messageLink(firstSubject).click();
+        assertMessageDetailWithoutModal(firstSubject);
+        cy.get('#button-forward').click();
+        leaveMessageModalWithStaleFormState();
+        recipientCase.messageLink(secondSubject).click();
+        assertMessageDetailWithoutModal(secondSubject);
+        cy.get('#button-forward').click();
+        assertMessageModalHasNoStaleFormState('Forward Message');
 
-      // Reply: same flow, starting from the second message
-      cy.get('[data-testid="confirm-modal-cancel-btn"]').click();
-      cy.get('#button-reply').click();
-      leaveMessageModalWithStaleFormState();
-      judgeCase.messageLink(firstSubject).click();
-      assertMessageDetailWithoutModal(firstSubject);
-      cy.get('#button-reply').click();
-      assertMessageModalHasNoStaleFormState('Reply to Message');
+        // Reply: same flow, starting from the second message
+        cy.get('[data-testid="confirm-modal-cancel-btn"]').click();
+        cy.get('#button-reply').click();
+        leaveMessageModalWithStaleFormState();
+        recipientCase.messageLink(firstSubject).click();
+        assertMessageDetailWithoutModal(firstSubject);
+        cy.get('#button-reply').click();
+        assertMessageModalHasNoStaleFormState('Reply to Message');
 
-      // Create Message from the case menu after a Reply left with back.
-      // The Reply modal is still open with no message, so Send fails.
-      cy.get('[data-testid="modal-confirm"]').click();
-      cy.get('.usa-error-message').should('exist');
-      cy.go('back');
-      cy.location('pathname').should('eq', judgeCase.messageListPath);
-      judgeCase.messageLink(secondSubject).click();
-      assertMessageDetailWithoutModal(secondSubject);
-      createMessage();
-      cy.get('[data-testid="confirm-modal-header"]').should(
-        'contain.text',
-        'Create Message',
-      );
-      selectSection('docket');
-      cy.get('.usa-error-message').should('not.exist');
+        // Create Message from the case menu after a Reply left with back.
+        // The Reply modal is still open with no message, so Send fails.
+        cy.get('[data-testid="modal-confirm"]').click();
+        cy.get('.usa-error-message').should('exist');
+        cy.go('back');
+        cy.location('pathname').should('eq', recipientCase.messageListPath);
+        recipientCase.messageLink(secondSubject).click();
+        assertMessageDetailWithoutModal(secondSubject);
+        createMessage();
+        cy.get('[data-testid="confirm-modal-header"]').should(
+          'contain.text',
+          'Create Message',
+        );
+        selectSection('docket');
+        cy.get('.usa-error-message').should('not.exist');
+        checkA11y();
+      });
+
+      function leaveMessageModalWithStaleFormState(): void {
+        cy.contains('button', 'Add More Document(s)').click();
+        cy.get('[data-testid="select-document"]').should('exist');
+        cy.get('[data-testid="modal-confirm"]').click();
+        cy.get('.usa-error-message').should('exist');
+        cy.go('back');
+        cy.location('pathname').should('eq', recipientCase.messageListPath);
+      }
     });
-
-    function leaveMessageModalWithStaleFormState(): void {
-      cy.contains('button', 'Add More Document(s)').click();
-      cy.get('[data-testid="select-document"]').should('exist');
-      cy.get('[data-testid="modal-confirm"]').click();
-      cy.get('.usa-error-message').should('exist');
-      cy.go('back');
-      cy.location('pathname').should('eq', judgeCase.messageListPath);
-    }
   });
 });
 
@@ -273,6 +278,7 @@ function assertMessageModalHasNoStaleFormState(modalTitle: string): void {
   // the first edit check the whole form. Edit one field, then look for errors.
   cy.get('#subject').type(' edited');
   cy.get('.usa-error-message').should('not.exist');
+  checkA11y();
 }
 
 function assertAttachmentPreviewShown(): void {

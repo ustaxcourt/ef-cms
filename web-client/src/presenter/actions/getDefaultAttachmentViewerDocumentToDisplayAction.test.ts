@@ -125,6 +125,34 @@ describe('getDefaultAttachmentViewerDocumentToDisplayAction', () => {
     });
   });
 
+  it('returns messageViewerDocumentToDisplay null when the attachment document is not on the case', async () => {
+    const result = await runAction(
+      getDefaultAttachmentViewerDocumentToDisplayAction,
+      {
+        modules: {
+          presenter,
+        },
+        props: {
+          mostRecentMessage: {
+            attachments: [{ documentId: 'document-not-on-case' }],
+          },
+        },
+        state: {
+          caseDetail: {
+            archivedCorrespondences: [],
+            archivedDocketEntries: [],
+            correspondence: [],
+            docketEntries: [],
+          },
+        },
+      },
+    );
+
+    expect(result.output).toEqual({
+      messageViewerDocumentToDisplay: null,
+    });
+  });
+
   it('returns the attachment matching props.documentId if set', async () => {
     const result = await runAction(
       getDefaultAttachmentViewerDocumentToDisplayAction,
