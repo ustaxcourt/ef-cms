@@ -351,6 +351,81 @@ describe('uploadExternalDocumentsAction', () => {
     });
 
     expect(errorSpy).toHaveBeenCalledTimes(1);
+    expect(
+      applicationContext
+        .getUseCases()
+        .logErrorInteractor.mock.calls.at(-1)?.[1],
+    ).toEqual({
+      error: 'Error: poll timeout',
+    });
     console.error = originalError;
+  });
+
+  it('logs the message from a non-Error upload failure', async () => {
+    applicationContext
+      .getUseCases()
+      .uploadExternalDocumentsInteractor.mockRejectedValueOnce({
+        message: 'upload rejected',
+      });
+
+    const errorPath = jest.fn();
+    presenter.providers.path = {
+      error: errorPath,
+      success: () => null,
+    };
+
+    await runAction(uploadExternalDocumentsAction, {
+      modules: { presenter },
+      props: {
+        documentMetadata: mockDocumentMetadata,
+        fileUploadProgressMap: mockFileUploadProgressMap,
+        files: mockFiles,
+      },
+      state: {
+        caseDetail: MOCK_CASE,
+      },
+    });
+
+    expect(errorPath).toHaveBeenCalledTimes(1);
+    expect(
+      applicationContext
+        .getUseCases()
+        .logErrorInteractor.mock.calls.at(-1)?.[1],
+    ).toEqual({
+      error: 'upload rejected',
+    });
+  });
+
+  it('stringifies unexpected upload failure values before logging', async () => {
+    applicationContext
+      .getUseCases()
+      .uploadExternalDocumentsInteractor.mockRejectedValueOnce(
+        'upload rejected',
+      );
+
+    presenter.providers.path = {
+      error: jest.fn(),
+      success: () => null,
+    };
+
+    await runAction(uploadExternalDocumentsAction, {
+      modules: { presenter },
+      props: {
+        documentMetadata: mockDocumentMetadata,
+        fileUploadProgressMap: mockFileUploadProgressMap,
+        files: mockFiles,
+      },
+      state: {
+        caseDetail: MOCK_CASE,
+      },
+    });
+
+    expect(
+      applicationContext
+        .getUseCases()
+        .logErrorInteractor.mock.calls.at(-1)?.[1],
+    ).toEqual({
+      error: 'upload rejected',
+    });
   });
 });
