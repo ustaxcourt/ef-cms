@@ -274,7 +274,10 @@ describe('Batch Download Documents', () => {
       cy.get('[data-testid="serve-to-parties-btn"]').click();
       cy.get('[data-testid="modal-button-confirm"]').click();
       cy.get('[data-testid="print-paper-service-done-button"]').click();
-      cy.get('#document-filter-by').select('Orders');
+      cy.get('[data-testid="docket-record-filter"]')
+        .filter(':visible')
+        .first()
+        .select('Orders');
       confirmCountOfDocumentsToDownload(documentsFilteredByDocumentType.length);
 
       cy.get('[data-testid="modal-button-confirm"]').click();

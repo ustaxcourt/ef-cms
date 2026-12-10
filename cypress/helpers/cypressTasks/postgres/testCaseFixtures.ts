@@ -4,6 +4,7 @@ import { Case } from '@shared/business/entities/cases/Case';
 import {
   CASE_STATUS_TYPES,
   CASE_TYPES_MAP,
+  CHIEF_JUDGE,
   CONTACT_TYPES,
   INITIAL_DOCUMENT_TYPES,
   PAYMENT_STATUS,
@@ -261,7 +262,7 @@ export const createCypressTestCaseGroup = async ({
       const getJudgeUserId = async (
         judgeName: string | undefined,
       ): Promise<string | undefined> => {
-        if (!judgeName) {
+        if (!judgeName || judgeName === CHIEF_JUDGE) {
           return undefined;
         }
 

@@ -196,7 +196,10 @@ describe('Petitioner files a Motion for Leave to File with Exhibits in Support',
         );
       });
 
-      cy.get('#document-filter-by').select('Exhibits');
+      cy.get('[data-testid="docket-record-filter"]')
+        .filter(':visible')
+        .first()
+        .select('Exhibits');
       cy.get('[data-testid="document-download-link-EXS"]').should('exist');
       cy.contains(
         '#docket-record-table tr',

@@ -9,7 +9,11 @@ import {
   PROCEDURE_TYPES_MAP,
   SESSION_TYPES,
 } from '@shared/business/entities/EntityConstants';
-import { formatNow, FORMATS } from '@shared/business/utilities/DateHandler';
+import {
+  formatNow,
+  FORMATS,
+  getCurrentDateTimeInMillis,
+} from '@shared/business/utilities/DateHandler';
 
 describe('Trial Session Eligible Cases Journey', () => {
   const trialLocation = `Phoenix, Arizona`;
@@ -222,6 +226,121 @@ describe('Trial Session Eligible Cases Journey', () => {
         CASE_STATUS_TYPES.calendared,
       );
     });
+  });
+
+  it('should include small and regular cases in Hybrid and Hybrid-S sessions', () => {
+    const docketNumbers: string[] = [];
+    const hybridTrialLocation = `Despacito, Texas, ${getCurrentDateTimeInMillis()}`;
+    let hybridTrialSessionId = '';
+    let hybridSmallTrialSessionId = '';
+
+    loginAsPetitionsClerk1();
+    createTrialSession({
+      trialLocation: hybridTrialLocation,
+      sessionType: SESSION_TYPES.hybrid,
+      startDate: '12/12/2099',
+      endDate: '12/13/2099',
+      judge: 'Cohen',
+      maxCases: '2',
+    })
+      .then(({ trialSessionId }) => {
+        hybridTrialSessionId = trialSessionId;
+        return createTrialSession({
+          trialLocation: hybridTrialLocation,
+          sessionType: SESSION_TYPES.hybridSmall,
+          startDate: '12/12/2099',
+          endDate: '12/13/2099',
+          judge: 'Cohen',
+          maxCases: '2',
+        });
+      })
+      .then(({ trialSessionId }) => {
+        hybridSmallTrialSessionId = trialSessionId;
+        return createTestPaperCase({
+          caseStatus: CASE_STATUS_TYPES.generalDocketReadyForTrial,
+          caseType: CASE_TYPES_MAP.deficiency,
+          includeApwDocument: false,
+          procedureType: PROCEDURE_TYPES_MAP.small,
+          trialLocation: hybridTrialLocation,
+          yearReceived: '2019',
+        });
+      })
+      .then(({ docketNumber }) => {
+        docketNumbers.push(docketNumber);
+        return createTestPaperCase({
+          caseStatus: CASE_STATUS_TYPES.generalDocketReadyForTrial,
+          caseType: CASE_TYPES_MAP.deficiency,
+          includeApwDocument: false,
+          procedureType: PROCEDURE_TYPES_MAP.regular,
+          trialLocation: hybridTrialLocation,
+          yearReceived: '2019',
+        });
+      })
+      .then(({ docketNumber }) => {
+        docketNumbers.push(docketNumber);
+        return createTestPaperCase({
+          caseStatus: CASE_STATUS_TYPES.generalDocketReadyForTrial,
+          caseType: CASE_TYPES_MAP.deficiency,
+          includeApwDocument: false,
+          procedureType: PROCEDURE_TYPES_MAP.small,
+          trialLocation: hybridTrialLocation,
+          yearReceived: '2019',
+        });
+      })
+      .then(({ docketNumber }) => {
+        docketNumbers.push(docketNumber);
+        if (docketNumbers.length !== 3) {
+          throw new Error('Expected to create three trial-eligible cases');
+        }
+
+        [hybridTrialSessionId, hybridSmallTrialSessionId].forEach(
+          (trialSessionId: string): void => {
+            loginAsPetitionsClerk1();
+            cy.visit(`/trial-session-detail/${trialSessionId}`);
+            cy.get('[data-testid^="table-row-"]').should('have.length', 3);
+            docketNumbers.forEach((number: string): void => {
+              cy.get(`[data-testid="table-row-${number}"]`).should('exist');
+            });
+          },
+        );
+
+        const [firstDocketNumber, secondDocketNumber, thirdDocketNumber] =
+          docketNumbers;
+        if (!firstDocketNumber || !secondDocketNumber || !thirdDocketNumber) {
+          throw new Error(
+            'Expected to retain all trial-eligible docket numbers',
+          );
+        }
+
+        loginAsPetitionsClerk1();
+        cy.visit(`/trial-session-detail/${hybridTrialSessionId}`);
+        [firstDocketNumber, secondDocketNumber].forEach(
+          (number: string): void => {
+            cy.get(`[data-testid="qc-complete-${number}"]`).check({
+              force: true,
+            });
+          },
+        );
+
+        calendarTrialSession(hybridTrialSessionId);
+        cy.get('[data-testid^="warning-alert"]').should('exist');
+
+        goToCase(firstDocketNumber);
+        cy.get('[data-testid="case-status"]').should(
+          'contain',
+          CASE_STATUS_TYPES.calendared,
+        );
+        goToCase(secondDocketNumber);
+        cy.get('[data-testid="case-status"]').should(
+          'contain',
+          CASE_STATUS_TYPES.calendared,
+        );
+        goToCase(thirdDocketNumber);
+        cy.get('[data-testid="case-status"]').should(
+          'contain',
+          CASE_STATUS_TYPES.generalDocketReadyForTrial,
+        );
+      });
   });
 
   it('should create trial session and cases, then verify eligible cases granted remote motion have an indicator', () => {

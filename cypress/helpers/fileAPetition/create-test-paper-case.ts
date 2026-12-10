@@ -19,6 +19,7 @@ type TestPaperCaseOptions = {
   includeInitialCaseStatusHistory?: boolean;
   includeApwDocument?: boolean;
   includeStatistics?: boolean;
+  leadCaseJudge?: string;
   associatePetitionerWithUser?: boolean;
   name?: string;
   petitionerEmail?: string;
@@ -36,6 +37,7 @@ export const createTestPaperCase = ({
   includeInitialCaseStatusHistory = false,
   includeApwDocument = true,
   includeStatistics = true,
+  leadCaseJudge,
   associatePetitionerWithUser = false,
   name = `rick james ${getCurrentDateTimeInMillis()}`,
   petitionerEmail = 'petitioner@example.com',
@@ -53,6 +55,7 @@ export const createTestPaperCase = ({
     caseType,
     hasVerifiedIrsNotice,
     includeInitialCaseStatusHistory,
+    leadCaseJudge,
     includeApwDocument,
     includeStatistics,
     associatePetitionerWithUser,
