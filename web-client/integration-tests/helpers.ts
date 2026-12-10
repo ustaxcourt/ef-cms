@@ -550,6 +550,11 @@ export const loginAsOperation = async (
   email: string,
   password = 'Testing1234$',
 ): Promise<void> => {
+  const expectedUser = userMap[email.toLowerCase()];
+  if (!expectedUser) {
+    throw new Error(`No seeded user found for ${email}`);
+  }
+
   await cerebralTest.runSequence('signOutSequence');
 
   await cerebralTest.runSequence('updateAuthenticationFormValueSequence', {
@@ -562,26 +567,79 @@ export const loginAsOperation = async (
 
   await cerebralTest.runSequence('submitLoginSequence');
 
-  const isAuthenticated = (): boolean =>
+  type CurrentAuthState = {
+    userId: string | undefined;
+    role: string | undefined;
+    email: string | undefined;
+    token: string | undefined;
+  };
+  const getCurrentAuthState = (): CurrentAuthState => ({
+    userId: cerebralTest.getState('user.userId'),
+    role: cerebralTest.getState('user.role'),
+    email: cerebralTest.getState('user.email'),
+    token: cerebralTest.getState('token'),
+  });
+  const isAuthenticated = (authState: CurrentAuthState): boolean =>
+    Boolean(authState.userId && authState.role && authState.token);
+
+  const isAuthenticatedAsExpectedUser = (
+    authState: CurrentAuthState,
+  ): boolean =>
     Boolean(
-      cerebralTest.getState('user.userId') &&
-      cerebralTest.getState('user.role') &&
-      cerebralTest.getState('token'),
+      authState.userId === expectedUser.userId &&
+      authState.role === expectedUser['custom:role'] &&
+      authState.email?.toLowerCase() === email.toLowerCase() &&
+      authState.token,
     );
 
-  await waitForCondition({
-    booleanExpressionCondition: () => {
-      const alertError = cerebralTest.getState('alertError');
-      return isAuthenticated() || Boolean(alertError);
-    },
-    maxWait: INTEGRATION_LOGIN_TIMEOUT_MS,
-  });
+  try {
+    await waitForCondition({
+      booleanExpressionCondition: () => {
+        const alertError = cerebralTest.getState('alertError');
+        const authState = getCurrentAuthState();
+        const isAuthenticatedAsDifferentUser =
+          isAuthenticated(authState) &&
+          (authState.userId !== expectedUser.userId ||
+            authState.role !== expectedUser['custom:role'] ||
+            (authState.email &&
+              authState.email.toLowerCase() !== email.toLowerCase()));
 
-  const loggedInEmail = cerebralTest.getState('user.email');
-  if (!isAuthenticated() || (loggedInEmail && loggedInEmail !== email)) {
+        return (
+          isAuthenticatedAsExpectedUser(authState) ||
+          Boolean(alertError) ||
+          isAuthenticatedAsDifferentUser
+        );
+      },
+      maxWait: INTEGRATION_LOGIN_TIMEOUT_MS,
+    });
+  } catch (error) {
+    if (
+      !(error instanceof Error) ||
+      error.message !==
+        `Condition was not met within ${INTEGRATION_LOGIN_TIMEOUT_MS}ms`
+    ) {
+      throw error;
+    }
+
+    const authState = getCurrentAuthState();
+    throw new Error(
+      `Unable to log into ${email} within ${INTEGRATION_LOGIN_TIMEOUT_MS}ms; current user email is ${
+        authState.email || '(none)'
+      }, id is ${authState.userId || '(none)'}, role is ${
+        authState.role || '(none)'
+      }, token present: ${Boolean(authState.token)}; alert: ${JSON.stringify(
+        cerebralTest.getState('alertError'),
+      )}`,
+    );
+  }
+
+  const authState = getCurrentAuthState();
+  if (!isAuthenticatedAsExpectedUser(authState)) {
     throw new Error(
       `Unable to log into ${email}; current user email is ${
-        loggedInEmail || '(none)'
+        authState.email || '(none)'
+      }, id is ${authState.userId || '(none)'}, role is ${
+        authState.role || '(none)'
       }: ${JSON.stringify(cerebralTest.getState('alertError'))}`,
     );
   }
@@ -815,7 +873,7 @@ export const waitForCondition = async ({
   maxWait = 10000,
   refreshInterval = 500,
 }: {
-  booleanExpressionCondition: () => unknown;
+  booleanExpressionCondition: () => unknown | Promise<unknown>;
   maxWait?: number;
   refreshInterval?: number;
 }): Promise<number> => {
@@ -824,7 +882,7 @@ export const waitForCondition = async ({
   }
 
   let waitTime = 0;
-  while (!booleanExpressionCondition()) {
+  while (!(await booleanExpressionCondition())) {
     if (waitTime >= maxWait) {
       throw new Error(`Condition was not met within ${maxWait}ms`);
     }

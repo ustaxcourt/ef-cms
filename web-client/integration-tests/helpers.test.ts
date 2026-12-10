@@ -5,6 +5,7 @@ import {
   waitForCondition,
   verifySortedReceivedAtDateOfPendingItems,
 } from './helpers';
+import { userMap } from '../../shared/src/test/mockUserTokenMap';
 
 describe('helpers', () => {
   describe('loginAsOperation', () => {
@@ -15,20 +16,22 @@ describe('helpers', () => {
     it('allows a login to take longer than the default Jest test timeout', async () => {
       jest.useFakeTimers();
       const email = 'petitioner@example.com';
-      let loginPollCount = 0;
+      const expectedUser = userMap[email];
+      const loginDelayMs = 31000;
+      const loginStartedAt = jest.now();
       const cerebralTest = {
         runSequence: jest.fn().mockResolvedValue(undefined),
         getState: jest.fn((statePath: string) => {
-          loginPollCount += 1;
+          const loginIsReady = jest.now() - loginStartedAt >= loginDelayMs;
           switch (statePath) {
             case 'user.userId':
-              return loginPollCount > 61 ? 'test-user-id' : undefined;
+              return loginIsReady ? expectedUser.userId : undefined;
             case 'user.role':
-              return loginPollCount > 61 ? 'petitioner' : undefined;
+              return loginIsReady ? expectedUser['custom:role'] : undefined;
             case 'token':
-              return loginPollCount > 61 ? 'test-token' : undefined;
+              return loginIsReady ? 'test-token' : undefined;
             case 'user.email':
-              return loginPollCount > 61 ? email : undefined;
+              return loginIsReady ? email : undefined;
             default:
               return undefined;
           }
@@ -36,9 +39,10 @@ describe('helpers', () => {
       };
 
       const loginPromise = loginAsOperation(cerebralTest, email);
-      await jest.advanceTimersByTimeAsync(31000);
+      await jest.advanceTimersByTimeAsync(loginDelayMs);
 
       await expect(loginPromise).resolves.toBeUndefined();
+      expect(jest.now() - loginStartedAt).toBeGreaterThanOrEqual(loginDelayMs);
     });
 
     it('surfaces login errors without waiting for the timeout', async () => {
@@ -55,7 +59,7 @@ describe('helpers', () => {
       };
 
       await expect(loginAsOperation(cerebralTest, email)).rejects.toThrow(
-        `Unable to log into ${email}; current user email is (none): ${JSON.stringify(
+        `Unable to log into ${email}; current user email is (none), id is (none), role is (none): ${JSON.stringify(
           alertError,
         )}`,
       );
@@ -65,6 +69,7 @@ describe('helpers', () => {
       jest.useFakeTimers();
       const email = 'petitioner@example.com';
       const loggedInEmail = 'docketclerk@example.com';
+      const loggedInUser = userMap[loggedInEmail];
       const cerebralTest = {
         runSequence: jest.fn().mockResolvedValue(undefined),
         getState: jest.fn((statePath: string) => {
@@ -72,9 +77,9 @@ describe('helpers', () => {
             case 'user.email':
               return loggedInEmail;
             case 'user.userId':
-              return 'test-user-id';
+              return loggedInUser.userId;
             case 'user.role':
-              return 'docketclerk';
+              return loggedInUser['custom:role'];
             case 'token':
               return 'test-token';
             default:
@@ -84,21 +89,23 @@ describe('helpers', () => {
       };
 
       await expect(loginAsOperation(cerebralTest, email)).rejects.toThrow(
-        `Unable to log into ${email}; current user email is ${loggedInEmail}: undefined`,
+        `Unable to log into ${email}; current user email is ${loggedInEmail}, id is ${loggedInUser.userId}, role is ${loggedInUser['custom:role']}: undefined`,
       );
       expect(jest.getTimerCount()).toBe(0);
     });
 
-    it('accepts an authenticated user when the email is unavailable', async () => {
+    it('does not accept an authenticated user when the email is unavailable', async () => {
+      jest.useFakeTimers();
       const email = 'petitioner@example.com';
+      const expectedUser = userMap[email];
       const cerebralTest = {
         runSequence: jest.fn().mockResolvedValue(undefined),
         getState: jest.fn((statePath: string) => {
           switch (statePath) {
             case 'user.userId':
-              return 'test-user-id';
+              return expectedUser.userId;
             case 'user.role':
-              return 'petitioner';
+              return expectedUser['custom:role'];
             case 'token':
               return 'test-token';
             default:
@@ -107,19 +114,58 @@ describe('helpers', () => {
         }),
       };
 
-      await expect(
-        loginAsOperation(cerebralTest, email),
-      ).resolves.toBeUndefined();
+      const loginPromise = loginAsOperation(cerebralTest, email);
+      const rejection = loginPromise.then(
+        () => undefined,
+        error => error,
+      );
+      await jest.advanceTimersByTimeAsync(120000);
+
+      await expect(rejection).resolves.toMatchObject({
+        message: `Unable to log into ${email} within 120000ms; current user email is (none), id is ${expectedUser.userId}, role is ${expectedUser['custom:role']}, token present: true; alert: undefined`,
+      });
+    });
+
+    it('does not accept an authenticated user with the expected email but wrong identity', async () => {
+      jest.useFakeTimers();
+      const email = 'petitioner@example.com';
+      const wrongUser = userMap['docketclerk@example.com'];
+      const cerebralTest = {
+        runSequence: jest.fn().mockResolvedValue(undefined),
+        getState: jest.fn((statePath: string) => {
+          switch (statePath) {
+            case 'user.userId':
+              return wrongUser.userId;
+            case 'user.role':
+              return wrongUser['custom:role'];
+            case 'user.email':
+              return email;
+            case 'token':
+              return 'test-token';
+            default:
+              return undefined;
+          }
+        }),
+      };
+
+      await expect(loginAsOperation(cerebralTest, email)).rejects.toThrow(
+        `Unable to log into ${email}; current user email is ${email}, id is ${wrongUser.userId}, role is ${wrongUser['custom:role']}: undefined`,
+      );
+      expect(jest.getTimerCount()).toBe(0);
     });
 
     it('does not accept a user id without an authentication token', async () => {
       jest.useFakeTimers();
       const email = 'petitioner@example.com';
+      const expectedUser = userMap[email];
       const cerebralTest = {
         runSequence: jest.fn().mockResolvedValue(undefined),
         getState: jest.fn((statePath: string) => {
           if (statePath === 'user.userId') {
-            return 'test-user-id';
+            return expectedUser.userId;
+          }
+          if (statePath === 'user.role') {
+            return expectedUser['custom:role'];
           }
           return undefined;
         }),
@@ -133,8 +179,20 @@ describe('helpers', () => {
       await jest.advanceTimersByTimeAsync(120000);
 
       await expect(rejection).resolves.toMatchObject({
-        message: 'Condition was not met within 120000ms',
+        message: `Unable to log into ${email} within 120000ms; current user email is (none), id is ${expectedUser.userId}, role is ${expectedUser['custom:role']}, token present: false; alert: undefined`,
       });
+    });
+
+    it('rejects emails that do not match a seeded user', async () => {
+      const cerebralTest = {
+        runSequence: jest.fn().mockResolvedValue(undefined),
+        getState: jest.fn(),
+      };
+
+      await expect(
+        loginAsOperation(cerebralTest, 'not-seeded@example.com'),
+      ).rejects.toThrow('No seeded user found for not-seeded@example.com');
+      expect(cerebralTest.runSequence).not.toHaveBeenCalled();
     });
   });
 
@@ -149,6 +207,24 @@ describe('helpers', () => {
         .fn()
         .mockReturnValueOnce(false)
         .mockReturnValue(true);
+      const waitPromise = waitForCondition({
+        booleanExpressionCondition: condition,
+        maxWait: 20,
+        refreshInterval: 10,
+      });
+
+      await jest.advanceTimersByTimeAsync(10);
+
+      await expect(waitPromise).resolves.toBe(10);
+      expect(condition).toHaveBeenCalledTimes(2);
+    });
+
+    it('awaits asynchronous conditions while polling', async () => {
+      jest.useFakeTimers();
+      const condition = jest
+        .fn()
+        .mockResolvedValueOnce(false)
+        .mockResolvedValue(true);
       const waitPromise = waitForCondition({
         booleanExpressionCondition: condition,
         maxWait: 20,
@@ -251,7 +327,7 @@ describe('helpers', () => {
   });
 
   describe('verifySortedReceivedAtDateOfPendingItems', () => {
-    const sortedISODates = [
+    const getSortedISODates = (): { receivedAt: string }[] => [
       {
         receivedAt: '1980-01-01T05:00:00.000Z',
       },
@@ -266,14 +342,17 @@ describe('helpers', () => {
       },
     ];
     it('should return true if ISO dates of pending items are sorted chronologically', () => {
-      const isSorted = verifySortedReceivedAtDateOfPendingItems(sortedISODates);
+      const isSorted =
+        verifySortedReceivedAtDateOfPendingItems(getSortedISODates());
       expect(isSorted).toEqual(true);
     });
     it('should return false if ISO dates of pending items are not sorted chronologically', () => {
-      sortedISODates.unshift({
-        receivedAt: '1999-01-01T05:00:00.000Z',
-      });
-      const unsortedISODates = sortedISODates;
+      const unsortedISODates = [
+        {
+          receivedAt: '1999-01-01T05:00:00.000Z',
+        },
+        ...getSortedISODates(),
+      ];
       const isSorted =
         verifySortedReceivedAtDateOfPendingItems(unsortedISODates);
       expect(isSorted).toEqual(false);

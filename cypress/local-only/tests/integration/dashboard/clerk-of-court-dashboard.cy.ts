@@ -2,7 +2,6 @@ import {
   FORMATS,
   createDateAtStartOfWeekEST,
   createISODateString,
-  deconstructDate,
   formatDateString,
   prepareDateFromString,
 } from '@shared/business/utilities/DateHandler';
@@ -53,8 +52,6 @@ const getTableRows = (doc: Document): string[][] =>
   );
 
 describe('Clerk of Court Dashboard', () => {
-  const { year } = deconstructDate(createISODateString());
-
   beforeEach(() => {
     Cypress.session.clearCurrentSessionData();
   });
@@ -149,13 +146,15 @@ describe('Clerk of Court Dashboard', () => {
   });
 
   it('should display petitions data', () => {
-    createTestPaperCase({ receivedAt: createISODateString() }).then(() => {
+    const receivedAt = createISODateString();
+
+    createTestPaperCase({ receivedAt }).then(() => {
       cy.intercept('GET', '**/clerk-dashboard-stats/petitions').as(
         'clerkDashboardStats',
       );
       loginAsClerkOfCourt();
       cy.wait('@clerkDashboardStats').then(clerkDashboardStats => {
-        const { fiscalYear } = clerkDashboardStats.response!.body;
+        const { fiscalYear, year } = clerkDashboardStats.response!.body;
         const calendarYearTotal =
           clerkDashboardStats.response!.body.calendarYearPetitionStats.petitionsByServiceType.reduce(
             (yearTotal: number, entry: any) => yearTotal + entry.total,
@@ -648,6 +647,9 @@ describe('Clerk of Court Dashboard', () => {
 
   it('should display mobile view correctly for petitions data', () => {
     cy.viewport('iphone-x');
+    cy.intercept('GET', '**/clerk-dashboard-stats/petitions').as(
+      'clerkDashboardStats',
+    );
     loginAsClerkOfCourt();
     cy.get('[data-testid="dashboard-clerk-of-court-mobile-selector"]').select(
       'petitions',
@@ -658,42 +660,50 @@ describe('Clerk of Court Dashboard', () => {
       'Total petitions created in YTD',
     );
 
-    cy.get(`[data-testid="Petitions Created in YTD ${year}-pie-graph-div"]`)
-      .eq(0)
-      .should('exist');
-    cy.get(`[data-testid="Petitions Created in YTD ${year}-pie-graph-legend"]`)
-      .eq(0)
-      .should('exist');
-    cy.get(
-      `[data-testid="Petitions Created in YTD ${year}-pie-graph-html-button"]`,
-    )
-      .eq(0)
-      .should('exist');
+    cy.wait('@clerkDashboardStats').then(clerkDashboardStats => {
+      const { year } = clerkDashboardStats.response!.body;
 
-    cy.get(`[data-testid="Petitions Created in YTD ${year}-pie-graph-div"]`)
-      .eq(1)
-      .should('exist');
-    cy.get(`[data-testid="Petitions Created in YTD ${year}-pie-graph-legend"]`)
-      .eq(1)
-      .should('exist');
-    cy.get(
-      `[data-testid="Petitions Created in YTD ${year}-pie-graph-html-button"]`,
-    )
-      .eq(1)
-      .should('exist');
+      cy.get(`[data-testid="Petitions Created in YTD ${year}-pie-graph-div"]`)
+        .eq(0)
+        .should('exist');
+      cy.get(
+        `[data-testid="Petitions Created in YTD ${year}-pie-graph-legend"]`,
+      )
+        .eq(0)
+        .should('exist');
+      cy.get(
+        `[data-testid="Petitions Created in YTD ${year}-pie-graph-html-button"]`,
+      )
+        .eq(0)
+        .should('exist');
 
-    cy.get(
-      '[data-testid="Petitions: Total Petitions by Month-bar-graph-div"]',
-    ).should('exist');
-    cy.get(
-      '[data-testid="Petitions: Total Petitions by Month-bar-graph-legend"]',
-    ).should('exist');
-    cy.get(
-      '[data-testid="Petitions: Total Petitions by Month-bar-graph-html-button"]',
-    ).should('exist');
+      cy.get(`[data-testid="Petitions Created in YTD ${year}-pie-graph-div"]`)
+        .eq(1)
+        .should('exist');
+      cy.get(
+        `[data-testid="Petitions Created in YTD ${year}-pie-graph-legend"]`,
+      )
+        .eq(1)
+        .should('exist');
+      cy.get(
+        `[data-testid="Petitions Created in YTD ${year}-pie-graph-html-button"]`,
+      )
+        .eq(1)
+        .should('exist');
 
-    cy.get('[data-testid="calendar-year-to-date"]').should('exist');
-    cy.get('[data-testid="fiscal-year-to-date"]').should('exist');
+      cy.get(
+        '[data-testid="Petitions: Total Petitions by Month-bar-graph-div"]',
+      ).should('exist');
+      cy.get(
+        '[data-testid="Petitions: Total Petitions by Month-bar-graph-legend"]',
+      ).should('exist');
+      cy.get(
+        '[data-testid="Petitions: Total Petitions by Month-bar-graph-html-button"]',
+      ).should('exist');
+
+      cy.get('[data-testid="calendar-year-to-date"]').should('exist');
+      cy.get('[data-testid="fiscal-year-to-date"]').should('exist');
+    });
   });
 
   it('should display mobile view correctly for cases data', () => {
