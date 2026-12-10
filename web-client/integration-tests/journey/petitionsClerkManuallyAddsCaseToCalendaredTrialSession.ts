@@ -1,12 +1,11 @@
 import { refreshElasticsearchIndex } from '../helpers';
 
-export const petitionsClerkManuallyAddsCaseToCalendaredTrialSession = (
-  cerebralTest,
-  createdCasesIndex,
-) => {
-  return it('Petitions clerk manually adds a case to a calendared trial session', async () => {
-    const caseToAdd = cerebralTest.createdCases[createdCasesIndex];
-
+export const petitionsClerkManuallyAddsCaseToCalendaredTrialSessionOperation =
+  async (
+    cerebralTest,
+    caseToAdd: string,
+    trialSessionId: string,
+  ): Promise<void> => {
     await cerebralTest.runSequence('gotoCaseDetailSequence', {
       docketNumber: caseToAdd,
     });
@@ -20,12 +19,23 @@ export const petitionsClerkManuallyAddsCaseToCalendaredTrialSession = (
 
     await cerebralTest.runSequence('updateModalValueSequence', {
       key: 'trialSessionId',
-      value: cerebralTest.trialSessionId,
+      value: trialSessionId,
     });
 
     await cerebralTest.runSequence('addCaseToTrialSessionSequence');
     await refreshElasticsearchIndex();
 
     expect(cerebralTest.getState('caseDetail.trialDate')).toBeDefined();
+  };
+
+export const petitionsClerkManuallyAddsCaseToCalendaredTrialSession = (
+  cerebralTest,
+  createdCasesIndex,
+) =>
+  it('Petitions clerk manually adds a case to a calendared trial session', async () => {
+    await petitionsClerkManuallyAddsCaseToCalendaredTrialSessionOperation(
+      cerebralTest,
+      cerebralTest.createdCases[createdCasesIndex],
+      cerebralTest.trialSessionId,
+    );
   });
-};

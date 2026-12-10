@@ -3,6 +3,8 @@ import { DocketEntry } from '@shared/business/entities/DocketEntry';
 import { FORMATS } from '@shared/business/utilities/DateHandler';
 import { waitForCondition } from '../helpers';
 
+const IRS_CASE_STATE_WAIT_BUDGET_MS = 90000;
+
 export const petitionsClerkSubmitsCaseToIrsOperation = async (
   cerebralTest,
 ): Promise<void> => {
@@ -43,15 +45,23 @@ export const petitionsClerkSubmitsCaseToIrsOperation = async (
   await cerebralTest.runSequence('clearAlertSequence');
   await cerebralTest.runSequence('serveCaseToIrsSequence');
 
+  const waitStartedAt = performance.now();
   await waitForCondition({
-    booleanExpressionCondition: () =>
-      !cerebralTest.getState('progressIndicator.waitingForResponse') &&
-      !cerebralTest.getState('modal.showModal') &&
-      (cerebralTest.getState('currentPage') === 'PrintPaperPetitionReceipt' ||
-        cerebralTest.getState('alertSuccess.message') ===
-          'Petition served to IRS.'),
-    maxWait: 60000,
+    booleanExpressionCondition: () => {
+      const alertError = cerebralTest.getState('alertError');
+      return (
+        Boolean(alertError) ||
+        (!cerebralTest.getState('progressIndicator.waitingForResponse') &&
+          !cerebralTest.getState('modal.showModal') &&
+          (cerebralTest.getState('currentPage') ===
+            'PrintPaperPetitionReceipt' ||
+            cerebralTest.getState('alertSuccess.message') ===
+              'Petition served to IRS.'))
+      );
+    },
+    maxWait: IRS_CASE_STATE_WAIT_BUDGET_MS,
   });
+  expect(cerebralTest.getState('alertError')).toBeUndefined();
 
   cerebralTest.setState('caseDetail', {});
   await cerebralTest.runSequence('gotoCaseDetailSequence', {
@@ -60,6 +70,10 @@ export const petitionsClerkSubmitsCaseToIrsOperation = async (
 
   await waitForCondition({
     booleanExpressionCondition: (): boolean => {
+      if (cerebralTest.getState('alertError')) {
+        return true;
+      }
+
       const caseDetail = cerebralTest.getState('caseDetail');
       const documents = caseDetail.docketEntries;
       return (
@@ -75,8 +89,12 @@ export const petitionsClerkSubmitsCaseToIrsOperation = async (
         )
       );
     },
-    maxWait: 60000,
+    maxWait: Math.max(
+      0,
+      IRS_CASE_STATE_WAIT_BUDGET_MS - (performance.now() - waitStartedAt),
+    ),
   });
+  expect(cerebralTest.getState('alertError')).toBeUndefined();
 
   expect(cerebralTest.getState('caseDetail.irsNoticeDate')).toEqual(
     '2017-12-24T05:00:00.000Z',
@@ -98,4 +116,4 @@ export const petitionsClerkSubmitsCaseToIrsOperation = async (
 export const petitionsClerkSubmitsCaseToIrs = cerebralTest =>
   it('Petitions clerk submits case to IRS', async () => {
     await petitionsClerkSubmitsCaseToIrsOperation(cerebralTest);
-  }, 120000);
+  }, 150000);
