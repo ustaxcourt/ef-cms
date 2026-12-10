@@ -3,6 +3,7 @@ import {
   INITIAL_DOCUMENT_TYPES,
 } from '@shared/business/entities/EntityConstants';
 import { createTestPaperCase } from '../../../../helpers/fileAPetition/create-test-paper-case';
+import { createAndServePaperPetition } from '../../../../helpers/fileAPetition/create-and-serve-paper-petition';
 import { externalUserCreatesElectronicCase } from '../../../../helpers/fileAPetition/petitioner-creates-electronic-case';
 import {
   createMessage,
@@ -139,7 +140,7 @@ describe('Messages', () => {
       it('should go to case detail and open the dialog to create a new message with an attachment', () => {
         cy.intercept('POST', '**/messages').as('createMessage');
 
-        createFreshNewCase().then(docketNumber => {
+        createAndServePaperPetition().then(({ docketNumber }) => {
           cy.window().then(window => {
             cy.stub(window, 'open').as('windowOpen');
           });
