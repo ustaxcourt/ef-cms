@@ -47,8 +47,52 @@ describe('helpers', () => {
       };
 
       await expect(loginAsOperation(cerebralTest, email)).rejects.toThrow(
-        `Unable to log into ${email}: ${JSON.stringify(alertError)}`,
+        `Unable to log into ${email}; current user email is (none): ${JSON.stringify(
+          alertError,
+        )}`,
       );
+    });
+
+    it('fails immediately when a different user is logged in', async () => {
+      jest.useFakeTimers();
+      const email = 'petitioner@example.com';
+      const loggedInEmail = 'docketclerk@example.com';
+      const cerebralTest = {
+        runSequence: jest.fn().mockResolvedValue(undefined),
+        getState: jest.fn((statePath: string) => {
+          if (statePath === 'user.email') {
+            return loggedInEmail;
+          }
+          if (statePath === 'user.userId') {
+            return 'test-user-id';
+          }
+          return undefined;
+        }),
+      };
+
+      await expect(loginAsOperation(cerebralTest, email)).rejects.toThrow(
+        `Unable to log into ${email}; current user email is ${loggedInEmail}: undefined`,
+      );
+      expect(jest.getTimerCount()).toBe(0);
+    });
+
+    it('fails immediately when a user is loaded without an email', async () => {
+      jest.useFakeTimers();
+      const email = 'petitioner@example.com';
+      const cerebralTest = {
+        runSequence: jest.fn().mockResolvedValue(undefined),
+        getState: jest.fn((statePath: string) => {
+          if (statePath === 'user.userId') {
+            return 'test-user-id';
+          }
+          return undefined;
+        }),
+      };
+
+      await expect(loginAsOperation(cerebralTest, email)).rejects.toThrow(
+        `Unable to log into ${email}; current user email is (none): undefined`,
+      );
+      expect(jest.getTimerCount()).toBe(0);
     });
   });
 

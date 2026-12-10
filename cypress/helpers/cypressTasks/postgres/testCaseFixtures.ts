@@ -19,7 +19,11 @@ import type {
   ProcedureType,
 } from '@shared/business/entities/EntityConstants';
 import { DocketEntry } from '@shared/business/entities/DocketEntry';
-import { FORMATS, formatNow } from '@shared/business/utilities/DateHandler';
+import {
+  FORMATS,
+  formatDateString,
+  formatNow,
+} from '@shared/business/utilities/DateHandler';
 import { getUniqueId } from '@shared/sharedAppContext';
 import { MOCK_CASE } from '@shared/test/mockCase';
 import { docketClerkUser } from '@shared/test/mockUsers';
@@ -56,6 +60,7 @@ export type CypressTestCaseGroupOptions = {
   hasVerifiedIrsNotice?: boolean;
   remoteTrialGranted?: boolean;
   remoteTrialGrantedDate?: string;
+  receivedAt?: string;
   yearReceived?: string;
   trialLocation?: string;
 };
@@ -163,6 +168,7 @@ export const createCypressTestCaseGroup = async ({
   hasVerifiedIrsNotice = true,
   remoteTrialGranted,
   remoteTrialGrantedDate,
+  receivedAt,
   yearReceived,
   trialLocation = 'Birmingham, Alabama',
 }: CypressTestCaseGroupOptions = {}): Promise<CypressTestCaseGroup> => {
@@ -193,9 +199,8 @@ export const createCypressTestCaseGroup = async ({
   }
   const dbConnection = await getCypressPostgresDb();
   const now = formatNow(FORMATS.ISO);
-  const caseReceivedAt = yearReceived
-    ? `${yearReceived}-01-02T05:00:00.000Z`
-    : now;
+  const caseReceivedAt =
+    receivedAt ?? (yearReceived ? `${yearReceived}-01-02T05:00:00.000Z` : now);
   const docketYear = caseReceivedAt.slice(2, 4);
   let group: CypressTestCaseGroup | undefined;
 
@@ -422,9 +427,11 @@ export const createCypressTestCaseGroup = async ({
             numberOfMemberCases > 0
               ? (createdDocketNumbers[0] ?? docketNumber)
               : undefined,
-          mailingDate: yearReceived
-            ? `01/02/${yearReceived}`
-            : formatNow(FORMATS.MMDDYYYY),
+          mailingDate: receivedAt
+            ? formatDateString(receivedAt, FORMATS.MMDDYYYY)
+            : yearReceived
+              ? `01/02/${yearReceived}`
+              : formatNow(FORMATS.MMDDYYYY),
           partyType:
             additionalPetitioners.length > 0
               ? PARTY_TYPES.petitionerSpouse

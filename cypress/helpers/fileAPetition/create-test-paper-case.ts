@@ -24,6 +24,7 @@ type TestPaperCaseOptions = {
   name?: string;
   petitionerEmail?: string;
   procedureType?: ProcedureType;
+  receivedAt?: string;
   remoteTrialGranted?: boolean;
   remoteTrialGrantedDate?: string;
   trialLocation?: string;
@@ -42,6 +43,7 @@ export const createTestPaperCase = ({
   name = `rick james ${getCurrentDateTimeInMillis()}`,
   petitionerEmail = 'petitioner@example.com',
   procedureType = PROCEDURE_TYPES_MAP.regular,
+  receivedAt,
   remoteTrialGranted,
   remoteTrialGrantedDate,
   trialLocation = 'Birmingham, Alabama',
@@ -63,6 +65,7 @@ export const createTestPaperCase = ({
     petitionerEmail,
     petitionerName: name,
     procedureType,
+    receivedAt,
     remoteTrialGranted,
     remoteTrialGrantedDate,
     trialLocation,

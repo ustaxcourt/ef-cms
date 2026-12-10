@@ -35,13 +35,19 @@ describe('Docket clerk standalone remote trial session journey', () => {
 
   loginAs(cerebralTest, 'docketclerk@example.com');
   it('Create a standalone remote trial session with Small session type', async () => {
-    await axiosInstance.post(
+    const trialSession = {
+      ...MOCK_TRIAL_STANDALONE_REMOTE,
+      trialSessionId: cerebralTest.applicationContext.getUniqueId(),
+    };
+    const { data: createdTrialSession } = await axiosInstance.post(
       'http://localhost:4000/trial-sessions',
-      MOCK_TRIAL_STANDALONE_REMOTE,
+      trialSession,
+    );
+    expect(createdTrialSession.trialSessionId).toEqual(
+      trialSession.trialSessionId,
     );
 
-    cerebralTest.lastCreatedTrialSessionId =
-      MOCK_TRIAL_STANDALONE_REMOTE.trialSessionId;
+    cerebralTest.lastCreatedTrialSessionId = trialSession.trialSessionId;
 
     await refreshElasticsearchIndex();
   });
