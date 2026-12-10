@@ -90,6 +90,7 @@ describe('scheduled petition payment updates', () => {
   it('fails the invocation when the generic handler returns an error response', async () => {
     jest.mocked(genericHandler).mockResolvedValue({
       body: 'Maintenance mode is enabled',
+      headers: {},
       statusCode: 400,
     });
     await expect(handler(event)).rejects.toThrow('Maintenance mode is enabled');
