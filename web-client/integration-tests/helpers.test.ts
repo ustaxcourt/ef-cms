@@ -19,11 +19,19 @@ describe('helpers', () => {
       const cerebralTest = {
         runSequence: jest.fn().mockResolvedValue(undefined),
         getState: jest.fn((statePath: string) => {
-          if (statePath === 'user.email') {
-            loginPollCount += 1;
-            return loginPollCount > 61 ? email : undefined;
+          loginPollCount += 1;
+          switch (statePath) {
+            case 'user.userId':
+              return loginPollCount > 61 ? 'test-user-id' : undefined;
+            case 'user.role':
+              return loginPollCount > 61 ? 'petitioner' : undefined;
+            case 'token':
+              return loginPollCount > 61 ? 'test-token' : undefined;
+            case 'user.email':
+              return loginPollCount > 61 ? email : undefined;
+            default:
+              return undefined;
           }
-          return undefined;
         }),
       };
 
@@ -60,13 +68,18 @@ describe('helpers', () => {
       const cerebralTest = {
         runSequence: jest.fn().mockResolvedValue(undefined),
         getState: jest.fn((statePath: string) => {
-          if (statePath === 'user.email') {
-            return loggedInEmail;
+          switch (statePath) {
+            case 'user.email':
+              return loggedInEmail;
+            case 'user.userId':
+              return 'test-user-id';
+            case 'user.role':
+              return 'docketclerk';
+            case 'token':
+              return 'test-token';
+            default:
+              return undefined;
           }
-          if (statePath === 'user.userId') {
-            return 'test-user-id';
-          }
-          return undefined;
         }),
       };
 
@@ -76,7 +89,30 @@ describe('helpers', () => {
       expect(jest.getTimerCount()).toBe(0);
     });
 
-    it('fails immediately when a user is loaded without an email', async () => {
+    it('accepts an authenticated user when the email is unavailable', async () => {
+      const email = 'petitioner@example.com';
+      const cerebralTest = {
+        runSequence: jest.fn().mockResolvedValue(undefined),
+        getState: jest.fn((statePath: string) => {
+          switch (statePath) {
+            case 'user.userId':
+              return 'test-user-id';
+            case 'user.role':
+              return 'petitioner';
+            case 'token':
+              return 'test-token';
+            default:
+              return undefined;
+          }
+        }),
+      };
+
+      await expect(
+        loginAsOperation(cerebralTest, email),
+      ).resolves.toBeUndefined();
+    });
+
+    it('does not accept a user id without an authentication token', async () => {
       jest.useFakeTimers();
       const email = 'petitioner@example.com';
       const cerebralTest = {
@@ -89,10 +125,16 @@ describe('helpers', () => {
         }),
       };
 
-      await expect(loginAsOperation(cerebralTest, email)).rejects.toThrow(
-        `Unable to log into ${email}; current user email is (none): undefined`,
+      const loginPromise = loginAsOperation(cerebralTest, email);
+      const rejection = loginPromise.then(
+        () => undefined,
+        error => error,
       );
-      expect(jest.getTimerCount()).toBe(0);
+      await jest.advanceTimersByTimeAsync(120000);
+
+      await expect(rejection).resolves.toMatchObject({
+        message: 'Condition was not met within 120000ms',
+      });
     });
   });
 
