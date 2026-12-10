@@ -3,7 +3,7 @@ import {
   FORMATS,
   formatNow,
 } from '../../../../../shared/src/business/utilities/DateHandler';
-import { createAndServePaperPetition } from '../../../../helpers/fileAPetition/create-and-serve-paper-petition';
+import { createTestPaperCase } from '../../../../helpers/fileAPetition/create-test-paper-case';
 
 describe('Custom Case Report CSV export', () => {
   beforeEach(() => {
@@ -11,15 +11,15 @@ describe('Custom Case Report CSV export', () => {
   });
 
   it('should download the Custom Case Report data in CSV format', () => {
-    createAndServePaperPetition({ yearReceived: '1950' }).then(caseRecord => {
+    createTestPaperCase({ yearReceived: '1950' }).then(({ docketNumber }) => {
       loginAsDocketClerk();
-      cy.visit('/reports/custom-case')
+      cy.visit('/reports/custom-case');
       cy.get('[data-testid="export-custom-case-report"]').should('be.disabled');
       cy.get('[data-testid="submit-custom-case-report-button"]').click();
 
-      cy.get(
-        `[data-testid="custom-case-report-row-${caseRecord.docketNumber}"]`,
-      ).should('exist');
+      cy.get(`[data-testid="custom-case-report-row-${docketNumber}"]`).should(
+        'exist',
+      );
 
       cy.get('[data-testid="export-custom-case-report"]').should('be.enabled');
       cy.get('[data-testid="export-custom-case-report"]').click();

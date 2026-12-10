@@ -2,7 +2,7 @@ import {
   CASE_STATUS_TYPES,
   INITIAL_DOCUMENT_TYPES,
 } from '@shared/business/entities/EntityConstants';
-import { createAndServePaperPetition } from '../../../../helpers/fileAPetition/create-and-serve-paper-petition';
+import { createTestPaperCase } from '../../../../helpers/fileAPetition/create-test-paper-case';
 import { externalUserCreatesElectronicCase } from '../../../../helpers/fileAPetition/petitioner-creates-electronic-case';
 import {
   createMessage,
@@ -34,16 +34,17 @@ import {
 } from '../../../../helpers/authentication/login-as-helpers';
 import { createOrder } from '../../../../helpers/caseDetail/docketRecord/courtIssuedFiling/create-order-and-decision';
 import { calendarTrialSession } from '../../../../helpers/trialSession/calendar-trial-session';
-import { createTrialSession } from '../../../../helpers/trialSession/create-trial-session';
+import { createTestTrialSession as createTrialSession } from '../../../../helpers/trialSession/create-test-trial-session';
 import { scheduleTrialSession } from '../../../../helpers/trialSession/schedule-trial-session';
-import { updateCaseStatus } from '../../../../helpers/caseDetail/caseInformation/update-case-status';
 import { petitionsClerkQcsAndServesElectronicCase } from '../../../../helpers/documentQC/petitions-clerk-qcs-and-serves-electronic-case';
 import { petitionerFilesDocumentForDocketClerkQc } from '../../../../helpers/caseDetail/docketRecord/electronicFiling/petitioner-files-and-docket-clerk-completes-document-qc';
 
 describe('Messages', () => {
   const createFreshNewCase = (): Cypress.Chainable<string> => {
-    loginAsPetitioner();
-    return externalUserCreatesElectronicCase().then(docketNumber => {
+    return createTestPaperCase({
+      caseStatus: CASE_STATUS_TYPES.new,
+      includeApwDocument: false,
+    }).then(({ docketNumber }) => {
       loginAsDocketClerk();
       goToCase(docketNumber);
       cy.get('[data-testid="case-status"]').should(
@@ -62,13 +63,13 @@ describe('Messages', () => {
       startDate: '02/02/2099',
       trialLocation: 'Anchorage, Alaska',
     }).then(({ trialSessionId }) => {
-      return createAndServePaperPetition({
+      return createTestPaperCase({
+        caseStatus: CASE_STATUS_TYPES.generalDocketReadyForTrial,
         includeApwDocument: false,
         trialLocation: 'Anchorage, Alaska',
       }).then(({ docketNumber }) => {
         loginAsDocketClerk();
         goToCase(docketNumber);
-        updateCaseStatus(CASE_STATUS_TYPES.generalDocketReadyForTrial);
         calendarTrialSession(trialSessionId);
         scheduleTrialSession(docketNumber, trialSessionId);
         loginAsDocketClerk();
@@ -259,7 +260,7 @@ describe('Messages', () => {
 
   describe('Message sorting', () => {
     const createMessageSortingFixture = (): Cypress.Chainable<string> => {
-      return createAndServePaperPetition().then(({ docketNumber }) => {
+      return createTestPaperCase().then(({ docketNumber }) => {
         goToCase(docketNumber);
         sendMessagesToCompletedTab(DOCKET_CLERK_ID);
         loginAsPetitionsClerk();

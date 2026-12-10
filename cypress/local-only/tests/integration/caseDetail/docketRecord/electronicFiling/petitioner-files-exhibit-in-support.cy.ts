@@ -100,7 +100,10 @@ describe(
           .and('contain', primaryFilerName);
 
         // Exhibit in Support docs display when filtered to show "Exhibits".
-        cy.get('#document-filter-by').select('Exhibits');
+        cy.get('[data-testid="docket-record-filter"]')
+          .filter(':visible')
+          .first()
+          .select('Exhibits');
         cy.get('[data-testid="document-viewer-link-EXS"]').should('exist');
       });
     });
@@ -322,7 +325,10 @@ describe(
 
         cy.get('@motionRow').find('.number-of-pages').should('have.text', '2');
 
-        cy.get('#document-filter-by').select('Exhibits');
+        cy.get('[data-testid="docket-record-filter"]')
+          .filter(':visible')
+          .first()
+          .select('Exhibits');
         cy.get('[data-testid="document-download-link-EXS"]').should('exist');
 
         loginAsDocketClerk();
@@ -483,7 +489,10 @@ describe(
           .should('contain', '(Attachment(s))')
           .and('contain', '(C/S');
 
-        cy.get('#document-filter-by').select('Exhibits');
+        cy.get('[data-testid="docket-record-filter"]')
+          .filter(':visible')
+          .first()
+          .select('Exhibits');
         cy.get('[data-testid="document-download-link-EXS"]').should('exist');
       });
     });

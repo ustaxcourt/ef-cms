@@ -5,8 +5,8 @@ import {
   loginAsDocketClerk1,
 } from 'cypress/helpers/authentication/login-as-helpers';
 import { createAndServePaperFiling } from 'cypress/helpers/caseDetail/docketRecord/paperFiling/create-and-serve-paper-filing';
-import { createAndServePaperPetition } from 'cypress/helpers/fileAPetition/create-and-serve-paper-petition';
-import { createTrialSession } from 'cypress/helpers/trialSession/create-trial-session';
+import { createTestPaperCase } from 'cypress/helpers/fileAPetition/create-test-paper-case';
+import { createTestTrialSession as createTrialSession } from 'cypress/helpers/trialSession/create-test-trial-session';
 import {
   createMessage,
   enterSubject,
@@ -29,7 +29,7 @@ describe('Judge grants/denies a motion (replaces Apply Stamp flow)', () => {
   const createMotionCase = (): Cypress.Chainable<MotionCaseFixture> => {
     loginAsCaseServicesSupervisor();
 
-    return createAndServePaperPetition({ yearReceived: '2025' }).then(
+    return createTestPaperCase({ yearReceived: '2025' }).then(
       ({ docketNumber }) => {
         loginAsCaseServicesSupervisor();
         cy.visit(`/case-detail/${docketNumber}`);
@@ -57,74 +57,72 @@ describe('Judge grants/denies a motion (replaces Apply Stamp flow)', () => {
   describe('case NOT part of a trial session', () => {
     it('should let a judge create a draft Order granting the motion', () => {
       loginAsCaseServicesSupervisor();
-      createAndServePaperPetition({ yearReceived: '2025' }).then(
-        ({ docketNumber }) => {
-          loginAsCaseServicesSupervisor();
-          cy.visit(`/case-detail/${docketNumber}`);
-          createAndServePaperFiling({
-            dateReceived: today,
-            documentType: motionType,
-          });
+      createTestPaperCase({ yearReceived: '2025' }).then(({ docketNumber }) => {
+        loginAsCaseServicesSupervisor();
+        cy.visit(`/case-detail/${docketNumber}`);
+        createAndServePaperFiling({
+          dateReceived: today,
+          documentType: motionType,
+        });
 
-          loginAsColvin();
-          cy.visit(`/case-detail/${docketNumber}`);
-          openGrantDenyMotionFromDocumentView();
+        loginAsColvin();
+        cy.visit(`/case-detail/${docketNumber}`);
+        openGrantDenyMotionFromDocumentView();
 
-          // Trial-session-only options are disabled when the case is not calendared.
-          cy.get('[data-testid="stricken-from-trial-session"]').should(
-            'be.disabled',
+        // Trial-session-only options are disabled when the case is not calendared.
+        cy.get('[data-testid="stricken-from-trial-session"]').should(
+          'be.disabled',
+        );
+        cy.get('[data-testid="jurisdiction-restored"]').should('be.disabled');
+        cy.get('[data-testid="jurisdiction-retained"]').should('be.disabled');
+
+        // Choose disposition GRANTED + add additional order text.
+        cy.get('[data-testid="motion-disposition-GRANTED"]').click({
+          force: true,
+        });
+        cy.get('[data-testid="motion-disposition-GRANTED"]').should(
+          'be.checked',
+        );
+
+        cy.get('[data-testid="add-additional-order-text"]').click();
+        cy.get('[data-testid="additional-order-text-0"]').type(
+          'this is the additional order text',
+        );
+
+        cy.get('[data-testid="docket-entry-preview"]').should(
+          'contain.text',
+          'Order',
+        );
+
+        // Submit and assert the generated order content.
+        cy.intercept('POST', '**/api/court-issued-order').as(
+          'courtIssuedOrder',
+        );
+        cy.get('[data-testid="save-draft-button"]').click();
+
+        cy.wait('@courtIssuedOrder').then(({ request }) => {
+          const html: string = request.body.contentHtml;
+          expect(html).to.include(`On ${formattedToday}, petitioner filed a`);
+          expect(html).to.include(`${motionType} (doc. no.`);
+          expect(html).to.include(
+            `ORDERED that petitioner's ${motionType} is granted.`,
           );
-          cy.get('[data-testid="jurisdiction-restored"]').should('be.disabled');
-          cy.get('[data-testid="jurisdiction-retained"]').should('be.disabled');
-
-          // Choose disposition GRANTED + add additional order text.
-          cy.get('[data-testid="motion-disposition-GRANTED"]').click({
-            force: true,
-          });
-          cy.get('[data-testid="motion-disposition-GRANTED"]').should(
-            'be.checked',
+          expect(html).to.include(
+            'ORDERED that this is the additional order text.',
           );
+          // Trial-session language should NOT appear for a non-calendared case.
+          expect(html).to.not.include('stricken from');
+          expect(html).to.not.include('set for trial at the session');
+        });
 
-          cy.get('[data-testid="add-additional-order-text"]').click();
-          cy.get('[data-testid="additional-order-text-0"]').type(
-            'this is the additional order text',
-          );
+        // Skip signature; verify the draft was saved on the case.
+        cy.contains('Apply Signature').should('exist');
+        cy.get('[data-testid="skip-signature-button"]').click();
 
-          cy.get('[data-testid="docket-entry-preview"]').should(
-            'contain.text',
-            'Order',
-          );
-
-          // Submit and assert the generated order content.
-          cy.intercept('POST', '**/api/court-issued-order').as(
-            'courtIssuedOrder',
-          );
-          cy.get('[data-testid="save-draft-button"]').click();
-
-          cy.wait('@courtIssuedOrder').then(({ request }) => {
-            const html: string = request.body.contentHtml;
-            expect(html).to.include(`On ${formattedToday}, petitioner filed a`);
-            expect(html).to.include(`${motionType} (doc. no.`);
-            expect(html).to.include(
-              `ORDERED that petitioner's ${motionType} is granted.`,
-            );
-            expect(html).to.include(
-              'ORDERED that this is the additional order text.',
-            );
-            // Trial-session language should NOT appear for a non-calendared case.
-            expect(html).to.not.include('stricken from');
-            expect(html).to.not.include('set for trial at the session');
-          });
-
-          // Skip signature; verify the draft was saved on the case.
-          cy.contains('Apply Signature').should('exist');
-          cy.get('[data-testid="skip-signature-button"]').click();
-
-          cy.url().should('contain', `/case-detail/${docketNumber}`);
-          cy.get('[data-testid="tab-drafts"]').click();
-          cy.contains(`Order - ${motionType} is granted`).should('be.visible');
-        },
-      );
+        cy.url().should('contain', `/case-detail/${docketNumber}`);
+        cy.get('[data-testid="tab-drafts"]').click();
+        cy.contains(`Order - ${motionType} is granted`).should('be.visible');
+      });
     });
 
     it('should list the status report validation errors in field order (Filing Party above Due Date)', () => {
@@ -256,8 +254,6 @@ describe('Judge grants/denies a motion (replaces Apply Stamp flow)', () => {
 
   describe('message detail view', () => {
     it('should let a judge grant a motion from a message and return to message detail after signing', () => {
-      const messageDetailUrlPattern = /messages\/\d{3}-\d{2}\/message-detail/;
-
       createMotionCase().then(fixture => {
         loginAsDocketClerk1();
         cy.visit(`/case-detail/${fixture.docketNumber}`);
@@ -306,7 +302,10 @@ describe('Judge grants/denies a motion (replaces Apply Stamp flow)', () => {
         cy.get('[data-testid="sign-pdf-canvas"]').click();
         cy.get('[data-testid="save-signature-button"]').click();
 
-        cy.url().should('match', messageDetailUrlPattern);
+        cy.url().should(
+          'include',
+          `/messages/${fixture.docketNumber}/message-detail`,
+        );
         cy.get('[data-testid="message-attachments"]')
           .children()
           .should('have.length.at.least', 2);
@@ -326,7 +325,7 @@ describe('Judge grants/denies a motion (replaces Apply Stamp flow)', () => {
         cy.get('[data-testid="set-calendar-button"]').click();
         cy.get('[data-testid="modal-button-confirm"]').click();
 
-        createAndServePaperPetition({ yearReceived: '2025' }).then(
+        createTestPaperCase({ yearReceived: '2025' }).then(
           ({ docketNumber }) => {
             loginAsCaseServicesSupervisor();
             cy.visit(`/case-detail/${docketNumber}`);
@@ -377,7 +376,7 @@ describe('Judge grants/denies a motion (replaces Apply Stamp flow)', () => {
         cy.get('[data-testid="set-calendar-button"]').click();
         cy.get('[data-testid="modal-button-confirm"]').click();
 
-        createAndServePaperPetition({ yearReceived: '2025' }).then(
+        createTestPaperCase({ yearReceived: '2025' }).then(
           ({ docketNumber }) => {
             loginAsCaseServicesSupervisor();
             cy.visit(`/case-detail/${docketNumber}`);

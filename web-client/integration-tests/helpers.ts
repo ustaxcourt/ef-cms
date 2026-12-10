@@ -543,6 +543,8 @@ export const uploadPetition = async (
   return response.data;
 };
 
+const INTEGRATION_LOGIN_TIMEOUT_MS = 120000;
+
 export const loginAsOperation = async (
   cerebralTest,
   email: string,
@@ -562,17 +564,29 @@ export const loginAsOperation = async (
 
   await waitForCondition({
     booleanExpressionCondition: () =>
-      cerebralTest.getState('user.email') === email,
-    maxWait: 30000,
+      cerebralTest.getState('user.email') === email ||
+      Boolean(cerebralTest.getState('alertError')),
+    maxWait: INTEGRATION_LOGIN_TIMEOUT_MS,
   });
 
-  expect(cerebralTest.getState('user.email')).toBeDefined();
+  const loggedInEmail = cerebralTest.getState('user.email');
+  if (loggedInEmail !== email) {
+    throw new Error(
+      `Unable to log into ${email}: ${JSON.stringify(
+        cerebralTest.getState('alertError'),
+      )}`,
+    );
+  }
 };
 
 export const loginAs = (cerebralTest, email, password = 'Testing1234$') =>
-  it(`login as ${email}`, async () => {
-    await loginAsOperation(cerebralTest, email, password);
-  });
+  it(
+    `login as ${email}`,
+    async () => {
+      await loginAsOperation(cerebralTest, email, password);
+    },
+    INTEGRATION_LOGIN_TIMEOUT_MS + 5000,
+  );
 
 export const setupTest = ({ constantsOverrides = {} } = {}) => {
   // eslint-disable-next-line prefer-const

@@ -3,7 +3,7 @@ import {
   completeMessageFromMyInbox,
   sendMessageOnCase,
 } from '../../../../helpers/messages/send-message-on-case';
-import { createAndServePaperPetition } from '../../../../helpers/fileAPetition/create-and-serve-paper-petition';
+import { createTestPaperCase } from '../../../../helpers/fileAPetition/create-test-paper-case';
 import { getCurrentDateTimeInMillis } from '@shared/business/utilities/DateHandler';
 import {
   loginAsClerkOfCourt,
@@ -13,7 +13,7 @@ import {
   loginAsPetitionsClerk1,
 } from '../../../../helpers/authentication/login-as-helpers';
 
-// createAndServePaperPetition defaults to a Regular "CDP (Lien/Levy)" case,
+// createTestPaperCase defaults to a Regular "CDP (Lien/Levy)" case,
 // which getDocketNumberSuffix maps to the "L" suffix.
 const EXPECTED_SUFFIX = 'L';
 
@@ -27,7 +27,7 @@ describe('Messages - clickable docket numbers', () => {
     it('should link the docket number to the docket record in the inbox, sent, and completed views', () => {
       const subject = `Clickable docket ${getCurrentDateTimeInMillis()}`;
 
-      createAndServePaperPetition().then(({ docketNumber }) => {
+      createTestPaperCase().then(({ docketNumber }) => {
         // Petitions clerk (sender) sends a message to the docket clerk
         loginAsPetitionsClerk1();
         sendMessageOnCase({
@@ -87,7 +87,7 @@ describe('Messages - clickable docket numbers', () => {
     it('should navigate to the docket record when a docket number in the My Messages inbox is clicked', () => {
       const subject = `Clickable docket ${getCurrentDateTimeInMillis()}`;
 
-      createAndServePaperPetition().then(({ docketNumber }) => {
+      createTestPaperCase().then(({ docketNumber }) => {
         loginAsPetitionsClerk1();
         sendMessageOnCase({
           docketNumber,
@@ -107,7 +107,7 @@ describe('Messages - clickable docket numbers', () => {
     it('should navigate to the docket record when a docket number in the Section Messages sent view is clicked', () => {
       const subject = `Clickable docket ${getCurrentDateTimeInMillis()}`;
 
-      createAndServePaperPetition().then(({ docketNumber }) => {
+      createTestPaperCase().then(({ docketNumber }) => {
         loginAsPetitionsClerk1();
         sendMessageOnCase({
           docketNumber,
@@ -162,7 +162,7 @@ describe('Messages - clickable docket numbers', () => {
       it(`should link the docket number to the docket record in Recent Messages on the ${description} dashboard`, () => {
         const subject = `Clickable docket ${getCurrentDateTimeInMillis()}`;
 
-        createAndServePaperPetition().then(({ docketNumber }) => {
+        createTestPaperCase().then(({ docketNumber }) => {
           loginAsPetitionsClerk1();
           sendMessageOnCase({ docketNumber, subject, to });
 

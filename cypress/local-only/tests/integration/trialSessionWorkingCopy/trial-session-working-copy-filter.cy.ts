@@ -3,12 +3,12 @@ import {
   loginAsDocketClerk1,
   loginAsPetitionsClerk1,
 } from 'cypress/helpers/authentication/login-as-helpers';
-import { createTrialSession } from 'cypress/helpers/trialSession/create-trial-session';
+import { createTestTrialSession as createTrialSession } from 'cypress/helpers/trialSession/create-test-trial-session';
 import {
   CASE_STATUS_TYPES,
   SESSION_TYPES,
 } from '@shared/business/entities/EntityConstants';
-import { createAndServePaperPetition } from 'cypress/helpers/fileAPetition/create-and-serve-paper-petition';
+import { createTestPaperCase } from 'cypress/helpers/fileAPetition/create-test-paper-case';
 import { goToCase } from 'cypress/helpers/caseDetail/go-to-case';
 import { updateCaseStatus } from 'cypress/helpers/caseDetail/caseInformation/update-case-status';
 
@@ -57,15 +57,12 @@ describe('trials session working copies filtering', () => {
   const createReadyForTrialCalendaredCase = (
     trialSessionId: string,
   ): Cypress.Chainable<undefined> => {
-    return createAndServePaperPetition({
+    return createTestPaperCase({
+      caseStatus: CASE_STATUS_TYPES.generalDocketReadyForTrial,
       procedureType: sessionType,
       trialLocation,
       includeApwDocument: false,
     }).then(({ docketNumber }) => {
-      loginAsDocketClerk1();
-      goToCase(docketNumber);
-      updateCaseStatus(CASE_STATUS_TYPES.generalDocketReadyForTrial);
-
       markCaseQcComplete(docketNumber, trialSessionId);
       scheduleCaseForTrialSession(docketNumber, trialSessionId);
 
@@ -207,15 +204,12 @@ describe('trials session working copies filtering', () => {
       startDate: closedDismissedStartDate,
       trialLocation: closedDismissedTrialLocation,
     }).then(({ trialSessionId }) => {
-      createAndServePaperPetition({
+      createTestPaperCase({
+        caseStatus: CASE_STATUS_TYPES.generalDocketReadyForTrial,
         includeApwDocument: false,
         procedureType: sessionType,
         trialLocation: closedDismissedTrialLocation,
       }).then(({ docketNumber }) => {
-        loginAsDocketClerk1();
-        goToCase(docketNumber);
-        updateCaseStatus(CASE_STATUS_TYPES.generalDocketReadyForTrial);
-
         markCaseQcComplete(docketNumber, trialSessionId);
         scheduleCaseForTrialSession(docketNumber, trialSessionId);
 

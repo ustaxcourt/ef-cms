@@ -1,15 +1,15 @@
 import { FORMATS, formatNow } from '@shared/business/utilities/DateHandler';
 
-import { createAndServeConsolidatedGroup } from 'cypress/helpers/fileAPetition/create-consolidated-case-group';
+import { createTestCaseGroup } from 'cypress/helpers/fileAPetition/create-test-case-group';
 import {
   loginAsCaseServicesSupervisor,
   loginAsColvin,
   loginAsDocketClerk,
 } from 'cypress/helpers/authentication/login-as-helpers';
-import { createAndServePaperPetition } from 'cypress/helpers/fileAPetition/create-and-serve-paper-petition';
 import { createAndServePaperFiling } from 'cypress/helpers/caseDetail/docketRecord/paperFiling/create-and-serve-paper-filing';
 import { retry } from 'cypress/helpers/retry';
-import { createTrialSession } from 'cypress/helpers/trialSession/create-trial-session';
+import { createTestTrialSession as createTrialSession } from 'cypress/helpers/trialSession/create-test-trial-session';
+import { createTestPaperCase } from 'cypress/helpers/fileAPetition/create-test-paper-case';
 import {
   selectSection,
   selectRecipient,
@@ -37,24 +37,22 @@ describe('file motion response order', () => {
   const formattedToday = formatNow(FORMATS.MONTH_DAY_YEAR);
   const motionType = 'Motion for a New Trial';
   const createMotionCase = (): Cypress.Chainable<MotionCaseFixture> => {
-    loginAsCaseServicesSupervisor();
+    return createTestCaseGroup({ numberOfMemberCases: 0 }).then(
+      ({ leadDocketNumber: docketNumber }) => {
+        loginAsCaseServicesSupervisor();
+        cy.visit(`/case-detail/${docketNumber}`);
 
-    return createAndServePaperPetition({
-      yearReceived: '2025',
-    }).then(({ docketNumber }) => {
-      loginAsCaseServicesSupervisor();
-      cy.visit(`/case-detail/${docketNumber}`);
-
-      return createAndServePaperFiling({
-        dateReceived: today,
-        documentType: motionType,
-      }).then(({ docketEntryId }) => {
-        return cy.wrap({
-          docketNumber,
-          motionDocketEntryId: docketEntryId,
+        return createAndServePaperFiling({
+          dateReceived: today,
+          documentType: motionType,
+        }).then(({ docketEntryId }) => {
+          return cy.wrap({
+            docketNumber,
+            motionDocketEntryId: docketEntryId,
+          });
         });
-      });
-    });
+      },
+    );
   };
 
   const createMotionCaseForJudge = (): Cypress.Chainable<MotionCaseFixture> => {
@@ -361,7 +359,7 @@ describe('file motion response order', () => {
     ];
     const allCasesLabel = 'All cases in this group';
 
-    createAndServeConsolidatedGroup({}).then(({ leadDocketNumber }) => {
+    createTestCaseGroup({}).then(({ leadDocketNumber }) => {
       loginAsCaseServicesSupervisor();
       cy.visit(`/case-detail/${leadDocketNumber}`);
 
@@ -398,7 +396,7 @@ describe('file motion response order', () => {
       cy.contains('Set Calendar').click();
       cy.contains('Yes, Set Calendar').click();
 
-      createAndServePaperPetition({
+      createTestPaperCase({
         yearReceived: '2025',
       }).then(({ docketNumber }) => {
         loginAsCaseServicesSupervisor();
@@ -442,7 +440,7 @@ describe('file motion response order', () => {
       cy.contains('Set Calendar').click();
       cy.contains('Yes, Set Calendar').click();
 
-      createAndServeConsolidatedGroup({}).then(({ leadDocketNumber }) => {
+      createTestCaseGroup({}).then(({ leadDocketNumber }) => {
         loginAsCaseServicesSupervisor();
         cy.visit(`/case-detail/${leadDocketNumber}`);
 
@@ -471,7 +469,7 @@ describe('file motion response order', () => {
   });
 
   it('should return a judge to the message detail page after previewing and signing an order response', () => {
-    const urlRegExp = /messages\/\d{3}-\d{2}\/message-detail/;
+    const urlRegExp = /messages\/\d{3,5}-\d{2}\/message-detail/;
 
     createMotionCase().then(fixture => {
       openOrderResponseFromInboxMessage(fixture);

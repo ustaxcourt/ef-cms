@@ -4,9 +4,9 @@ import {
   attachSamplePdfFile,
 } from '../../../../helpers/file/upload-file';
 import { calendarTrialSession } from '../../../../helpers/trialSession/calendar-trial-session';
-import { createAndServeConsolidatedGroup } from '../../../../helpers/fileAPetition/create-consolidated-case-group';
-import { createAndServePaperPetition } from '../../../../helpers/fileAPetition/create-and-serve-paper-petition';
-import { createTrialSession } from '../../../../helpers/trialSession/create-trial-session';
+import { createTestCaseGroup } from '../../../../helpers/fileAPetition/create-test-case-group';
+import { createTestPaperCase } from '../../../../helpers/fileAPetition/create-test-paper-case';
+import { createTestTrialSession as createTrialSession } from '../../../../helpers/trialSession/create-test-trial-session';
 import { externalUserCreatesElectronicCase } from '../../../../helpers/fileAPetition/petitioner-creates-electronic-case';
 import { goToCase } from '../../../../helpers/caseDetail/go-to-case';
 import {
@@ -269,7 +269,7 @@ describe('Docket Clerk Report', () => {
 
   describe('Messages batch-selection', () => {
     before(() => {
-      createAndServePaperPetition().then(({ docketNumber }) => {
+      createTestPaperCase().then(({ docketNumber }) => {
         loginAsPetitionsClerk1();
         goToCase(docketNumber);
         for (let i = 0; i < 2; i++) {
@@ -503,7 +503,7 @@ describe('Docket Clerk Report', () => {
 
   describe('Document QC - consolidated case grouping', () => {
     it('groups a consolidated lead + member case into a single row in the Processed tab', () => {
-      createAndServeConsolidatedGroup({ numberOfMemberCases: 1 }).then(
+      createTestCaseGroup({ numberOfMemberCases: 1 }).then(
         ({ leadDocketNumber, memberDocketNumbers }) => {
           loginAsDocketClerk1();
           goToCase(leadDocketNumber);
@@ -626,7 +626,7 @@ describe('Docket Clerk Report', () => {
     }
 
     before(() => {
-      createAndServePaperPetition().then(({ docketNumber }) => {
+      createTestPaperCase().then(({ docketNumber }) => {
         getUserByEmail('docketclerk1@example.com').then(info => {
           docketClerkInfo = info;
 
@@ -740,7 +740,7 @@ describe('Docket Clerk Report', () => {
 
   describe('Messages page type - consolidated case icon', () => {
     it('shows the lead-case and consolidated-case icons on messages sent from cases in a consolidated group', () => {
-      createAndServeConsolidatedGroup({ numberOfMemberCases: 1 }).then(
+      createTestCaseGroup({ numberOfMemberCases: 1 }).then(
         ({ leadDocketNumber, memberDocketNumbers }) => {
           getUserByEmail('docketclerk1@example.com').then(docketClerkInfo => {
             loginAsPetitionsClerk1();

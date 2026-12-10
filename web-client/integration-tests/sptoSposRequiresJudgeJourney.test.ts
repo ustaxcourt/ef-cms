@@ -5,6 +5,7 @@ import {
 } from '@shared/business/entities/EntityConstants';
 import {
   fakeFile,
+  refreshElasticsearchIndex,
   setupTest,
   uploadPetition,
   waitForCondition,
@@ -217,6 +218,7 @@ describe('SPTO/SPOS requires a judge', () => {
     const { docketEntryId, docketNumber } =
       await createAndFileStandingPretrialOrder();
 
+    await refreshElasticsearchIndex();
     await cerebralTest.runSequence('gotoAdvancedSearchSequence');
     cerebralTest.setState('advancedSearchTab', ADVANCED_SEARCH_TABS.ORDER);
     cerebralTest.setState('advancedSearchForm', {

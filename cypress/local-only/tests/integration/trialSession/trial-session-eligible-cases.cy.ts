@@ -1,17 +1,19 @@
-import {
-  loginAsDocketClerk,
-  loginAsPetitionsClerk1,
-} from '../../../../helpers/authentication/login-as-helpers';
-import { createTrialSession } from '../../../../helpers/trialSession/create-trial-session';
+import { loginAsPetitionsClerk1 } from '../../../../helpers/authentication/login-as-helpers';
+import { createTestTrialSession as createTrialSession } from '../../../../helpers/trialSession/create-test-trial-session';
 import { calendarTrialSession } from '../../../../helpers/trialSession/calendar-trial-session';
-import { createAndServePaperPetition } from '../../../../helpers/fileAPetition/create-and-serve-paper-petition';
-import { updateCaseStatus } from '../../../../helpers/caseDetail/caseInformation/update-case-status';
+import { createTestPaperCase } from '../../../../helpers/fileAPetition/create-test-paper-case';
 import { goToCase } from '../../../../helpers/caseDetail/go-to-case';
 import {
   CASE_STATUS_TYPES,
+  CASE_TYPES_MAP,
+  PROCEDURE_TYPES_MAP,
   SESSION_TYPES,
 } from '@shared/business/entities/EntityConstants';
-import { formatNow, FORMATS } from '@shared/business/utilities/DateHandler';
+import {
+  formatNow,
+  FORMATS,
+  getCurrentDateTimeInMillis,
+} from '@shared/business/utilities/DateHandler';
 
 describe('Trial Session Eligible Cases Journey', () => {
   const trialLocation = `Phoenix, Arizona`;
@@ -34,35 +36,30 @@ describe('Trial Session Eligible Cases Journey', () => {
       setup.trialSessionId = createdTrialSessionId;
     });
 
-    createAndServePaperPetition({
-      procedureType: 'Small',
+    createTestPaperCase({
+      caseStatus: CASE_STATUS_TYPES.generalDocketReadyForTrial,
+      procedureType: PROCEDURE_TYPES_MAP.small,
       trialLocation,
-      caseType: 'Passport',
+      caseType: CASE_TYPES_MAP.passport,
       yearReceived: '2019',
       includeApwDocument: false,
     })
       .then(({ docketNumber }) => {
         setup.createdDocketNumbers.push(docketNumber);
-
-        loginAsDocketClerk();
-        goToCase(docketNumber);
-        updateCaseStatus(CASE_STATUS_TYPES.generalDocketReadyForTrial);
-        return createAndServePaperPetition({
-          procedureType: 'Small',
+        return createTestPaperCase({
+          caseStatus: CASE_STATUS_TYPES.generalDocketReadyForTrial,
+          procedureType: PROCEDURE_TYPES_MAP.small,
           trialLocation,
           yearReceived: '2019',
-          caseType: 'Other',
+          caseType: CASE_TYPES_MAP.other,
           includeApwDocument: false,
         });
       })
       .then(({ docketNumber }) => {
         setup.createdDocketNumbers.push(docketNumber);
-
-        loginAsDocketClerk();
-        goToCase(docketNumber);
-        updateCaseStatus(CASE_STATUS_TYPES.generalDocketReadyForTrial);
-        return createAndServePaperPetition({
-          procedureType: 'Regular',
+        return createTestPaperCase({
+          caseStatus: CASE_STATUS_TYPES.generalDocketReadyForTrial,
+          procedureType: PROCEDURE_TYPES_MAP.regular,
           trialLocation,
           yearReceived: '2019',
           includeApwDocument: false,
@@ -70,37 +67,28 @@ describe('Trial Session Eligible Cases Journey', () => {
       })
       .then(({ docketNumber }) => {
         setup.createdDocketNumbers.push(docketNumber);
-
-        loginAsDocketClerk();
-        goToCase(docketNumber);
-        updateCaseStatus(CASE_STATUS_TYPES.generalDocketReadyForTrial);
-        return createAndServePaperPetition({
-          procedureType: 'Small',
+        return createTestPaperCase({
+          caseStatus: CASE_STATUS_TYPES.generalDocketReadyForTrial,
+          procedureType: PROCEDURE_TYPES_MAP.small,
           trialLocation,
-          caseType: 'CDP (Lien/Levy)',
+          caseType: CASE_TYPES_MAP.cdp,
           yearReceived: '2019',
           includeApwDocument: false,
         });
       })
       .then(({ docketNumber }) => {
         setup.createdDocketNumbers.push(docketNumber);
-
-        loginAsDocketClerk();
-        goToCase(docketNumber);
-        updateCaseStatus(CASE_STATUS_TYPES.generalDocketReadyForTrial);
-        return createAndServePaperPetition({
-          procedureType: 'Small',
+        return createTestPaperCase({
+          caseStatus: CASE_STATUS_TYPES.generalDocketReadyForTrial,
+          procedureType: PROCEDURE_TYPES_MAP.small,
           trialLocation,
-          caseType: 'Passport',
+          caseType: CASE_TYPES_MAP.passport,
           yearReceived: '2019',
           includeApwDocument: false,
         });
       })
       .then(({ docketNumber }) => {
         setup.createdDocketNumbers.push(docketNumber);
-        loginAsDocketClerk();
-        goToCase(docketNumber);
-        updateCaseStatus(CASE_STATUS_TYPES.generalDocketReadyForTrial);
       });
 
     cy.then(() => {
@@ -240,8 +228,122 @@ describe('Trial Session Eligible Cases Journey', () => {
     });
   });
 
+  it('should include small and regular cases in Hybrid and Hybrid-S sessions', () => {
+    const docketNumbers: string[] = [];
+    const hybridTrialLocation = `Despacito, Texas, ${getCurrentDateTimeInMillis()}`;
+    let hybridTrialSessionId = '';
+    let hybridSmallTrialSessionId = '';
+
+    loginAsPetitionsClerk1();
+    createTrialSession({
+      trialLocation: hybridTrialLocation,
+      sessionType: SESSION_TYPES.hybrid,
+      startDate: '12/12/2099',
+      endDate: '12/13/2099',
+      judge: 'Cohen',
+      maxCases: '2',
+    })
+      .then(({ trialSessionId }) => {
+        hybridTrialSessionId = trialSessionId;
+        return createTrialSession({
+          trialLocation: hybridTrialLocation,
+          sessionType: SESSION_TYPES.hybridSmall,
+          startDate: '12/12/2099',
+          endDate: '12/13/2099',
+          judge: 'Cohen',
+          maxCases: '2',
+        });
+      })
+      .then(({ trialSessionId }) => {
+        hybridSmallTrialSessionId = trialSessionId;
+        return createTestPaperCase({
+          caseStatus: CASE_STATUS_TYPES.generalDocketReadyForTrial,
+          caseType: CASE_TYPES_MAP.deficiency,
+          includeApwDocument: false,
+          procedureType: PROCEDURE_TYPES_MAP.small,
+          trialLocation: hybridTrialLocation,
+          yearReceived: '2019',
+        });
+      })
+      .then(({ docketNumber }) => {
+        docketNumbers.push(docketNumber);
+        return createTestPaperCase({
+          caseStatus: CASE_STATUS_TYPES.generalDocketReadyForTrial,
+          caseType: CASE_TYPES_MAP.deficiency,
+          includeApwDocument: false,
+          procedureType: PROCEDURE_TYPES_MAP.regular,
+          trialLocation: hybridTrialLocation,
+          yearReceived: '2019',
+        });
+      })
+      .then(({ docketNumber }) => {
+        docketNumbers.push(docketNumber);
+        return createTestPaperCase({
+          caseStatus: CASE_STATUS_TYPES.generalDocketReadyForTrial,
+          caseType: CASE_TYPES_MAP.deficiency,
+          includeApwDocument: false,
+          procedureType: PROCEDURE_TYPES_MAP.small,
+          trialLocation: hybridTrialLocation,
+          yearReceived: '2019',
+        });
+      })
+      .then(({ docketNumber }) => {
+        docketNumbers.push(docketNumber);
+        if (docketNumbers.length !== 3) {
+          throw new Error('Expected to create three trial-eligible cases');
+        }
+
+        [hybridTrialSessionId, hybridSmallTrialSessionId].forEach(
+          (trialSessionId: string): void => {
+            loginAsPetitionsClerk1();
+            cy.visit(`/trial-session-detail/${trialSessionId}`);
+            cy.get('[data-testid^="table-row-"]').should('have.length', 3);
+            docketNumbers.forEach((number: string): void => {
+              cy.get(`[data-testid="table-row-${number}"]`).should('exist');
+            });
+          },
+        );
+
+        const [firstDocketNumber, secondDocketNumber, thirdDocketNumber] =
+          docketNumbers;
+        if (!firstDocketNumber || !secondDocketNumber || !thirdDocketNumber) {
+          throw new Error(
+            'Expected to retain all trial-eligible docket numbers',
+          );
+        }
+
+        loginAsPetitionsClerk1();
+        cy.visit(`/trial-session-detail/${hybridTrialSessionId}`);
+        [firstDocketNumber, secondDocketNumber].forEach(
+          (number: string): void => {
+            cy.get(`[data-testid="qc-complete-${number}"]`).check({
+              force: true,
+            });
+          },
+        );
+
+        calendarTrialSession(hybridTrialSessionId);
+        cy.get('[data-testid^="warning-alert"]').should('exist');
+
+        goToCase(firstDocketNumber);
+        cy.get('[data-testid="case-status"]').should(
+          'contain',
+          CASE_STATUS_TYPES.calendared,
+        );
+        goToCase(secondDocketNumber);
+        cy.get('[data-testid="case-status"]').should(
+          'contain',
+          CASE_STATUS_TYPES.calendared,
+        );
+        goToCase(thirdDocketNumber);
+        cy.get('[data-testid="case-status"]').should(
+          'contain',
+          CASE_STATUS_TYPES.generalDocketReadyForTrial,
+        );
+      });
+  });
+
   it('should create trial session and cases, then verify eligible cases granted remote motion have an indicator', () => {
-    const date = formatNow(FORMATS.MMDDYYYY);
     const setup = {
       docketNumber: '',
       docketNumberMotr: '',
@@ -260,35 +362,29 @@ describe('Trial Session Eligible Cases Journey', () => {
       setup.trialSessionId = createdTrialSessionId;
     });
 
-    createAndServePaperPetition({
-      procedureType: 'Small',
+    createTestPaperCase({
+      caseStatus: CASE_STATUS_TYPES.generalDocketReadyForTrial,
+      procedureType: PROCEDURE_TYPES_MAP.small,
       trialLocation,
-      caseType: 'Other',
+      caseType: CASE_TYPES_MAP.other,
       yearReceived: '2019',
       includeApwDocument: false,
     })
       .then(({ docketNumber }) => {
         setup.docketNumber = docketNumber;
-
-        loginAsDocketClerk();
-        goToCase(docketNumber);
-        updateCaseStatus(CASE_STATUS_TYPES.generalDocketReadyForTrial);
-        return createAndServePaperPetition({
-          procedureType: 'Small',
+        return createTestPaperCase({
+          caseStatus: CASE_STATUS_TYPES.generalDocketReadyForTrial,
+          procedureType: PROCEDURE_TYPES_MAP.small,
           trialLocation,
           yearReceived: '2019',
-          caseType: 'Other',
+          caseType: CASE_TYPES_MAP.other,
           includeApwDocument: false,
+          remoteTrialGranted: true,
+          remoteTrialGrantedDate: formatNow(FORMATS.ISO),
         });
       })
       .then(({ docketNumber }) => {
         setup.docketNumberMotr = docketNumber;
-        loginAsDocketClerk();
-        goToCase(docketNumber);
-        updateCaseStatus(CASE_STATUS_TYPES.generalDocketReadyForTrial);
-        cy.get('[data-testid="edit-remote-status"]').click();
-        cy.get('#remote-trial-granted-date-picker').type(date);
-        cy.get('[data-testid="modal-button-confirm"]').click();
         cy.get('[data-testid="trial-session-link"]').click();
       });
 

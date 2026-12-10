@@ -29,6 +29,11 @@ describe('Pending motions and the docket record filter', () => {
         });
         goToCase(docketNumber);
       });
+      motionTitles.forEach((title: string): void => {
+        cy.contains('[data-testid^="document-viewer-link-"]', title).should(
+          'be.visible',
+        );
+      });
 
       cy.get('[data-testid="tab-tracked-items"]').click();
       cy.get('[data-testid="pending-report-tab"]').click();
@@ -39,8 +44,30 @@ describe('Pending motions and the docket record filter', () => {
       });
 
       cy.get('[data-testid="tab-docket-record"]').click();
-      cy.get('#document-filter-by').should('be.visible').select('Orders');
-      cy.get('#document-filter-by').should('have.value', 'Orders');
+      cy.get('[data-testid="docket-record-filter"]')
+        .filter(':visible')
+        .first()
+        .select('Motions');
+      cy.get('[data-testid="docket-record-filter"]')
+        .filter(':visible')
+        .should('have.value', 'Motions');
+      motionTitles.forEach((title: string): void => {
+        cy.contains('[data-testid^="document-viewer-link-"]', title).should(
+          'be.visible',
+        );
+      });
+      cy.get('[data-testid="docket-record-filter"]')
+        .filter(':visible')
+        .first()
+        .select('Orders');
+      cy.get('[data-testid="docket-record-filter"]')
+        .filter(':visible')
+        .should('have.value', 'Orders');
+      motionTitles.forEach((title: string): void => {
+        cy.contains('[data-testid^="document-viewer-link-"]', title).should(
+          'not.exist',
+        );
+      });
 
       cy.get('[data-testid="tab-tracked-items"]').click();
       cy.get('[data-testid="pending-report-tab"]').click();

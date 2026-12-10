@@ -5,7 +5,7 @@ import {
   loginAsDocketClerk1,
 } from 'cypress/helpers/authentication/login-as-helpers';
 import { createAndServePaperFiling } from 'cypress/helpers/caseDetail/docketRecord/paperFiling/create-and-serve-paper-filing';
-import { createAndServePaperPetition } from 'cypress/helpers/fileAPetition/create-and-serve-paper-petition';
+import { createTestPaperCase } from 'cypress/helpers/fileAPetition/create-test-paper-case';
 import {
   createMessage,
   enterSubject,
@@ -28,7 +28,7 @@ describe('Clerk of Court grants/denies a motion (replaces Apply Stamp flow)', ()
   const createMotionCase = (): Cypress.Chainable<MotionCaseFixture> => {
     loginAsCaseServicesSupervisor();
 
-    return createAndServePaperPetition({ yearReceived: '2025' }).then(
+    return createTestPaperCase({ yearReceived: '2025' }).then(
       ({ docketNumber }) => {
         loginAsCaseServicesSupervisor();
         cy.visit(`/case-detail/${docketNumber}`);
@@ -183,8 +183,6 @@ describe('Clerk of Court grants/denies a motion (replaces Apply Stamp flow)', ()
 
   describe('message detail view', () => {
     it('should let a clerk of court grant a motion from a message and return to message detail after signing', () => {
-      const messageDetailUrlPattern = /messages\/\d{3}-\d{2}\/message-detail/;
-
       createMotionCase().then(fixture => {
         openGrantDenyMotionFromInboxMessage(fixture);
 
@@ -211,7 +209,10 @@ describe('Clerk of Court grants/denies a motion (replaces Apply Stamp flow)', ()
         cy.get('[data-testid="sign-pdf-canvas"]').click();
         cy.get('[data-testid="save-signature-button"]').click();
 
-        cy.url().should('match', messageDetailUrlPattern);
+        cy.url().should(
+          'include',
+          `/messages/${fixture.docketNumber}/message-detail`,
+        );
         cy.get('[data-testid="message-attachments"]')
           .children()
           .should('have.length.at.least', 2);

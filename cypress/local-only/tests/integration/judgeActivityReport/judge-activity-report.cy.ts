@@ -4,7 +4,8 @@ import {
   retry,
 } from '../../../../helpers/retry';
 import { createAndServePaperFiling } from '../../../../helpers/caseDetail/docketRecord/paperFiling/create-and-serve-paper-filing';
-import { createAndServePaperPetition } from '../../../../helpers/fileAPetition/create-and-serve-paper-petition';
+import { createTestCaseGroup } from 'cypress/helpers/fileAPetition/create-test-case-group';
+import { createTestPaperCase } from 'cypress/helpers/fileAPetition/create-test-paper-case';
 import { createOrderAndDecision } from '../../../../helpers/caseDetail/docketRecord/courtIssuedFiling/create-order-and-decision';
 import { goToCase } from '../../../../helpers/caseDetail/go-to-case';
 import {
@@ -13,7 +14,6 @@ import {
 } from '../../../../helpers/authentication/login-as-helpers';
 import { navigateToJudgeActivityReport } from '../../../../helpers/judgeActivityReport/navigate-to-judge-activity-report';
 import { updateCaseStatus } from '../../../../helpers/caseDetail/caseInformation/update-case-status';
-import { createAndServeConsolidatedGroup } from 'cypress/helpers/fileAPetition/create-consolidated-case-group';
 import { CASE_STATUS_TYPES } from '@shared/business/entities/EntityConstants';
 
 describe('Verify the activity report', () => {
@@ -73,7 +73,7 @@ describe('Verify the activity report', () => {
 
   describe('Submitted/CAV table', () => {
     it('create a Submitted case and verify it shows up in the Submitted/CAV table', () => {
-      createAndServePaperPetition().then(({ docketNumber }) => {
+      createTestPaperCase().then(({ docketNumber }) => {
         loginAsDocketClerk1();
         goToCase(docketNumber);
         updateCaseStatus('Submitted', 'Colvin');
@@ -87,7 +87,7 @@ describe('Verify the activity report', () => {
     });
 
     it('create a CAV case and verify it shows up in the Submitted/CAV table', () => {
-      createAndServePaperPetition().then(({ docketNumber }) => {
+      createTestPaperCase().then(({ docketNumber }) => {
         loginAsDocketClerk1();
         goToCase(docketNumber);
         updateCaseStatus('CAV', 'Colvin');
@@ -101,7 +101,7 @@ describe('Verify the activity report', () => {
     });
 
     it('create a Submitted - Rule 122 case and verify it shows up in the Submitted/CAV table', () => {
-      createAndServePaperPetition().then(({ docketNumber }) => {
+      createTestPaperCase().then(({ docketNumber }) => {
         loginAsDocketClerk1();
         goToCase(docketNumber);
         updateCaseStatus('Submitted - Rule 122', 'Colvin');
@@ -115,7 +115,7 @@ describe('Verify the activity report', () => {
     });
 
     it('should not display a served decision type event code on the submitted and cav table', () => {
-      createAndServePaperPetition().then(({ docketNumber }) => {
+      createTestPaperCase().then(({ docketNumber }) => {
         loginAsDocketClerk1();
         goToCase(docketNumber);
         updateCaseStatus('Submitted', 'Colvin');
@@ -135,7 +135,10 @@ describe('Verify the activity report', () => {
         goToCase(docketNumber);
 
         cy.get('[data-testid="tab-drafts"]').click();
-        cy.get('[data-testid="docket-entry-description-4"]').click(); // Order and Decision
+        cy.contains(
+          '[data-testid^="docket-entry-description-"]',
+          'Order and Decision',
+        ).click();
         cy.get('[data-testid="add-court-issued-docket-entry-button"]').click();
         cy.get('[data-testid="judge-select"]').select('Colvin');
         cy.get('[data-testid="serve-to-parties-btn"]').click();
@@ -151,14 +154,17 @@ describe('Verify the activity report', () => {
     });
 
     it('should display a stricken decision type documents on the submitted and cav table', () => {
-      createAndServePaperPetition().then(({ docketNumber }) => {
+      createTestPaperCase().then(({ docketNumber }) => {
         loginAsDocketClerk1();
         goToCase(docketNumber);
         updateCaseStatus('Submitted', 'Colvin');
         createOrderAndDecision();
 
         cy.get('[data-testid="tab-drafts"]').click();
-        cy.get('[data-testid="docket-entry-description-4"]').click(); // Order and Decision
+        cy.contains(
+          '[data-testid^="docket-entry-description-"]',
+          'Order and Decision',
+        ).click();
         cy.get('[data-testid="add-court-issued-docket-entry-button"]').click();
         cy.get('[data-testid="judge-select"]').select('Colvin');
         cy.get('[data-testid="serve-to-parties-btn"]').click();
@@ -182,7 +188,7 @@ describe('Verify the activity report', () => {
     });
 
     it('should display lead case of a consolidated group', () => {
-      createAndServeConsolidatedGroup({
+      createTestCaseGroup({
         caseStatus: CASE_STATUS_TYPES.submitted,
         leadCaseJudge: 'Colvin',
       }).then(
@@ -205,7 +211,7 @@ describe('Verify the activity report', () => {
 
   describe('Pending Motions Table', () => {
     it('should display Pending Motions for judge in that report', () => {
-      createAndServePaperPetition().then(({ docketNumber }) => {
+      createTestPaperCase().then(({ docketNumber }) => {
         loginAsDocketClerk1();
         goToCase(docketNumber);
         updateCaseStatus('Submitted', 'Colvin');

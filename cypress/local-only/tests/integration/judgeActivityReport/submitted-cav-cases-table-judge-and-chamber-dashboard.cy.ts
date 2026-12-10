@@ -1,21 +1,23 @@
 import { CaseWorksheet } from '@shared/business/entities/caseWorksheet/CaseWorksheet';
+import { CASE_STATUS_TYPES } from '@shared/business/entities/EntityConstants';
 import {
-  loginAsDocketClerk1,
   loginAsColvin,
   loginAsColvinChambers,
 } from '../../../../helpers/authentication/login-as-helpers';
 import { logout } from '../../../../helpers/authentication/logout';
-import { updateCaseStatus } from '../../../../helpers/caseDetail/caseInformation/update-case-status';
-import { goToCase } from '../../../../helpers/caseDetail/go-to-case';
-import { createAndServePaperPetition } from '../../../../helpers/fileAPetition/create-and-serve-paper-petition';
+import { createTestCaseGroup } from '../../../../helpers/fileAPetition/create-test-case-group';
 
 describe('Submitted/CAV table', () => {
-  it('should create a submitted case and allow the judge to add and edit the case worksheet', () => {
-    createAndServePaperPetition().then(({ docketNumber }) => {
-      loginAsDocketClerk1();
-      goToCase(docketNumber);
-      updateCaseStatus('Submitted', 'Colvin');
+  const createSubmittedCase = (): Cypress.Chainable<string> => {
+    return createTestCaseGroup({
+      caseStatus: CASE_STATUS_TYPES.submitted,
+      leadCaseJudge: 'Colvin',
+      numberOfMemberCases: 0,
+    }).then(({ leadDocketNumber }) => cy.wrap(leadDocketNumber));
+  };
 
+  it('should create a submitted case and allow the judge to add and edit the case worksheet', () => {
+    createSubmittedCase().then(docketNumber => {
       loginAsColvin();
       cy.get('[data-testid="tab-case-worksheets"]').click();
       cy.get(`[data-testid="add-edit-case-worksheet-${docketNumber}"]`).click();
@@ -94,11 +96,7 @@ describe('Submitted/CAV table', () => {
   });
 
   it('should create a submitted case and allow the chambers to add and edit the case worksheet', () => {
-    createAndServePaperPetition().then(({ docketNumber }) => {
-      loginAsDocketClerk1();
-      goToCase(docketNumber);
-      updateCaseStatus('Submitted', 'Colvin');
-
+    createSubmittedCase().then(docketNumber => {
       loginAsColvinChambers();
       cy.get('[data-testid="submitted-cav-cases-tab"]').click();
       cy.get(`[data-testid="add-edit-case-worksheet-${docketNumber}"]`).click();

@@ -1,13 +1,8 @@
 import { createAndSaveForLaterPaperFiling } from '../../../../../helpers/caseDetail/docketRecord/paperFiling/create-and-save-for-later-paper-filing';
 import { createAndServePaperFiling } from '../../../../../helpers/caseDetail/docketRecord/paperFiling/create-and-serve-paper-filing';
-import { externalUserCreatesElectronicCase } from '../../../../../helpers/fileAPetition/petitioner-creates-electronic-case';
+import { createTestPaperCase } from '../../../../../helpers/fileAPetition/create-test-paper-case';
 import { goToCase } from '../../../../../helpers/caseDetail/go-to-case';
-import {
-  loginAsDocketClerk,
-  loginAsPetitioner,
-} from '../../../../../helpers/authentication/login-as-helpers';
-import { logout } from '../../../../../helpers/authentication/logout';
-import { petitionsClerkServesPetition } from '../../../../../helpers/documentQC/petitionsclerk-serves-petition';
+import { loginAsDocketClerk } from '../../../../../helpers/authentication/login-as-helpers';
 
 type DocketRecordSortTest = {
   columnId: string;
@@ -67,16 +62,12 @@ const docketRecordSortTests: DocketRecordSortTest[] = [
 
 describe('Docket record sort', () => {
   it('should display the docket record in the correct order and allow mobile sort changes on a fresh case', () => {
-    loginAsPetitioner();
-    externalUserCreatesElectronicCase().then(docketNumber => {
-      petitionsClerkServesPetition(docketNumber);
-      logout();
+    createTestPaperCase({ yearReceived: '2022' }).then(({ docketNumber }) => {
       loginAsDocketClerk();
       goToCase(docketNumber);
       createAndServePaperFiling({
         dateReceived: '01/01/2022',
         documentType: 'Motion for a New Trial',
-        isPaperCase: false,
       });
       createAndSaveForLaterPaperFiling({
         dateReceived: '01/01/2022',

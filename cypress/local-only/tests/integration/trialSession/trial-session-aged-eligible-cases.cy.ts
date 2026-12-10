@@ -5,13 +5,10 @@ import {
 } from '@shared/business/entities/EntityConstants';
 import {
   loginAsCaseServicesSupervisor,
-  loginAsDocketClerk,
   loginAsPetitionsClerk1,
 } from 'cypress/helpers/authentication/login-as-helpers';
-import { updateCaseStatus } from 'cypress/helpers/caseDetail/caseInformation/update-case-status';
-import { goToCase } from 'cypress/helpers/caseDetail/go-to-case';
-import { createAndServePaperPetition } from 'cypress/helpers/fileAPetition/create-and-serve-paper-petition';
-import { createTrialSession } from 'cypress/helpers/trialSession/create-trial-session';
+import { createTestPaperCase } from 'cypress/helpers/fileAPetition/create-test-paper-case';
+import { createTestTrialSession as createTrialSession } from 'cypress/helpers/trialSession/create-test-trial-session';
 
 describe('Trial Session Aged Eligible Cases', () => {
   const trialLocation = 'Birmingham, Alabama';
@@ -37,14 +34,11 @@ describe('Trial Session Aged Eligible Cases', () => {
       sessionType: SESSION_TYPES.small,
       trialLocation,
     }).then(({ trialSessionId }) => {
-      createAndServePaperPetition({
+      createTestPaperCase({
+        caseStatus: CASE_STATUS_TYPES.generalDocketReadyForTrial,
         trialLocation,
         procedureType: PROCEDURE_TYPES_MAP.small,
       }).then(({ docketNumber }) => {
-        loginAsDocketClerk();
-        goToCase(docketNumber);
-        updateCaseStatus(CASE_STATUS_TYPES.generalDocketReadyForTrial);
-
         loginAsPetitionsClerk1();
         cy.get('[data-testid="trial-session-link"]').click();
         cy.get('[data-testid="new-trial-sessions-tab"]').click();
@@ -90,14 +84,11 @@ describe('Trial Session Aged Eligible Cases', () => {
       sessionType: SESSION_TYPES.hybrid,
       trialLocation,
     }).then(({ trialSessionId }) => {
-      createAndServePaperPetition({
+      createTestPaperCase({
+        caseStatus: CASE_STATUS_TYPES.generalDocketReadyForTrial,
         trialLocation,
         procedureType: PROCEDURE_TYPES_MAP.small,
       }).then(({ docketNumber }) => {
-        loginAsDocketClerk();
-        goToCase(docketNumber);
-        updateCaseStatus(CASE_STATUS_TYPES.generalDocketReadyForTrial);
-
         loginAsPetitionsClerk1();
         cy.get('[data-testid="trial-session-link"]').click();
         cy.get('[data-testid="new-trial-sessions-tab"]').click();
@@ -143,14 +134,11 @@ describe('Trial Session Aged Eligible Cases', () => {
         cy.get(`[data-testid="table-row-${docketNumber}"]`).should('not.exist');
       });
 
-      createAndServePaperPetition({
+      createTestPaperCase({
+        caseStatus: CASE_STATUS_TYPES.generalDocketReadyForTrial,
         trialLocation,
         procedureType: PROCEDURE_TYPES_MAP.regular,
       }).then(({ docketNumber }) => {
-        loginAsDocketClerk();
-        goToCase(docketNumber);
-        updateCaseStatus(CASE_STATUS_TYPES.generalDocketReadyForTrial);
-
         loginAsPetitionsClerk1();
         cy.get('[data-testid="trial-session-link"]').click();
         cy.get('[data-testid="new-trial-sessions-tab"]').click();
@@ -205,14 +193,11 @@ describe('Trial Session Aged Eligible Cases', () => {
       sessionType: SESSION_TYPES.regular,
       trialLocation,
     }).then(({ trialSessionId }) => {
-      createAndServePaperPetition({
+      createTestPaperCase({
+        caseStatus: CASE_STATUS_TYPES.generalDocketReadyForTrial,
         trialLocation,
         procedureType: PROCEDURE_TYPES_MAP.regular,
       }).then(({ docketNumber }) => {
-        loginAsDocketClerk();
-        goToCase(docketNumber);
-        updateCaseStatus(CASE_STATUS_TYPES.generalDocketReadyForTrial);
-
         loginAsPetitionsClerk1();
         cy.get('[data-testid="trial-session-link"]').click();
         cy.get('[data-testid="new-trial-sessions-tab"]').click();
@@ -264,14 +249,11 @@ describe('Trial Session Aged Eligible Cases', () => {
         trialLocation,
         associatedSwingTrialSessionId: trialSessionId,
       }).then(({ trialSessionId }) => {
-        createAndServePaperPetition({
+        createTestPaperCase({
+          caseStatus: CASE_STATUS_TYPES.generalDocketReadyForTrial,
           trialLocation,
           procedureType: PROCEDURE_TYPES_MAP.regular,
         }).then(({ docketNumber }) => {
-          loginAsDocketClerk();
-          goToCase(docketNumber);
-          updateCaseStatus(CASE_STATUS_TYPES.generalDocketReadyForTrial);
-
           loginAsPetitionsClerk1();
           cy.get('[data-testid="trial-session-link"]').click();
           cy.get('[data-testid="new-trial-sessions-tab"]').click();
@@ -315,13 +297,11 @@ describe('Trial Session Aged Eligible Cases', () => {
     });
   });
   it('should show aged cases in trial session planning report', () => {
-    createAndServePaperPetition({
+    createTestPaperCase({
+      caseStatus: CASE_STATUS_TYPES.generalDocketReadyForTrial,
       trialLocation,
       procedureType: PROCEDURE_TYPES_MAP.regular,
     }).then(({ docketNumber }) => {
-      loginAsDocketClerk();
-      goToCase(docketNumber);
-      updateCaseStatus(CASE_STATUS_TYPES.generalDocketReadyForTrial);
       loginAsCaseServicesSupervisor();
       cy.get('[data-testid="trial-session-link"]').click();
       cy.get('[data-testid="trial-session-planning-report-button"]').click();

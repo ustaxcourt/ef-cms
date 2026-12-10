@@ -7,10 +7,9 @@ import {
 import { goToCase } from '../../../../../helpers/caseDetail/go-to-case';
 import { attachFile } from '../../../../../helpers/file/upload-file';
 import { selectTypeaheadInput } from '../../../../../helpers/components/typeAhead/select-typeahead-input';
-import { createAndServeConsolidatedGroup } from '../../../../../helpers/fileAPetition/create-consolidated-case-group';
+import { createTestCaseGroup } from '../../../../../helpers/fileAPetition/create-test-case-group';
 import { externalUserSearchesDocketNumber } from '../../../../../helpers/advancedSearch/external-user-searches-docket-number';
 import { CASE_STATUS_TYPES } from '@shared/business/entities/EntityConstants';
-import { updateCaseStatus } from 'cypress/helpers/caseDetail/caseInformation/update-case-status';
 import { formatNow, FORMATS } from '@shared/business/utilities/DateHandler';
 
 describe('Multidocket QC Process and Edit Docket Entry', () => {
@@ -105,16 +104,13 @@ describe('Multidocket QC Process and Edit Docket Entry', () => {
   };
 
   beforeEach(() => {
-    return createAndServeConsolidatedGroup({
+    return createTestCaseGroup({
       numberOfMemberCases: 1,
       leadCaseJudge: 'Colvin',
-      memberCaseJudge: 'Colvin',
+      memberCaseJudge: 'Ashford',
       caseStatus: CASE_STATUS_TYPES.submitted,
     }).then(groupInfo => {
       consolidatedGroupInfo = groupInfo;
-      loginAsDocketClerk1();
-      goToCase(consolidatedGroupInfo.memberDocketNumbers[0]);
-      updateCaseStatus(CASE_STATUS_TYPES.submitted, 'Ashford');
     });
   });
 

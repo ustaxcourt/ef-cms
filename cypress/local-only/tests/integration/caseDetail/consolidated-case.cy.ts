@@ -1,7 +1,10 @@
+import { CASE_STATUS_TYPES } from '@shared/business/entities/EntityConstants';
 import { loginAsDocketClerk } from 'cypress/helpers/authentication/login-as-helpers';
+import { addCaseToGroup } from '../../../../helpers/caseDetail/add-case-to-group';
 import { attachFile } from '../../../../helpers/file/upload-file';
 import { getCaseDetailTab } from '../../../support/pages/case-detail';
-import { createAndServeConsolidatedGroup } from '../../../../helpers/fileAPetition/create-consolidated-case-group';
+import { createTestCaseGroup } from '../../../../helpers/fileAPetition/create-test-case-group';
+import { createTestPaperCase } from '../../../../helpers/fileAPetition/create-test-paper-case';
 
 describe('Docket clerk views consolidated case', function () {
   describe('case detail header', () => {
@@ -9,7 +12,7 @@ describe('Docket clerk views consolidated case', function () {
     let memberDocketNumbers: string[];
 
     beforeEach(() => {
-      return createAndServeConsolidatedGroup({}).then(
+      return createTestCaseGroup({}).then(
         ({
           leadDocketNumber: newLeadDocketNumber,
           memberDocketNumbers: newMemberDocketNumbers,
@@ -96,6 +99,28 @@ describe('Docket clerk views consolidated case', function () {
       getCaseDetailTab('case-information').click();
       // verify Consolidated Cases is not empty
       cy.contains('a', `${memberDocketNumbers[0]}L`).should('exist');
+    });
+  });
+
+  it('should add a case to a group from the lead case', () => {
+    const caseStatus = CASE_STATUS_TYPES.generalDocketReadyForTrial;
+    createTestPaperCase({
+      caseStatus,
+      includeApwDocument: false,
+    }).then(({ docketNumber: leadDocketNumber }) => {
+      createTestPaperCase({
+        caseStatus,
+        includeApwDocument: false,
+      }).then(({ docketNumber: memberDocketNumber }) => {
+        loginAsDocketClerk();
+        cy.visit(`/case-detail/${leadDocketNumber}`);
+        addCaseToGroup(memberDocketNumber);
+
+        cy.visit(`/case-detail/${leadDocketNumber}`);
+        getCaseDetailTab('case-information').click();
+        getCaseDetailTab('overview').click();
+        cy.contains('a', `${memberDocketNumber}L`).should('exist');
+      });
     });
   });
 });
