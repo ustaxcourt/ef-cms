@@ -143,6 +143,94 @@ describe('removePdfFromCaseAction', () => {
     expect(state.form.attachmentToPetitionFileSize).toBeUndefined();
   });
 
+  it('should clear the attachmentToPetitionFile mirror when removing a replacement ATP without docketEntryId', async () => {
+    const { INITIAL_DOCUMENT_TYPES } = applicationContext.getConstants();
+    const { state } = await runAction(removePdfFromCaseAction, {
+      modules: {
+        presenter,
+      },
+      state: {
+        caseDetail: {
+          docketEntries: [
+            {
+              docketEntryId: mockDocketEntryId,
+              eventCode: INITIAL_DOCUMENT_TYPES.attachmentToPetition.eventCode,
+            },
+          ],
+        },
+        currentViewMetadata: {
+          documentSelectedForPreview: mockDocketEntryId,
+        },
+        form: {
+          [mockDocketEntryId]: { name: 'atp-replacement' },
+          [`${mockDocketEntryId}Size`]: 100,
+          attachmentToPetitionFile: { name: 'atp-replacement' },
+          attachmentToPetitionFileSize: 100,
+          docketEntries: [],
+        },
+      },
+    });
+
+    expect(state.form[mockDocketEntryId]).toBeUndefined();
+    expect(state.form[`${mockDocketEntryId}Size`]).toBeUndefined();
+    expect(state.form.attachmentToPetitionFile).toBeUndefined();
+    expect(state.form.attachmentToPetitionFileSize).toBeUndefined();
+  });
+
+  it('should return the requestForPlaceOfTrialFile key when removing an RQT so order flags can update', async () => {
+    const { INITIAL_DOCUMENT_TYPES } = applicationContext.getConstants();
+    const { output } = await runAction(removePdfFromCaseAction, {
+      modules: {
+        presenter,
+      },
+      state: {
+        caseDetail: {
+          docketEntries: [],
+        },
+        currentViewMetadata: {
+          documentSelectedForPreview:
+            INITIAL_DOCUMENT_TYPES.requestForPlaceOfTrial.fileName,
+        },
+        form: {
+          docketEntries: [],
+          requestForPlaceOfTrialFile: { name: 'rqt' },
+          requestForPlaceOfTrialFileSize: 2,
+        },
+      },
+    });
+
+    expect(output.key).toEqual(
+      INITIAL_DOCUMENT_TYPES.requestForPlaceOfTrial.fileName,
+    );
+  });
+
+  it('should return the corporateDisclosureFile key when removing a CDS so order flags can update', async () => {
+    const { INITIAL_DOCUMENT_TYPES } = applicationContext.getConstants();
+    const { output } = await runAction(removePdfFromCaseAction, {
+      modules: {
+        presenter,
+      },
+      state: {
+        caseDetail: {
+          docketEntries: [],
+        },
+        currentViewMetadata: {
+          documentSelectedForPreview:
+            INITIAL_DOCUMENT_TYPES.corporateDisclosure.fileName,
+        },
+        form: {
+          corporateDisclosureFile: { name: 'cds' },
+          corporateDisclosureFileSize: 2,
+          docketEntries: [],
+        },
+      },
+    });
+
+    expect(output.key).toEqual(
+      INITIAL_DOCUMENT_TYPES.corporateDisclosure.fileName,
+    );
+  });
+
   it('should return case detail docket entries unchanged if requested docketEntryId is not found within', async () => {
     const docketEntries = [
       {

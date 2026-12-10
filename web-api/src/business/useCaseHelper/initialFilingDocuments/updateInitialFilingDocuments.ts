@@ -93,22 +93,22 @@ const deleteInitialFilingFromCase = async ({
  * A document the user cannot view is never sent back in the form, so its
  * absence from the form does not mean the user removed it.
  */
-const isDocketEntryVisibleToUser = ({
+const getVisibleDocketEntryIds = ({
   authorizedUser,
   caseEntity,
-  docketEntryId,
 }: {
   authorizedUser: UnknownAuthUser;
   caseEntity: Case;
-  docketEntryId: string;
-}): boolean => {
+}): Set<string> => {
   const caseViewedByUser = new Case(caseEntity, {
     authorizedUser,
     filtered: true,
   });
 
-  return caseViewedByUser.docketEntries.some(
-    docketEntry => docketEntry.docketEntryId === docketEntryId,
+  return new Set(
+    caseViewedByUser.docketEntries.map(
+      docketEntry => docketEntry.docketEntryId,
+    ),
   );
 };
 
@@ -117,6 +117,7 @@ const updateAttachmentToPetitionDocuments = async ({
   authorizedUser,
   caseEntity,
   caseToUpdate,
+  visibleDocketEntryIds,
 }) => {
   const { documentType } = INITIAL_DOCUMENT_TYPES.attachmentToPetition;
 
@@ -132,11 +133,7 @@ const updateAttachmentToPetitionDocuments = async ({
   for (const originalAtp of originalAtps) {
     if (
       !currentAtpIds.has(originalAtp.docketEntryId) &&
-      isDocketEntryVisibleToUser({
-        authorizedUser,
-        caseEntity,
-        docketEntryId: originalAtp.docketEntryId,
-      })
+      visibleDocketEntryIds.has(originalAtp.docketEntryId)
     ) {
       await deleteInitialFilingFromCase({
         applicationContext,
@@ -180,6 +177,10 @@ export const updateInitialFilingDocuments = async ({
     INITIAL_DOCUMENT_TYPES_MAP,
     PETITION_KEY,
   );
+  const visibleDocketEntryIds = getVisibleDocketEntryIds({
+    authorizedUser,
+    caseEntity,
+  });
 
   for (const key of Object.keys(initialDocumentTypesWithoutPetition)) {
     const documentType = INITIAL_DOCUMENT_TYPES_MAP[key];
@@ -192,6 +193,7 @@ export const updateInitialFilingDocuments = async ({
         authorizedUser,
         caseEntity,
         caseToUpdate,
+        visibleDocketEntryIds,
       });
       continue;
     }
@@ -231,11 +233,7 @@ export const updateInitialFilingDocuments = async ({
     } else if (
       originalCaseDocument &&
       !currentCaseDocument &&
-      isDocketEntryVisibleToUser({
-        authorizedUser,
-        caseEntity,
-        docketEntryId: originalCaseDocument.docketEntryId,
-      })
+      visibleDocketEntryIds.has(originalCaseDocument.docketEntryId)
     ) {
       await deleteInitialFilingFromCase({
         applicationContext,
