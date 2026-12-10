@@ -1,11 +1,57 @@
 import {
   embedWithLegalIpsumText,
   gotoRoute,
+  loginAsOperation,
   waitForCondition,
   verifySortedReceivedAtDateOfPendingItems,
 } from './helpers';
 
 describe('helpers', () => {
+  describe('loginAsOperation', () => {
+    afterEach(() => {
+      jest.useRealTimers();
+    });
+
+    it('allows a login to take longer than the default Jest test timeout', async () => {
+      jest.useFakeTimers();
+      const email = 'petitioner@example.com';
+      let loginPollCount = 0;
+      const cerebralTest = {
+        runSequence: jest.fn().mockResolvedValue(undefined),
+        getState: jest.fn((statePath: string) => {
+          if (statePath === 'user.email') {
+            loginPollCount += 1;
+            return loginPollCount > 61 ? email : undefined;
+          }
+          return undefined;
+        }),
+      };
+
+      const loginPromise = loginAsOperation(cerebralTest, email);
+      await jest.advanceTimersByTimeAsync(31000);
+
+      await expect(loginPromise).resolves.toBeUndefined();
+    });
+
+    it('surfaces login errors without waiting for the timeout', async () => {
+      const email = 'petitioner@example.com';
+      const alertError = { message: 'Invalid credentials' };
+      const cerebralTest = {
+        runSequence: jest.fn().mockResolvedValue(undefined),
+        getState: jest.fn((statePath: string) => {
+          if (statePath === 'alertError') {
+            return alertError;
+          }
+          return undefined;
+        }),
+      };
+
+      await expect(loginAsOperation(cerebralTest, email)).rejects.toThrow(
+        `Unable to log into ${email}: ${JSON.stringify(alertError)}`,
+      );
+    });
+  });
+
   describe('waitForCondition', () => {
     afterEach(() => {
       jest.useRealTimers();
