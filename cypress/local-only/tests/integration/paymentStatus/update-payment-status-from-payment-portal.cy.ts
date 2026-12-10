@@ -31,7 +31,8 @@ describe('Update Payment Status from Payment Portal', () => {
         `[data-testid="${docketNumber}"] [data-testid="petition-payment-status"]`,
       ).should('have.text', 'Pending');
 
-      triggerLambdaUntilStatus(docketNumber, 'Pay now');
+      waitForPaymentToSettle(docketNumber, 'failed');
+      triggerLambdaAndExpectStatus(docketNumber, 'Pay now');
     });
   });
 
@@ -49,7 +50,8 @@ describe('Update Payment Status from Payment Portal', () => {
         `[data-testid="${docketNumber}"] [data-testid="petition-payment-status"]`,
       ).should('have.text', 'Pending');
 
-      triggerLambdaUntilStatus(docketNumber, 'Paid');
+      waitForPaymentToSettle(docketNumber, 'success');
+      triggerLambdaAndExpectStatus(docketNumber, 'Paid');
     });
   });
 
@@ -66,6 +68,9 @@ describe('Update Payment Status from Payment Portal', () => {
       cy.get(
         `[data-testid="${docketNumber}"] [data-testid="petition-payment-status"]`,
       ).should('have.text', 'Pending');
+      // Wait until pay.gov reports the ACH failure, so the Lambda would mark the
+      // case not paid if the clerk's override did not take precedence.
+      waitForPaymentToSettle(docketNumber, 'failed');
 
       loginAsDocketClerk();
       goToCase(docketNumber);
@@ -82,30 +87,32 @@ describe('Update Payment Status from Payment Portal', () => {
       cy.get('[data-testid="filing-fee"]').contains('Pending');
 
       loginAsPetitioner();
-      triggerLambdaUntilStatus(docketNumber, 'Pending', 3);
+      triggerLambdaAndExpectStatus(docketNumber, 'Pending');
     });
   });
 });
 
-// Runs the Lambda until the case shows the expected status on the dashboard;
-// the local pay.gov test server keeps ACH payments pending for about 15 seconds.
-const triggerLambdaUntilStatus = (
+// Waits until the payment portal reports the case's payment as settled; the
+// local pay.gov test server keeps ACH payments pending for about 15 seconds.
+const waitForPaymentToSettle = (
   docketNumber: string,
-  expectedStatus: 'Paid' | 'Pending' | 'Pay now',
-  attemptsLeft = 10,
+  expectedPaymentStatus: 'success' | 'failed',
+): void => {
+  cy.task(
+    'waitForPetitionPaymentToSettle',
+    { docketNumber },
+    { timeout: 60000 },
+  ).should('equal', expectedPaymentStatus);
+};
+
+// Runs the scheduled Lambda once, then checks the dashboard's Filing Fee cell.
+const triggerLambdaAndExpectStatus = (
+  docketNumber: string,
+  expectedText: 'Paid' | 'Pending' | 'Pay now',
 ): void => {
   cy.task('triggerUpdatePendingPetitionPaymentsLambda');
   cy.reload();
-  cy.get(`[data-testid="${docketNumber}"]`).then($row => {
-    const status = $row.find('[data-testid="petition-payment-status"]').text();
-    if (status === expectedStatus) return;
-    if (attemptsLeft <= 1) {
-      throw new Error(
-        `${docketNumber} is ${status}, expected ${expectedStatus}`,
-      );
-    }
-    // eslint-disable-next-line cypress/no-unnecessary-waiting
-    cy.wait(3000);
-    triggerLambdaUntilStatus(docketNumber, expectedStatus, attemptsLeft - 1);
-  });
+  cy.get(
+    `[data-testid="${docketNumber}"] [data-testid="petition-payment-status"]`,
+  ).should('have.text', expectedText);
 };

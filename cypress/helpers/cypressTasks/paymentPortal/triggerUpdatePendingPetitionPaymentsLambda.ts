@@ -1,4 +1,5 @@
 import { applicationContext } from '@web-api/applicationContext';
+import { getCypressPostgresDb } from 'cypress/helpers/cypressTasks/postgres/getCypressPostgresDb';
 import { handler } from '@web-api/lambdas/paymentPortal/updatePendingPetitionPaymentsLambda';
 import { updateSsmParameter } from '@web-api/persistence/ssm/ssmClientService';
 
@@ -16,3 +17,39 @@ export const triggerUpdatePendingPetitionPaymentsLambda =
     await handler({ source: 'aws.events' });
     return null;
   };
+
+/**
+ * Local-only: waits until the payment portal reports the case's petition
+ * payment as settled (no longer pending) and resolves with that status. The
+ * local pay.gov test server keeps ACH payments pending for about 15 seconds.
+ */
+export const waitForPetitionPaymentToSettle = async ({
+  docketNumber,
+  maxAttempts = 30,
+}: {
+  docketNumber: string;
+  maxAttempts?: number;
+}): Promise<string> => {
+  const db = await getCypressPostgresDb();
+  const row = await db
+    .selectFrom('dwCase')
+    .select('petitionPaymentTransactionReferenceId')
+    .where('docketNumber', '=', docketNumber)
+    .executeTakeFirst()
+    .finally(() => db.destroy());
+  const transactionReferenceId = row?.petitionPaymentTransactionReferenceId;
+  if (!transactionReferenceId) {
+    throw new Error(`${docketNumber} has no payment transaction reference`);
+  }
+
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    const { paymentStatus } = await applicationContext
+      .getPaymentPortalClient()
+      .getTransactionDetails(applicationContext, { transactionReferenceId });
+    if (paymentStatus !== 'pending') return paymentStatus;
+    await new Promise(resolve => setTimeout(resolve, 1000));
+  }
+  throw new Error(
+    `Payment for ${docketNumber} was still pending after ${maxAttempts} checks`,
+  );
+};
