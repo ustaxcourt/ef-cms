@@ -96,10 +96,11 @@ When updating Node.js, keep in mind:
 
 - As of 11/09/2026: Node **24.22.2** is available on nodejs.org, but there is no matching `cypress/browsers` tag on Docker Hub for **24.22.2** yet. Held at **24.22.1** in `.nvmrc` and the CI `Dockerfile` until a `node-24.22.2` (or compatible) `cypress/browsers` image is published.
 - As of 11/19/2026: Node 24.22.3 is available, but there's still no matching cypress/browsers image. Held at 24.22.1.
-- As of 12/09/2026: Moving to Node **26.15.0**, a security release of the 26.x 'Lithium' line, which entered Active LTS with 26.13.0 on 10/28/2026. AWS Lambda supports `nodejs26.x`. The pinned AWS Terraform provider (**6.74.0**) already accepts `nodejs26.x` for `runtime` and `compatible_runtimes`, so the provider does not need to change. Both `package.json` `engines` ranges are now `>=26.15.0 <27.0.0`; Node 26.15.0 bundles npm 11.21.3, which fits the existing npm range. Two things must land before this can merge:
-  1. `@ustaxcourt/payment-portal@1.0.1`, the latest on npm, declares `engines.node` `>=24.12.0 <25.0.0`. Because `.npmrc` sets `engine-strict=true`, `npm ci` fails with `EBADENGINE` on Node 26. `ustc-payment-portal` `main` declares `>=24.22.3 <25.0.0`, so that repo has to publish a release whose range includes 26.x. Every other package in the three lockfiles accepts 26.15.0.
-  1. Docker Hub had no `node:26.15.0`, `node:26.15.0-slim`, or `cimg/node:26.15.0` tags yet (26.14.0 tags exist), so the Puppeteer runtime and Batch `Dockerfile`s still say `node:24.22.1`; update their `FROM` lines once those tags are published. `.circleci/config.yml` already points `docker-image-zipper` at `cimg/node:26.15.0`, which must exist before a deploy. The CI `Dockerfile` is on `cypress/browsers:node-26.15.0-chrome-158.0.8127.107-1-ff-162.0-edge-158.0.4370.61-1` (published 12/09/2026). Cypress builds that image from `debian:13.8-slim` (trixie) and installs Node from nodejs.org, so it does not wait on the `node:` tags, and the Debian codename still matches `postgres:17.5-trixie` (§5.2).
-  - Node 25 and 26 breaking changes that could affect us: `_stream_*` modules and `http.Server.prototype.writeHeader()` removed, `module.register()` runtime-deprecated, Undici 8, and `NODE_MODULE_VERSION` 147 for native addons. `esbuildLambda.mjs` bundles `.node` files into the Lambda zips, so the image that builds the zips (`cimg/node` in `docker-image-zipper`) and the Lambda runtime must stay on the same Node major.
+- As of 12/09/2026: Held at **24.22.1**. The move to Node **26.15.0** (a security release of the 26.x 'Lithium' line, Active LTS since 26.13.0 on 10/28/2026) was attempted this rotation and backed out so the rest of the rotation could deploy and be tested; it is planned for the next rotation. Everything below was verified on 26.15.0 and can be reused:
+  - `@ustaxcourt/payment-portal@1.0.1` declares `engines.node` `>=24.12.0 <25.0.0`. Because `.npmrc` sets `engine-strict=true`, `npm ci` fails with `EBADENGINE` on Node 26, locally and in the CircleCI `build` step. `ustc-payment-portal` is publishing **1.1.0** with an `engines.node` range that includes 26.x; the Node 26 rotation must pin that version (and regenerate `package-lock.json` with a plain `npm ci`) in the same PR. Every other package in the three lockfiles accepts 26.15.0.
+  - AWS Lambda supports `nodejs26.x`, and the pinned AWS Terraform provider (**6.74.0**) already accepts it for `runtime` (`web-api/terraform/modules/lambda/lambda.tf`) and `compatible_runtimes` (`web-api/terraform/modules/api/layers.tf`), so the provider does not need to change. Node 26.15.0 bundles npm 11.21.3, which fits the existing npm range. `@types/node` moves to the latest 26.x.
+  - Docker images: `cypress/browsers:node-26.15.0-chrome-158.0.8127.107-1-ff-162.0-edge-158.0.4370.61-1` was published 12/09/2026 (Debian 13 trixie, so the `postgres:17.5-trixie` pins in §5.2 are unaffected). On 12/09/2026 Docker Hub had no `node:26.15.0`, `node:26.15.0-slim`, or `cimg/node:26.15.0` tags yet (`nodejs/docker-node` merged the 26.15.0 bump that morning; 26.14.0 tags exist). The `docker-image-zipper` job (`cimg/node`), the Puppeteer runtime `Dockerfile` (`node:*-slim`), and the Batch `Dockerfile` (`node:*`) must move with the Lambda runtime, because `esbuildLambda.mjs` bundles native `.node` files into the Lambda zips and `NODE_MODULE_VERSION` changes to 147 on Node 26.
+  - Node 25 and 26 breaking changes reviewed: `_stream_*` modules and `http.Server.prototype.writeHeader()` removed, `module.register()` runtime-deprecated, Undici 8. Node 26 also enforces non-configurable globals in `vm` contexts, so unit tests that `delete` jsdom's `window` or `document` throw `TypeError: Cannot delete property`; `setUserAction.test.ts` and `getScannerInterface.test.ts` were rewritten this rotation to avoid that and pass on both 24 and 26. On 26.15.0 the full lint, type-check, unit suites, client/public builds, Lambda bundles, local stack, client integration suite, and Cypress smoke specs all passed with those two fixes.
 
 #### 2.2 Update `Dockerfile` as needed
 
@@ -151,7 +152,7 @@ Check if there is an update to the Terraform AWS provider and update our `.tf` f
 
 1. Change the version of the AWS provider using two decimal notation (e.g. `6.19.0`) to ensure providers only increment patch versions automatically
 
-> **As of 12/09/2026:** Not updated this rotation, per operator direction. **6.75.0** is available; we stay on **6.74.0**, which already supports the `nodejs26.x` Lambda runtime.
+> **As of 12/09/2026:** Not updated this rotation, per operator direction. **6.75.0** is available; we stay on **6.74.0**, which already supports the `nodejs26.x` Lambda runtime for the planned Node 26 move (§2.1).
 
 ### 4. Update Terraform OpenSearch provider
 
@@ -173,7 +174,7 @@ Check to see if there is an updated version of the Aurora RDS postgres engine av
 
 > **As of 11/19/2026:** No change — still **17.5** (`postgres:17.5-trixie`) in local Docker, GitHub Actions, and the `RDS_ENGINE_VERSION` default. Aurora now offers **17.11** (latest 17.x minor) and **18.5** (latest major) in us-east-1; neither has been scheduled for `test`/`prod`.
 
-> **As of 12/09/2026:** No change — still **17.5** (`postgres:17.5-trixie`) everywhere. The Aurora PostgreSQL release notes now list **18.6** as the newest 18.x; no engine upgrade has been scheduled for `test`/`prod`. The new Node 26 CI base image (`cypress/browsers:node-26.15.0-…`) is still Debian trixie, so the `-trixie` image suffix is unchanged.
+> **As of 12/09/2026:** No change — still **17.5** (`postgres:17.5-trixie`) everywhere. The Aurora PostgreSQL release notes now list **18.6** as the newest 18.x; no engine upgrade has been scheduled for `test`/`prod`. The CI base image is unchanged (`cypress/browsers:node-24.22.1-…`, Debian trixie), and the Node 26 image checked for the next rotation (§2.1) is also trixie, so the `-trixie` image suffix stays.
 
 When the team schedules an engine upgrade, we'll need to update postgres in deployed environments, locally, and in GitHub Actions together.
 
@@ -598,8 +599,8 @@ If an update is available for DWT:
 - As of 12/09/2026: `@babel/core` **8.1.5** is available. Still blocked; `esbuild-plugin-babel-cached@0.2.3` still peers `@babel/core@^7.0.0`. Held at **7.29.7**.
 
 ### @types/node
-**Installed Version: 26.6.11**
-The major version of this package should match our major version of Node. We should use a package that starts with 26.
+**Installed Version: 24.19.5**
+The major version of this package should match our major version of Node. We should use a package that starts with 24.
 
 Use the latest compatible `@types/node` release within Node’s major version. Type definitions can lag Node releases, and their patch numbers are independent, so an exact version match is not required. Verify type checking after updates.
 
@@ -625,7 +626,7 @@ Use the latest compatible `@types/node` release within Node’s major version. T
 - As of 9/22/2026: updated to **24.13.6**, the latest published version under major `24`. No `24.14+` published yet. Updated in both `package.json` and `web-api/terraform/modules/batch/docker-image/package.json`.
 - As of 10/13/2026: updated to **24.19.2**, the latest published version under major `24` (`24.14+` releases appeared after 9/22, and 24.19.1 was adopted in the week of 10/5/2026). Updated in both `package.json` and `web-api/terraform/modules/batch/docker-image/package.json`.
 - As of 11/09/2026: **24.19.2** remains the latest published version under major `24`, aligned with Node **24.22.1** in `.nvmrc`. Confirmed in both `package.json` and `web-api/terraform/modules/batch/docker-image/package.json`.
-- As of 12/09/2026: with the move to Node **26.15.0**, updated to **26.6.11**, the latest published version under major `26`, in both `package.json` and `web-api/terraform/modules/batch/docker-image/package.json`.
+- As of 12/09/2026: updated to **24.19.5**, the latest under major `24`, in both `package.json` and `web-api/terraform/modules/batch/docker-image/package.json`. When Node moves to 26 (§2.1), move both to the latest 26.x (**26.6.11** as of this date).
 
 ### TypeScript
 **Installed Version: 7.0.2 and 6.0.2**
@@ -724,7 +725,7 @@ error: too many arguments. Expected 0 arguments but got 2.
 
 - As of 11/18/2026: Attempted to update to **16.3.0** as part of routine dependency bumps, but reverted to **16.2.1**. On **16.3.0**, `cy.task()` calls made from inside the global `afterEach` hook (`cypress/local-only/support/index.ts`) and from `cypress-axe`'s `violationCallback` (`terminalLog` in `cypress/helpers/cypressTasks/logs.ts`) fail with `CypressError: cy.task() must only be invoked from the spec file or support file`, breaking every public-facing spec on CI: `integration/public/terminal-user.cy.ts`, `integration/public/caseDetail/amended-and-redacted-brief-visibility.cy.ts`, `accessibility/public/maintenance/no-user.cy.ts`, and `accessibility/public/trialSessions/trial-session-details.cy.ts`. Verified all 4 specs pass on **16.2.1**. Revisit upgrading past **16.2.1** once the `cy.task()` regression is fixed upstream.
 - 11/30/2026: Updated to **16.4.0**, this includes some fixes for the `cy.task()` issue and another issue where on the second test of a spec cypress would throw an error `* is not a valid URL`.
-- As of 12/09/2026: updated to **16.5.1** (with Node 26.15.0 and headless Chrome 158). Re-ran the four public specs that broke on 16.3.0 (`integration/public/terminal-user.cy.ts`, `integration/public/caseDetail/amended-and-redacted-brief-visibility.cy.ts`, `accessibility/public/maintenance/no-user.cy.ts`, `accessibility/public/trialSessions/trial-session-details.cy.ts`) plus `logoutBehavior/idle-logout.cy.ts` (`@cypress/puppeteer` multi-tab), `docketRecord/printable-docket-record.cy.ts`, `docketRecord/batch-download-documents.cy.ts`, and `fileUpload/upload-court-issued-pdf-validation.cy.ts`: 27 tests passed. Re-approve the install script after each Cypress bump (§1.3).
+- As of 12/09/2026: updated to **16.5.1** (Node 24.22.1; the CI image's Chrome 156, and headless Chrome 158 on the Node 26 trial run). Re-ran the four public specs that broke on 16.3.0 (`integration/public/terminal-user.cy.ts`, `integration/public/caseDetail/amended-and-redacted-brief-visibility.cy.ts`, `accessibility/public/maintenance/no-user.cy.ts`, `accessibility/public/trialSessions/trial-session-details.cy.ts`) plus `logoutBehavior/idle-logout.cy.ts` (`@cypress/puppeteer` multi-tab), `docketRecord/printable-docket-record.cy.ts`, `docketRecord/batch-download-documents.cy.ts`, and `fileUpload/upload-court-issued-pdf-validation.cy.ts`: 27 tests passed. Re-approve the install script after each Cypress bump (§1.3).
 
 ### eslint-plugin-cypress
 **Installed Version: 6.4.4**

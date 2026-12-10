@@ -5,7 +5,7 @@
   "license": "CC0-1.0",
   "repository": "https://github.com/ustaxcourt/ef-cms",
   "engines": {
-    "node": ">=26.15.0 <27.0.0",
+    "node": ">=24.22.1 <25.0.0",
     "npm": ">=11.19.1 <12.0.0"
   },
   "dependencies": {
@@ -316,7 +316,7 @@
     "@types/jest": "30.0.0",
     "@types/lodash": "4.17.28",
     "@types/luxon": "3.7.6",
-    "@types/node": "26.6.11",
+    "@types/node": "24.19.5",
     "@types/promise-retry": "1.1.6",
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",

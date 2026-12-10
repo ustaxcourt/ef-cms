@@ -118,7 +118,7 @@ these tiers.
 Code and packages that run in a deployed DAWSON environment.
 
 - **Lambda functions and their production npm dependencies.** Lambdas run on the AWS-managed
-  `nodejs26.x` runtime (`web-api/terraform/modules/lambda/lambda.tf`), not on a DAWSON container
+  `nodejs24.x` runtime (`web-api/terraform/modules/lambda/lambda.tf`), not on a DAWSON container
   image, so OS packages in DAWSON's images do not reach Lambda.
 - **The web client and the public site.** They are bundled from the root project's
   `dependencies` (`build:client` and `build:public` in `package.json`), stored in S3 and served
