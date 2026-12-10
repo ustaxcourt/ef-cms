@@ -68,6 +68,9 @@ const updateCasePayment = withLocking(
       caseEntity.petitionPaymentDate = undefined;
       caseEntity.petitionPaymentMethod = undefined;
       caseEntity.orderForFilingFee = true;
+      // The failed pay.gov transaction cannot be reused; the next Pay Now
+      // starts a new one.
+      caseEntity.petitionPaymentTransactionReferenceId = undefined;
       await updateCaseAndAssociations({
         authorizedUser: undefined,
         caseToUpdate: caseEntity,

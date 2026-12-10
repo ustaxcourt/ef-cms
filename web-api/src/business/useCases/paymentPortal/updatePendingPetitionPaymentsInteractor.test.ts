@@ -171,9 +171,10 @@ describe('updatePendingPetitionPaymentsInteractor', () => {
     await expect(
       updatePendingPetitionPaymentsInteractor(applicationContext),
     ).resolves.toEqual({ failed: 0, paid: 0, unpaid: 1, skipped: 0 });
-    expect(updateCase.mock.calls[0][0].caseToUpdate.petitionPaymentStatus).toBe(
-      PAYMENT_STATUS.UNPAID,
-    );
+    const updatedCase = updateCase.mock.calls[0][0].caseToUpdate;
+    expect(updatedCase.petitionPaymentStatus).toBe(PAYMENT_STATUS.UNPAID);
+    expect(updatedCase.orderForFilingFee).toBe(true);
+    expect(updatedCase.petitionPaymentTransactionReferenceId).toBeUndefined();
   });
 
   it.each([
