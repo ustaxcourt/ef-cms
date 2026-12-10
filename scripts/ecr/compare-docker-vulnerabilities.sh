@@ -109,7 +109,8 @@ else
 fi
 for category in introduced resolved remaining; do
   echo
-  echo "${category^^}"
+  echo "$category" | tr '[:lower:]' '[:upper:]'
+
   jq -r --arg category "$category" '
     .[$category][] |
     (if $category == "remaining" then .candidate else . end) |
