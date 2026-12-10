@@ -22,19 +22,28 @@ import { selectTypeaheadInput } from 'cypress/helpers/components/typeAhead/selec
 
 describe('Case Services Supervisor edits an ongoing trial session', () => {
   const trialLocation = 'Anchorage, Alaska';
-  const todayISO = createISODateString();
-  const yesterdayISO = calculateISODate({
-    dateString: todayISO,
-    howMuch: -1,
-    units: 'days',
-  });
-  const tomorrowISO = calculateISODate({
-    dateString: todayISO,
-    howMuch: 1,
-    units: 'days',
-  });
   const formatSessionDate = (date: string): string =>
     formatDateString(date, FORMATS.MMDDYYYY);
+  const getSessionDates = (): {
+    todayISO: string;
+    yesterdayISO: string;
+    tomorrowISO: string;
+  } => {
+    const todayISO = createISODateString();
+    return {
+      todayISO,
+      yesterdayISO: calculateISODate({
+        dateString: todayISO,
+        howMuch: -1,
+        units: 'days',
+      }),
+      tomorrowISO: calculateISODate({
+        dateString: todayISO,
+        howMuch: 1,
+        units: 'days',
+      }),
+    };
+  };
 
   const createAndCalendarTrialSession = (
     startDate: string,
@@ -57,7 +66,9 @@ describe('Case Services Supervisor edits an ongoing trial session', () => {
     cy.visit(`/trial-session-detail/${trialSessionId}`);
   };
 
-  const createCalendaredSessionWithCase = (): Cypress.Chainable<{
+  const createCalendaredSessionWithCase = (
+    yesterdayISO: string,
+  ): Cypress.Chainable<{
     docketNumber: string;
     trialSessionId: string;
   }> => {
@@ -92,6 +103,7 @@ describe('Case Services Supervisor edits an ongoing trial session', () => {
   };
 
   it('should update estimated end date', () => {
+    const { yesterdayISO, tomorrowISO } = getSessionDates();
     createAndCalendarTrialSession(yesterdayISO).then(trialSessionId => {
       openTrialSessionAsCaseServicesSupervisor(trialSessionId);
       cy.get('[data-testid="edit-trial-session"]').click();
@@ -109,6 +121,7 @@ describe('Case Services Supervisor edits an ongoing trial session', () => {
   });
 
   it('should not allow non case services supervisor roles to edit ongoing trial sessions', () => {
+    const { yesterdayISO } = getSessionDates();
     createAndCalendarTrialSession(yesterdayISO).then(trialSessionId => {
       loginAsDocketClerk();
       cy.visit(`/trial-session-detail/${trialSessionId}`);
@@ -120,6 +133,7 @@ describe('Case Services Supervisor edits an ongoing trial session', () => {
   });
 
   it('should not allow editing certain fields when the start date is past', () => {
+    const { yesterdayISO, tomorrowISO } = getSessionDates();
     createAndCalendarTrialSession(yesterdayISO).then(trialSessionId => {
       openTrialSessionAsCaseServicesSupervisor(trialSessionId);
       cy.get('[data-testid="edit-trial-session"]').click();
@@ -166,6 +180,7 @@ describe('Case Services Supervisor edits an ongoing trial session', () => {
   });
 
   it('should update trial sessions when starts today', () => {
+    const { todayISO, tomorrowISO } = getSessionDates();
     createAndCalendarTrialSession(todayISO).then(trialSessionId => {
       openTrialSessionAsCaseServicesSupervisor(trialSessionId);
       cy.get('[data-testid="edit-trial-session"]').click();
@@ -209,6 +224,7 @@ describe('Case Services Supervisor edits an ongoing trial session', () => {
   });
 
   it('should update the court reporter', () => {
+    const { yesterdayISO } = getSessionDates();
     createAndCalendarTrialSession(yesterdayISO).then(trialSessionId => {
       openTrialSessionAsCaseServicesSupervisor(trialSessionId);
       cy.get('[data-testid="edit-trial-session"]').click();
@@ -232,6 +248,7 @@ describe('Case Services Supervisor edits an ongoing trial session', () => {
   });
 
   it('should edit calendar administrator information', () => {
+    const { yesterdayISO } = getSessionDates();
     createAndCalendarTrialSession(yesterdayISO).then(trialSessionId => {
       openTrialSessionAsCaseServicesSupervisor(trialSessionId);
       cy.get('[data-testid="edit-trial-session"]').click();
@@ -338,6 +355,7 @@ describe('Case Services Supervisor edits an ongoing trial session', () => {
   });
 
   it('should update trial clerk', () => {
+    const { yesterdayISO } = getSessionDates();
     createAndCalendarTrialSession(yesterdayISO).then(trialSessionId => {
       openTrialSessionAsCaseServicesSupervisor(trialSessionId);
       cy.get('[data-testid="edit-trial-session"]').click();
@@ -366,7 +384,8 @@ describe('Case Services Supervisor edits an ongoing trial session', () => {
   });
 
   it('should not let trial session update minute sheets if minute sheets have already been opened', () => {
-    createCalendaredSessionWithCase().then(
+    const { yesterdayISO } = getSessionDates();
+    createCalendaredSessionWithCase(yesterdayISO).then(
       ({ docketNumber, trialSessionId }) => {
         loginAsCohenChambers();
         cy.visit(`/trial-session-detail/${trialSessionId}`);
@@ -420,7 +439,8 @@ describe('Case Services Supervisor edits an ongoing trial session', () => {
   });
 
   it('should auto populate minute sheets if not already been opened', () => {
-    createCalendaredSessionWithCase().then(
+    const { yesterdayISO } = getSessionDates();
+    createCalendaredSessionWithCase(yesterdayISO).then(
       ({ docketNumber, trialSessionId }) => {
         openTrialSessionAsCaseServicesSupervisor(trialSessionId);
         cy.get('[data-testid="edit-trial-session"]').click();

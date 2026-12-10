@@ -8,12 +8,12 @@ import { goToCase } from 'cypress/helpers/caseDetail/go-to-case';
 import path from 'path';
 
 describe('Pending report', () => {
-  const today = formatNow(FORMATS.MMDDYYYY_UNDERSCORED);
-  const fileName = `Pending Report - Chief Judge ${today}.csv`;
   const downloadsFolder = Cypress.config('downloadsFolder');
 
   describe('View pending report', () => {
     it('should navigate to the pending report, select chief judge from the dropdown, verify the results, export said results as csv, and navigate to the pending report pdf page', () => {
+      const fileName = `Pending Report - Chief Judge ${formatNow(FORMATS.MMDDYYYY_UNDERSCORED)}.csv`;
+
       loginAsDocketClerk1();
 
       cy.get('[data-testid="dropdown-select-report"]').click();

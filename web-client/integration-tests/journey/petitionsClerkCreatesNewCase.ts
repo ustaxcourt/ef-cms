@@ -20,6 +20,9 @@ export const petitionsClerkCreatesNewCaseOperation = async (
     receivedAtYear?: string;
     shouldServe?: boolean;
     trialLocation?: string;
+    contactCountryType?: string;
+    contactCountry?: string;
+    contactState?: string;
   },
 ): Promise<void> => {
   const defaults = {
@@ -31,6 +34,8 @@ export const petitionsClerkCreatesNewCaseOperation = async (
     trialLocation: 'Birmingham, Alabama',
   };
   const resolvedOverrides = Object.assign({}, defaults, overrides || {});
+  const contactCountryType =
+    resolvedOverrides.contactCountryType || COUNTRY_TYPES.INTERNATIONAL;
 
   await cerebralTest.runSequence('gotoStartCaseWizardSequence');
   expect(cerebralTest.getState('form.hasVerifiedIrsNotice')).toEqual(false);
@@ -158,13 +163,24 @@ export const petitionsClerkCreatesNewCaseOperation = async (
 
   await cerebralTest.runSequence('updateFormValueSequence', {
     key: 'contactPrimary.countryType',
-    value: COUNTRY_TYPES.INTERNATIONAL,
+    value: contactCountryType,
   });
 
   await cerebralTest.runSequence('updateFormValueSequence', {
     key: 'contactPrimary.country',
-    value: 'Switzerland',
+    value:
+      resolvedOverrides.contactCountry ||
+      (contactCountryType === COUNTRY_TYPES.DOMESTIC
+        ? 'United States'
+        : 'Switzerland'),
   });
+
+  if (resolvedOverrides.contactState) {
+    await cerebralTest.runSequence('updateFormValueSequence', {
+      key: 'contactPrimary.state',
+      value: resolvedOverrides.contactState,
+    });
+  }
 
   await cerebralTest.runSequence('updateFormValueSequence', {
     key: 'contactPrimary.name',
@@ -183,7 +199,8 @@ export const petitionsClerkCreatesNewCaseOperation = async (
 
   await cerebralTest.runSequence('updateFormValueSequence', {
     key: 'contactPrimary.postalCode',
-    value: '23-skidoo',
+    value:
+      contactCountryType === COUNTRY_TYPES.DOMESTIC ? '12345' : '23-skidoo',
   });
 
   await cerebralTest.runSequence('updateFormValueSequence', {
@@ -247,6 +264,9 @@ export const petitionsClerkCreatesNewCase = (
     receivedAtYear?: string;
     shouldServe?: boolean;
     trialLocation?: string;
+    contactCountryType?: string;
+    contactCountry?: string;
+    contactState?: string;
   },
 ) =>
   it('Petitions clerk creates a new case', async () => {

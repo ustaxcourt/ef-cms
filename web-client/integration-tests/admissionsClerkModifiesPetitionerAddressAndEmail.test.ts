@@ -1,47 +1,18 @@
 import { COUNTRY_TYPES } from '@shared/business/entities/EntityConstants';
-import { setupTest, uploadPetition, waitForCondition } from './helpers';
+import { loginAsOperation, setupTest } from './helpers';
+import { petitionsClerkCreatesNewCaseOperation } from './journey/petitionsClerkCreatesNewCase';
 
 describe('Admissions Clerk modified petitioner address and email', () => {
   const cerebralTest = setupTest();
 
-  const loginAsUser = async (email: string): Promise<void> => {
-    await cerebralTest.runSequence('signOutSequence');
-    await cerebralTest.runSequence('updateAuthenticationFormValueSequence', {
-      email,
-    });
-    await cerebralTest.runSequence('updateAuthenticationFormValueSequence', {
-      password: 'Testing1234$',
-    });
-    await cerebralTest.runSequence('submitLoginSequence');
-
-    await waitForCondition({
-      booleanExpressionCondition: () =>
-        cerebralTest.getState('user.email') === email,
-      maxWait: 30000,
-    });
-
-    expect(cerebralTest.getState('user.email')).toEqual(email);
-  };
-
   beforeEach(async () => {
-    const { docketNumber } = await uploadPetition(cerebralTest);
-    if (!docketNumber) {
-      throw new Error('Unable to create a case for this test');
-    }
-
-    cerebralTest.docketNumber = docketNumber;
-    await loginAsUser('petitionsclerk@example.com');
-    await cerebralTest.runSequence('gotoPetitionQcSequence', { docketNumber });
-    await cerebralTest.runSequence('saveSavedCaseForLaterSequence');
-    await cerebralTest.runSequence('openConfirmServeToIrsModalSequence');
-    await cerebralTest.runSequence('serveCaseToIrsSequence');
-    await waitForCondition({
-      booleanExpressionCondition: () =>
-        cerebralTest.getState('currentPage') === 'WorkQueue' &&
-        !cerebralTest.getState('progressIndicator.waitingForResponse'),
-      maxWait: 60000,
+    await loginAsOperation(cerebralTest, 'petitionsclerk@example.com');
+    await petitionsClerkCreatesNewCaseOperation(cerebralTest, {
+      contactCountry: 'United States',
+      contactCountryType: COUNTRY_TYPES.DOMESTIC,
+      contactState: 'CT',
     });
-    await loginAsUser('admissionsclerk@example.com');
+    await loginAsOperation(cerebralTest, 'admissionsclerk@example.com');
   }, 120000);
 
   afterAll(() => {
