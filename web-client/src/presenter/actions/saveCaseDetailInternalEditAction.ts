@@ -15,11 +15,14 @@ export const saveCaseDetailInternalEditAction = async ({
   const caseToUpdate = get(state.form);
 
   const keys = Object.keys(INITIAL_DOCUMENT_TYPES);
+  const handledUploadKeys = new Set<string>();
 
   for (const key of keys) {
     const fileKey = INITIAL_DOCUMENT_TYPES_FILE_MAP[key];
 
     if (fileUploadProgressMap[key]) {
+      handledUploadKeys.add(key);
+
       if (key === 'petition') {
         const oldPetitionDocument = originalCase.docketEntries.find(
           document =>
@@ -65,6 +68,41 @@ export const saveCaseDetailInternalEditAction = async ({
           documentType,
         });
       }
+    }
+  }
+
+  const atpEventCode = INITIAL_DOCUMENT_TYPES.attachmentToPetition.eventCode;
+
+  for (const [key, uploadProgress] of Object.entries(fileUploadProgressMap)) {
+    if (handledUploadKeys.has(key) || !uploadProgress?.file) {
+      continue;
+    }
+
+    const existingAtpDocument = originalCase.docketEntries.find(
+      document =>
+        document.docketEntryId === key && document.eventCode === atpEventCode,
+    );
+
+    if (!existingAtpDocument) {
+      continue;
+    }
+
+    await applicationContext
+      .getUseCases()
+      .uploadDocumentAndMakeSafeInteractor(applicationContext, {
+        document: uploadProgress.file,
+        key: existingAtpDocument.documentStorageId,
+        onUploadProgress: uploadProgress.uploadProgress,
+      });
+
+    // Remove PDF clears the ATP from form.docketEntries before re-upload.
+    // Put it back so updateInitialFilingDocuments does not treat the
+    // in-place replacement as a deletion.
+    const stillOnCaseToUpdate = caseToUpdate.docketEntries.some(
+      document => document.docketEntryId === key,
+    );
+    if (!stillOnCaseToUpdate) {
+      caseToUpdate.docketEntries.push(existingAtpDocument);
     }
   }
 

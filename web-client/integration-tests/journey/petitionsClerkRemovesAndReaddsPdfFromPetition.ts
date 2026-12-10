@@ -49,6 +49,9 @@ export const petitionsClerkRemovesAndReaddsPdfFromPetition = (
       cerebralTest.getState('form')[documentToRemoveAndReAdd],
     ).toBeDefined();
 
+    await cerebralTest.runSequence('validateCaseDetailSequence');
+    expect(cerebralTest.getState('validationErrors')).toEqual({});
+
     await cerebralTest.runSequence('saveSavedCaseForLaterSequence');
     expect(cerebralTest.getState('validationErrors')).toEqual({});
 
