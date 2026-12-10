@@ -3,8 +3,8 @@ import { docketClerkViewsTrialSessionList } from './journey/docketClerkViewsTria
 import {
   fakeFile,
   getFormattedDocumentQCSectionInbox,
-  getSectionInboxCount,
   loginAs,
+  refreshElasticsearchIndex,
   setupTest,
   uploadPetition,
 } from './helpers';
@@ -18,23 +18,8 @@ describe('JUDGE and ADC DOC QC: Work Item Filtering', () => {
 
   cerebralTest.createdCases = [];
 
-  let judgeDocketSectionQCInboxCountBefore;
-  let adcDocketSectionQCInboxCountBefore;
-
   afterAll(() => {
     cerebralTest.closeSocket();
-  });
-
-  loginAs(cerebralTest, 'judgecohen@example.com');
-  it("Get judge's document qc section inbox before", async () => {
-    await getFormattedDocumentQCSectionInbox(cerebralTest);
-    judgeDocketSectionQCInboxCountBefore = getSectionInboxCount(cerebralTest);
-  });
-
-  loginAs(cerebralTest, 'adc@example.com');
-  it("Get adc's document qc section inbox before", async () => {
-    await getFormattedDocumentQCSectionInbox(cerebralTest);
-    adcDocketSectionQCInboxCountBefore = getSectionInboxCount(cerebralTest);
   });
 
   loginAs(cerebralTest, 'petitioner@example.com');
@@ -63,21 +48,20 @@ describe('JUDGE and ADC DOC QC: Work Item Filtering', () => {
 
   loginAs(cerebralTest, 'judgecohen@example.com');
   it("Get judge's document qc section inbox after", async () => {
-    await getFormattedDocumentQCSectionInbox(cerebralTest);
-    const judgeDocketSectionQCInboxCountAfter =
-      getSectionInboxCount(cerebralTest);
-    expect(judgeDocketSectionQCInboxCountAfter).toBe(
-      judgeDocketSectionQCInboxCountBefore + 2,
+    await refreshElasticsearchIndex();
+    const inbox = await getFormattedDocumentQCSectionInbox(cerebralTest);
+    const createdCaseWorkItems = inbox.filter(workItem =>
+      cerebralTest.createdCases.includes(workItem.docketNumber),
     );
+    expect(createdCaseWorkItems).toHaveLength(2);
   });
 
   loginAs(cerebralTest, 'adc@example.com');
   it("Get adc's document qc section inbox after", async () => {
-    await getFormattedDocumentQCSectionInbox(cerebralTest);
-    const adcDocketSectionQCInboxCountAfter =
-      getSectionInboxCount(cerebralTest);
-    expect(adcDocketSectionQCInboxCountAfter).toBe(
-      adcDocketSectionQCInboxCountBefore + 1,
+    const inbox = await getFormattedDocumentQCSectionInbox(cerebralTest);
+    const createdCaseWorkItems = inbox.filter(workItem =>
+      cerebralTest.createdCases.includes(workItem.docketNumber),
     );
+    expect(createdCaseWorkItems).toHaveLength(1);
   });
 });
