@@ -17,15 +17,16 @@ export type MessageRecipient = {
 
 /**
  * Sends a message on the given case as the currently logged-in court user.
- * Set attachFirstDocument to attach the first document in the document list.
+ * Set attachDocumentAtIndex to attach the document at that position in the
+ * document list (1 is the first document).
  */
 export function sendMessageOnCase({
-  attachFirstDocument = false,
+  attachDocumentAtIndex,
   docketNumber,
   subject,
   to,
 }: {
-  attachFirstDocument?: boolean;
+  attachDocumentAtIndex?: number;
   docketNumber: string;
   subject: string;
   to: MessageRecipient;
@@ -39,9 +40,9 @@ export function sendMessageOnCase({
   selectRecipient(to.recipient);
   enterSubject(subject);
   fillOutMessageField();
-  if (attachFirstDocument) {
+  if (attachDocumentAtIndex) {
     // Option 0 is "- Select -"
-    cy.get('[data-testid="select-document"]').select(1);
+    cy.get('[data-testid="select-document"]').select(attachDocumentAtIndex);
   }
   cy.intercept('POST', '**/messages').as('createMessage');
   sendMessage();
