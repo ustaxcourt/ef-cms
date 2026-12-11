@@ -87,6 +87,20 @@ describe('messageModalHelper', () => {
     applicationContext,
   );
 
+  it('should not throw when the modal form has been cleared (e.g. Cancel on the Forward or Reply modal)', () => {
+    applicationContext.getUtilities().getFormattedCaseDetail.mockReturnValue({
+      correspondence: [],
+      draftDocuments: [],
+      formattedDocketEntries: [],
+    });
+
+    const result = runCompute(messageModalHelper, {
+      state: { ...baseState, modal: {} },
+    });
+
+    expect(result.showAddDocumentForm).toEqual(true);
+  });
+
   describe('correspondence', () => {
     it('should be set to the list of correspondences from formattedCaseDetail', () => {
       applicationContext.getUtilities().getFormattedCaseDetail.mockReturnValue({
