@@ -1,3 +1,14 @@
+<details><summary>Dependency Updates - Week of 2026-12-07</summary>
+
+## Local
+
+#### Deploy Docker container `4.3.108` from dev
+
+```bash
+npm run deploy:ci-image:from dev
+```
+
+</details>
 <details><summary>Dependency Updates - Week of 2026-11-23</summary>
 
 ## Local

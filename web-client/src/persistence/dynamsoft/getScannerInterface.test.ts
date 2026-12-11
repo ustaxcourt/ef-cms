@@ -1,7 +1,7 @@
 import { SCAN_MODES } from '../../../../shared/src/business/entities/EntityConstants';
 import { applicationContextForClient as applicationContext } from '@web-client/test/createClientTestApplicationContext';
 import { getScannerInterface } from './getScannerInterface';
-
+import { loadDWTLibrary } from './loader';
 
 jest.mock('./loader', () => ({
   loadDWTLibrary: jest.fn().mockResolvedValue(undefined), // or a specific mock value
@@ -70,7 +70,7 @@ describe('getScannerInterface', () => {
       },
     };
 
-  window.Dynamsoft = { ...Dynamsoft };
+    window.Dynamsoft = { ...Dynamsoft };
   });
 
   it('returns the TWAIN driver API', () => {
@@ -276,31 +276,6 @@ describe('getScannerInterface', () => {
   });
 
   it('should attempt to load the dynamsoft libraries', async () => {
-    // @ts-expect-error
-    delete global.window.document;
-    // @ts-expect-error
-    global.window.document = {
-      addEventListener: () => null,
-      createElement: () =>
-        ({
-          cloneNode() {
-            return {
-              ...this,
-            };
-          },
-          onload: null,
-          setAttribute: () => null,
-        }) as any,
-      getElementsByTagName: () => {
-        return [
-          {
-            appendChild: script => {
-              script.onload();
-            },
-          },
-        ] as any;
-      },
-    };
     const scannerAPI = getScannerInterface();
     let script = await scannerAPI.loadDynamsoft();
     expect(script).toEqual('dynam-scanner-injection');
@@ -308,5 +283,6 @@ describe('getScannerInterface', () => {
     // try to load it again to verify it doesn't attempt to download the scripts again
     script = await scannerAPI.loadDynamsoft();
     expect(script).toEqual('dynam-scanner-injection');
+    expect(loadDWTLibrary).toHaveBeenCalledTimes(1);
   });
 });
