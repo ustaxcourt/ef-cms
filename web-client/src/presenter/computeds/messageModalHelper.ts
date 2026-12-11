@@ -20,8 +20,8 @@ export const messageModalHelper = (
 
   const caseDetail = get(state.caseDetail);
   const screenMetadata = get(state.screenMetadata);
-  const attachments = get(state.modal.form.attachments);
-  const draftAttachments = get(state.modal.form.draftAttachments);
+  const attachments = get(state.modal.form.attachments) || [];
+  const draftAttachments = get(state.modal.form.draftAttachments) || [];
   const user = get(state.user);
   const currentAttachments = [...attachments, ...draftAttachments];
   const judgesChambers = get(state.judgesChambers) || [];

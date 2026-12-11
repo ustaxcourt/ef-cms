@@ -82,7 +82,52 @@ describe('getDefaultAttachmentViewerDocumentToDisplayAction', () => {
     });
   });
 
-  it('returns messageViewerDocumentToDisplay empty object if there are no attachments on the message', async () => {
+  it('selects the first attachment of the message when state.messageViewerDocumentToDisplay has no documentId', async () => {
+    const result = await runAction(
+      getDefaultAttachmentViewerDocumentToDisplayAction,
+      {
+        modules: {
+          presenter,
+        },
+        props: {
+          mostRecentMessage: {
+            attachments: [{ documentId: '1234' }],
+          },
+        },
+        state: {
+          caseDetail: {
+            archivedCorrespondences: [],
+            archivedDocketEntries: [],
+            correspondence: [],
+            docketEntries: [
+              {
+                docketEntryId: '1234',
+                documentId: '1234',
+                documentTitle: 'Test Document One',
+                index: 0,
+              },
+            ],
+          },
+          messageViewerDocumentToDisplay: {
+            archived: true,
+            documentId: null,
+            documentTitle: '[ Document Unavailable ]',
+          },
+        },
+      },
+    );
+
+    expect(result.output).toEqual({
+      messageViewerDocumentToDisplay: {
+        archived: false,
+        documentId: '1234',
+        documentTitle: 'Test Document One',
+        index: 0,
+      },
+    });
+  });
+
+  it('returns messageViewerDocumentToDisplay null if there are no attachments on the message', async () => {
     const result = await runAction(
       getDefaultAttachmentViewerDocumentToDisplayAction,
       {
@@ -97,7 +142,59 @@ describe('getDefaultAttachmentViewerDocumentToDisplayAction', () => {
       },
     );
     expect(result.output).toEqual({
-      messageViewerDocumentToDisplay: {},
+      messageViewerDocumentToDisplay: null,
+    });
+  });
+
+  it('returns messageViewerDocumentToDisplay null when the previous message showed an attachment and this message has no attachments', async () => {
+    const result = await runAction(
+      getDefaultAttachmentViewerDocumentToDisplayAction,
+      {
+        modules: {
+          presenter,
+        },
+        props: {
+          mostRecentMessage: {
+            attachments: [],
+          },
+        },
+        state: {
+          messageViewerDocumentToDisplay: {
+            documentId: 'previous-message-attachment-id',
+          },
+        },
+      },
+    );
+    expect(result.output).toEqual({
+      messageViewerDocumentToDisplay: null,
+    });
+  });
+
+  it('returns messageViewerDocumentToDisplay null when the attachment document is not on the case', async () => {
+    const result = await runAction(
+      getDefaultAttachmentViewerDocumentToDisplayAction,
+      {
+        modules: {
+          presenter,
+        },
+        props: {
+          mostRecentMessage: {
+            attachments: [{ documentId: 'document-not-on-case' }],
+          },
+        },
+        state: {
+          caseDetail: {
+            archivedCorrespondences: [],
+            archivedDocketEntries: [],
+            correspondence: [],
+            docketEntries: [],
+          },
+        },
+      },
+    );
+
+    expect(result.output).toEqual({
+      messageViewerDocumentToDisplay: null,
     });
   });
 

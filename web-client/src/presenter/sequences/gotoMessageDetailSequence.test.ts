@@ -121,4 +121,26 @@ describe('gotoMessageDetailSequence', () => {
       expect(cerebralTest.getState('currentPage')).toEqual('MessageDetail');
     },
   );
+
+  it('should not show the attachment of a previously viewed message when the next message has no attachments', async () => {
+    await cerebralTest.runSequence('gotoMessageDetailSequence', {
+      docketNumber: mockDocketNumber,
+      parentMessageId: mockParentMessageId,
+    });
+    expect(cerebralTest.getState('iframeSrc')).toEqual(mockPdfUrl);
+
+    applicationContext
+      .getUseCases()
+      .getMessageThreadInteractor.mockReturnValueOnce([
+        { ...mockMessage, attachments: [] },
+      ]);
+
+    await cerebralTest.runSequence('gotoMessageDetailSequence', {
+      docketNumber: mockDocketNumber,
+      parentMessageId: 'a-message-with-no-attachments',
+    });
+
+    expect(cerebralTest.getState('messageViewerDocumentToDisplay')).toBeNull();
+    expect(cerebralTest.getState('iframeSrc')).toBeUndefined();
+  });
 });
