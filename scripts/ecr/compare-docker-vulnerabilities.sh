@@ -69,9 +69,16 @@ NORMALIZE='def findings:
           target: ($result.Target // ""),
           ecosystem: ($result.Type // ""),
           class: ($result.Class // ""),
-          purl: ((.PkgIdentifier.PURL // "") | sub("@[^?]*"; ""))
+          purl: (.PkgIdentifier.PURL // "")
         }
-      | . + {key: ([.id, .package, .ecosystem, .class] | tojson)}
+      | . + {
+        key: ([
+          .id,
+          .package,
+          .ecosystem,
+          .class
+        ] | tojson)
+      }
     ] | unique_by(.key)
   end;'
 
@@ -103,11 +110,15 @@ echo "Baseline:  $BASELINE"
 echo "Candidate: $CANDIDATE"
 jq -r '.counts | "Introduced: \(.introduced)\nResolved:   \(.resolved)\nRemaining:  \(.remaining)"' "$OUTPUT_DIR/comparison.json"
 if [[ "$(jq -r '.counts.introduced' "$OUTPUT_DIR/comparison.json")" == 0 ]]; then
-  echo 'RESULT: No new vulnerabilities detected.'
+  echo "RESULT: No new vulnerabilities would be introduced compared with the selected baseline."
 else
-  echo 'RESULT: New vulnerabilities detected.'
+  echo "RESULT: New vulnerabilities would be introduced compared with the selected baseline."
 fi
-for category in introduced resolved remaining; do
+for category in introduced resolved; do
+  echo
+  echo "Remaining vulnerabilities: $(jq '.counts.remaining' "$OUTPUT_DIR/comparison.json")"
+  echo "See $OUTPUT_DIR/comparison.json for the complete list."
+
   echo
   echo "$category" | tr '[:lower:]' '[:upper:]'
 
