@@ -167,13 +167,7 @@ export const getLastDraftOrderElementFromDrafts = (): Cypress.Chainable<
 
 export const getLastDraftOrderElementIndexFromDrafts =
   (): Cypress.Chainable<number> => {
-    return cy
-      .get('[data-testid="drafts-tab-title"]')
-      .should('be.visible')
-      .then(() => {
-        return cy.get('body').then($body => {
-          const lastOrderButton = $body.find('button:contains(Order)').last();
-          return lastOrderButton.length ? lastOrderButton.index() : -1;
-        });
-      });
+    return getLastDraftOrderElementFromDrafts().then($lastOrderButton =>
+      $lastOrderButton.index(),
+    );
   };

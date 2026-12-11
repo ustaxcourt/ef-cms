@@ -154,15 +154,22 @@ describe('Clerk of Court Dashboard', () => {
       );
       loginAsClerkOfCourt();
       cy.wait('@clerkDashboardStats').then(clerkDashboardStats => {
-        const { fiscalYear, year } = clerkDashboardStats.response!.body;
+        const { response } = clerkDashboardStats;
+        if (!response) {
+          throw new Error('Expected petitions statistics response');
+        }
+
+        const { fiscalYear, year } = response.body;
         const calendarYearTotal =
-          clerkDashboardStats.response!.body.calendarYearPetitionStats.petitionsByServiceType.reduce(
-            (yearTotal: number, entry: any) => yearTotal + entry.total,
+          response.body.calendarYearPetitionStats.petitionsByServiceType.reduce(
+            (yearTotal: number, entry: { total: number }): number =>
+              yearTotal + entry.total,
             0,
           );
         const fiscalYearTotal =
-          clerkDashboardStats.response!.body.fiscalYearPetitionStats.petitionsByServiceType.reduce(
-            (yearTotal: number, entry: any) => yearTotal + entry.total,
+          response.body.fiscalYearPetitionStats.petitionsByServiceType.reduce(
+            (yearTotal: number, entry: { total: number }): number =>
+              yearTotal + entry.total,
             0,
           );
 
@@ -315,6 +322,11 @@ describe('Clerk of Court Dashboard', () => {
     );
     loginAsClerkOfCourt();
     cy.wait('@clerkDashboardStats').then(clerkDashboardStats => {
+      const { response } = clerkDashboardStats;
+      if (!response) {
+        throw new Error('Expected case statistics response');
+      }
+
       const {
         calendarYearCaseStats,
         fiscalYear,
@@ -322,7 +334,7 @@ describe('Clerk of Court Dashboard', () => {
         openCasesByCaseType,
         openCasesByProcedureType,
         year: statsYear,
-      } = clerkDashboardStats.response!.body;
+      } = response.body;
       const openCasesTotal = formatPositiveNumber(
         sumTotals(openCasesByProcedureType),
       );
@@ -661,7 +673,12 @@ describe('Clerk of Court Dashboard', () => {
     );
 
     cy.wait('@clerkDashboardStats').then(clerkDashboardStats => {
-      const { year } = clerkDashboardStats.response!.body;
+      const { response } = clerkDashboardStats;
+      if (!response) {
+        throw new Error('Expected petitions statistics response');
+      }
+
+      const { year } = response.body;
 
       cy.get(`[data-testid="Petitions Created in YTD ${year}-pie-graph-div"]`)
         .eq(0)
