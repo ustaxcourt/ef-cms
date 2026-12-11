@@ -1,4 +1,5 @@
 import { CASE_STATUS_TYPES } from '@shared/business/entities/EntityConstants';
+import { createTestCaseGroup } from '../../../../helpers/fileAPetition/create-test-case-group';
 import { createTestPaperCase } from '../../../../helpers/fileAPetition/create-test-paper-case';
 import { externalUserCreatesElectronicCase } from '../../../../helpers/fileAPetition/petitioner-creates-electronic-case';
 import {
@@ -25,22 +26,19 @@ import {
   loginAsDocketClerk,
   loginAsPetitioner,
   loginAsPetitionsClerk,
-  loginAsPetitionsClerk1,
   loginAsReportersOffice,
   loginAsTrialClerk,
 } from '../../../../helpers/authentication/login-as-helpers';
-import { calendarTrialSession } from '../../../../helpers/trialSession/calendar-trial-session';
-import { createTestTrialSession as createTrialSession } from '../../../../helpers/trialSession/create-test-trial-session';
-import { scheduleTrialSession } from '../../../../helpers/trialSession/schedule-trial-session';
 import { petitionsClerkQcsAndServesElectronicCase } from '../../../../helpers/documentQC/petitions-clerk-qcs-and-serves-electronic-case';
 import { petitionerFilesDocumentForDocketClerkQc } from '../../../../helpers/caseDetail/docketRecord/electronicFiling/petitioner-files-and-docket-clerk-completes-document-qc';
 
 describe('Messages', () => {
   const createFreshNewCase = (): Cypress.Chainable<string> => {
-    return createTestPaperCase({
+    return createTestCaseGroup({
       caseStatus: CASE_STATUS_TYPES.new,
       includeApwDocument: false,
-    }).then(({ docketNumber }) => {
+      numberOfMemberCases: 0,
+    }).then(({ leadDocketNumber: docketNumber }) => {
       loginAsDocketClerk();
       goToCase(docketNumber);
       cy.get('[data-testid="case-status"]').should(
@@ -52,31 +50,31 @@ describe('Messages', () => {
   };
 
   const createFreshCalendaredCase = (): Cypress.Chainable<string> => {
-    loginAsPetitionsClerk1();
-    return createTrialSession({
-      endDate: '02/02/2100',
-      judge: 'Colvin',
-      startDate: '02/02/2099',
-      trialLocation: 'Anchorage, Alaska',
-    }).then(({ trialSessionId }) => {
-      return createTestPaperCase({
-        caseStatus: CASE_STATUS_TYPES.generalDocketReadyForTrial,
-        includeApwDocument: false,
+    return cy
+      .task<{ trialSessionId: string }>('createTestTrialSession', {
+        endDate: '02/02/2100',
+        isCalendared: true,
+        judgeName: 'Colvin',
+        startDate: '02/02/2099',
         trialLocation: 'Anchorage, Alaska',
-      }).then(({ docketNumber }) => {
-        loginAsDocketClerk();
-        goToCase(docketNumber);
-        calendarTrialSession(trialSessionId);
-        scheduleTrialSession(docketNumber, trialSessionId);
-        loginAsDocketClerk();
-        goToCase(docketNumber);
-        cy.get('[data-testid="case-status"]').should(
-          'have.text',
-          CASE_STATUS_TYPES.calendared,
-        );
-        return cy.wrap(docketNumber);
-      });
-    });
+      })
+      .then(({ trialSessionId }) =>
+        createTestCaseGroup({
+          caseStatus: CASE_STATUS_TYPES.generalDocketReadyForTrial,
+          includeApwDocument: false,
+          numberOfMemberCases: 0,
+          trialLocation: 'Anchorage, Alaska',
+          trialSessionId,
+        }).then(({ leadDocketNumber: docketNumber }) => {
+          loginAsDocketClerk();
+          goToCase(docketNumber);
+          cy.get('[data-testid="case-status"]').should(
+            'have.text',
+            CASE_STATUS_TYPES.calendared,
+          );
+          return cy.wrap(docketNumber);
+        }),
+      );
   };
 
   describe('Message filtering', () => {
@@ -145,15 +143,11 @@ describe('Messages', () => {
 
   describe('Message sorting', () => {
     const createMessageSortingFixture = (): Cypress.Chainable<string> => {
-      return createTestPaperCase().then(({ docketNumber }) => {
-        goToCase(docketNumber);
-        sendMessagesToCompletedTab(DOCKET_CLERK_ID);
-        loginAsPetitionsClerk();
-        goToCase(docketNumber);
-        sendMessages(DOCKET_CLERK_ID);
-
-        return cy.wrap(docketNumber);
-      });
+      return cy
+        .task<{ docketNumber: string }>(
+          'createCypressTestMessageSortingFixture',
+        )
+        .then(({ docketNumber }) => cy.wrap(docketNumber));
     };
 
     const openMessagesInboxAsDocketClerk = (): void => {
@@ -169,6 +163,34 @@ describe('Messages', () => {
     const openSectionMessages = (): void => {
       cy.get('[data-testid="switch-to-section-messages-button"]').click();
     };
+
+    it('should allow a docket clerk to complete sent messages', () => {
+      createTestPaperCase({ includeApwDocument: false }).then(
+        ({ docketNumber }) => {
+          sendMessagesToCompletedTab(DOCKET_CLERK_ID);
+          openMessagesInboxAsDocketClerk();
+          cy.get('[data-testid="messages-completed-tab"]').click();
+
+          cy.get(
+            `[data-testid="messages-individual-completed-docketNumber-cell"]:contains("${docketNumber}")`,
+          ).should($cells => {
+            const subjects = $cells
+              .toArray()
+              .map(cell =>
+                cell.parentElement
+                  ?.querySelector('.message-document-title')
+                  ?.textContent?.trim(),
+              );
+
+            expect(subjects).to.have.members([
+              'Complete 1',
+              'Complete 2',
+              'Complete 3',
+            ]);
+          });
+        },
+      );
+    });
 
     it('should sort the individual inbox and completed message tables for a fresh case', () => {
       createMessageSortingFixture().then(docketNumber => {
@@ -526,19 +548,6 @@ function verifySubjectTitleOrder({
 
     expect(rows).to.deep.equal(expectedRows);
   });
-}
-
-function sendMessages(DOCKET_CLERK_ID: string) {
-  for (let i = 0; i < 3; i++) {
-    cy.get('[data-testid="case-detail-menu-button"]').click();
-    cy.get('[data-testid="menu-button-add-new-message"]').click();
-    cy.get('[data-testid="message-to-section"').select('docket');
-    cy.get('[data-testid="message-to-user-id"]').select(DOCKET_CLERK_ID);
-    cy.get('[data-testid="message-subject"]').type(`Subject Line ${i + 1}`);
-    cy.get('[data-testid="message-body"]').type('Message');
-    cy.get('[data-testid="modal-confirm"]').click();
-    cy.get('[data-testid="success-alert"]').should('exist');
-  }
 }
 
 function sendMessagesToCompletedTab(DOCKET_CLERK_ID: string) {

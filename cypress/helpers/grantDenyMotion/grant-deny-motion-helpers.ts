@@ -4,6 +4,10 @@ import {
   getCurrentDateTimeInMillis,
 } from '@shared/business/utilities/DateHandler';
 import {
+  CASE_STATUS_TYPES,
+  SERVICE_INDICATOR_TYPES,
+} from '@shared/business/entities/EntityConstants';
+import {
   externalUserCreatesElectronicCase,
   petitionerCreatesElectronicCaseWithSpouse,
 } from 'cypress/helpers/fileAPetition/petitioner-creates-electronic-case';
@@ -17,6 +21,7 @@ import { createAndServePaperFiling } from 'cypress/helpers/caseDetail/docketReco
 import { createTestPaperCase } from 'cypress/helpers/fileAPetition/create-test-paper-case';
 import { petitionsClerkServesPetition } from 'cypress/helpers/documentQC/petitionsclerk-serves-petition';
 import { selectTypeaheadInput } from 'cypress/helpers/components/typeAhead/select-typeahead-input';
+import { createTestCaseGroup } from 'cypress/helpers/fileAPetition/create-test-case-group';
 
 export type GrantDenyMotionCaseFixture = {
   docketNumber: string;
@@ -134,22 +139,44 @@ export const createElectronicMotionCase = ({
   motionType = GRANT_DENY_MOTION_TYPE,
   otherFilingParty,
   withSpouse = false,
+  seedElectronicCase = false,
 }: MotionFilingParties & {
   motionType?: string;
+  seedElectronicCase?: boolean;
   withSpouse?: boolean;
 }): Cypress.Chainable<ElectronicMotionCaseFixture> => {
   const uniqueSuffix = getCurrentDateTimeInMillis();
   const name = `Person One ${uniqueSuffix}`;
   const spouseName = `Person One-Spouse ${uniqueSuffix}`;
 
-  loginAsPetitioner();
-
-  const caseCreated = withSpouse
-    ? petitionerCreatesElectronicCaseWithSpouse(name, spouseName)
-    : externalUserCreatesElectronicCase(name);
+  const caseCreated =
+    withSpouse && seedElectronicCase
+      ? createTestCaseGroup({
+          additionalPetitionerEmail: null,
+          additionalPetitionerNames: [spouseName],
+          additionalPetitionerServiceIndicator:
+            SERVICE_INDICATOR_TYPES.SI_PAPER,
+          associatePetitionerWithUser: true,
+          caseStatus: CASE_STATUS_TYPES.generalDocket,
+          includeApwDocument: false,
+          isPaper: false,
+          numberOfMemberCases: 0,
+          petitionerEmail: 'petitioner1@example.com',
+          petitionerName: name,
+          petitionerServiceIndicator: SERVICE_INDICATOR_TYPES.SI_ELECTRONIC,
+          petitionServed: true,
+        }).then(({ leadDocketNumber }) => cy.wrap(leadDocketNumber))
+      : (() => {
+          loginAsPetitioner();
+          return withSpouse
+            ? petitionerCreatesElectronicCaseWithSpouse(name, spouseName)
+            : externalUserCreatesElectronicCase(name);
+        })();
 
   return caseCreated.then(docketNumber => {
-    petitionsClerkServesPetition(docketNumber);
+    if (!(withSpouse && seedElectronicCase)) {
+      petitionsClerkServesPetition(docketNumber);
+    }
 
     loginAsCaseServicesSupervisor();
     cy.visit(`/case-detail/${docketNumber}`);

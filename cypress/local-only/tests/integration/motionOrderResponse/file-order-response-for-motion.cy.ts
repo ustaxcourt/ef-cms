@@ -56,11 +56,16 @@ describe('file motion response order', () => {
   };
 
   const createMotionCaseForJudge = (): Cypress.Chainable<MotionCaseFixture> => {
-    return createMotionCase().then(fixture => {
-      loginAsColvin();
+    return cy
+      .task<MotionCaseFixture>('createCypressTestMotionResponseCase', {
+        dateReceived: today,
+        motionType,
+      })
+      .then(fixture => {
+        loginAsColvin();
 
-      return cy.wrap(fixture);
-    });
+        return cy.wrap(fixture);
+      });
   };
 
   const openOrderResponseFromDocumentView = ({

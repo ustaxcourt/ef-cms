@@ -60,6 +60,11 @@ export type CypressTestCaseGroupOptions = {
   hasVerifiedIrsNotice?: boolean;
   remoteTrialGranted?: boolean;
   remoteTrialGrantedDate?: string;
+  isPaper?: boolean;
+  petitionerServiceIndicator?: (typeof SERVICE_INDICATOR_TYPES)[keyof typeof SERVICE_INDICATOR_TYPES];
+  additionalPetitionerServiceIndicator?: (typeof SERVICE_INDICATOR_TYPES)[keyof typeof SERVICE_INDICATOR_TYPES];
+  additionalPetitionerEmail?: string | null;
+  petitionServed?: boolean;
   receivedAt?: string;
   yearReceived?: string;
   trialLocation?: string;
@@ -168,6 +173,11 @@ export const createCypressTestCaseGroup = async ({
   hasVerifiedIrsNotice = true,
   remoteTrialGranted,
   remoteTrialGrantedDate,
+  isPaper = true,
+  petitionerServiceIndicator = SERVICE_INDICATOR_TYPES.SI_PAPER,
+  additionalPetitionerServiceIndicator = SERVICE_INDICATOR_TYPES.SI_PAPER,
+  additionalPetitionerEmail,
+  petitionServed = true,
   receivedAt,
   yearReceived,
   trialLocation = 'Birmingham, Alabama',
@@ -305,7 +315,7 @@ export const createCypressTestCaseGroup = async ({
             filers: [casePetitionerName],
             filingDate: caseReceivedAt,
             isFileAttached: false,
-            isPaper: true,
+            isPaper,
             originallyFiledDocketNumber: docketNumber,
             receivedAt: caseReceivedAt,
             serviceDate: caseReceivedAt,
@@ -334,7 +344,7 @@ export const createCypressTestCaseGroup = async ({
             index: 2,
             isFileAttached: false,
             isOnDocketRecord: true,
-            isPaper: true,
+            isPaper,
             originallyFiledDocketNumber: docketNumber,
             receivedAt: caseReceivedAt,
             servedAt: caseReceivedAt,
@@ -358,16 +368,20 @@ export const createCypressTestCaseGroup = async ({
           contactId,
           email: petitionerEmail,
           name: casePetitionerName,
-          serviceIndicator: SERVICE_INDICATOR_TYPES.SI_PAPER,
+          serviceIndicator: petitionerServiceIndicator,
         };
+        const additionalPartyEmail =
+          additionalPetitionerEmail === undefined
+            ? petitionerEmail
+            : (additionalPetitionerEmail ?? undefined);
         const additionalPetitioners = (additionalPetitionerNames ?? []).map(
           name => ({
             ...basePetitioner,
             contactId: getUniqueId(),
             contactType: CONTACT_TYPES.secondary,
-            email: petitionerEmail,
+            email: additionalPartyEmail,
             name,
-            serviceIndicator: SERVICE_INDICATOR_TYPES.SI_PAPER,
+            serviceIndicator: additionalPetitionerServiceIndicator,
           }),
         );
         const petition = docketEntries[0];
@@ -376,11 +390,22 @@ export const createCypressTestCaseGroup = async ({
         }
         docketEntries[0] = {
           ...petition,
-          servedParties: [
-            { name: casePetitionerName },
-            { name: 'IRS', role: 'irsSuperuser' },
-          ],
-          servedPartiesCode: 'B',
+          filers: petitionServed
+            ? [
+                petitioner.contactId,
+                ...additionalPetitioners.map(({ contactId }) => contactId),
+              ]
+            : [],
+          servedParties: petitionServed
+            ? [
+                { name: casePetitionerName },
+                ...additionalPetitioners.map(({ name }) => ({ name })),
+                { name: 'IRS', role: 'irsSuperuser' },
+              ]
+            : undefined,
+          servedPartiesCode: petitionServed ? 'B' : undefined,
+          servedAt: petitionServed ? caseReceivedAt : undefined,
+          serviceDate: petitionServed ? caseReceivedAt : undefined,
           userId: undefined,
         };
         const sortableDocketNumber = Case.getSortableDocketNumber(docketNumber);
@@ -422,7 +447,7 @@ export const createCypressTestCaseGroup = async ({
           filingType: 'Myself',
           hasVerifiedIrsNotice,
           initialCaption: caseCaption,
-          isPaper: true,
+          isPaper,
           leadDocketNumber:
             numberOfMemberCases > 0
               ? (createdDocketNumbers[0] ?? docketNumber)
@@ -506,7 +531,7 @@ export const createCypressTestCaseGroup = async ({
               actingAsRole: ROLES.petitioner,
               docketNumber,
               representing: null,
-              serviceIndicator: SERVICE_INDICATOR_TYPES.SI_PAPER,
+              serviceIndicator: petitionerServiceIndicator,
               userId: petitionerUser.userId,
             })
             .execute();
