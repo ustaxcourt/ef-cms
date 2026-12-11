@@ -23,6 +23,7 @@ export class EligibleCase extends JoiValidationEntity {
   public qcCompleteForTrial?: Record<string, any>;
   public isSealed: boolean;
   public isAgedCase: boolean;
+  public isStjEligible: boolean;
   public inConsolidatedGroup: boolean;
   public remoteTrialGranted: boolean;
 
@@ -42,6 +43,7 @@ export class EligibleCase extends JoiValidationEntity {
     this.qcCompleteForTrial = rawProps.qcCompleteForTrial || {};
     this.isSealed = isSealedCase(rawProps);
     this.isAgedCase = !!rawProps.isAgedCase;
+    this.isStjEligible = !!rawProps.isStjEligible;
     this.inConsolidatedGroup = !!rawProps.leadDocketNumber;
     this.remoteTrialGranted = !!rawProps.remoteTrialGranted;
 

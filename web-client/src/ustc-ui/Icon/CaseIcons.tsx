@@ -43,6 +43,18 @@ export function CaseIcons({ formattedCase }: { formattedCase: any }) {
         iconAriaLabel="Motion to Proceed Remotely Granted"
         iconClass="tw:text-primary"
       />
+      <WrappedIcon
+        spanClass={
+          formattedCase.isStjEligible
+            ? 'visibility-visible'
+            : 'visibility-hidden'
+        }
+        spanDataTestId={`case-stj-eligible-icon-${formattedCase.docketNumber}`}
+        title="Case is STJ Eligible"
+        icon="scale-balanced"
+        iconAriaLabel="Case is STJ Eligible"
+        iconClass="tw:text-primary"
+      />
       <span
         className={classNames({
           'margin-left-2':

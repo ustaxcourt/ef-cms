@@ -97,6 +97,7 @@ import { faPrint } from '@fortawesome/free-solid-svg-icons/faPrint';
 import { faQuestionCircle } from '@fortawesome/free-solid-svg-icons/faQuestionCircle';
 import { faRedoAlt } from '@fortawesome/free-solid-svg-icons/faRedoAlt';
 import { faReply } from '@fortawesome/free-solid-svg-icons/faReply';
+import { faScaleBalanced } from '@fortawesome/free-solid-svg-icons/faScaleBalanced';
 import { faSearch } from '@fortawesome/free-solid-svg-icons/faSearch';
 import { faShareSquare } from '@fortawesome/free-solid-svg-icons/faShareSquare';
 import { faShieldAlt } from '@fortawesome/free-solid-svg-icons/faShieldAlt';
@@ -225,6 +226,7 @@ const app = {
       faQuestionCircle,
       faRedoAlt,
       faReply,
+      faScaleBalanced,
       faSearch,
       faShareSquare,
       faShieldAlt,
