@@ -49,22 +49,8 @@ This command informs us of known security vulnerabilities. If transitive depende
 > **Why am I seeing a medium severity for `quill`?**
 > Quill is used as our rich text editor for open text submissions. It currently has a potential XSS vulnerability if used incorrectly. This vulnerability can be avoided by using getContents/setContents in combination with the quill delta. Currently we are not at risk for how we are using Quill and this vulnerability is actively being disputed: https://github.com/quilljs/quill/issues/3364
 
-> **Why am I seeing a high severity for `ws`?**
-> [See below](#ws-3rd-party-dependency-of-cerebral).
-
-> **Why am I seeing a high severity for `tar-fs`?**
-> [See below](#puppeteer-and-sparticuzchromium).
-
 > **Why am I seeing a vulnerability for `aws-sdk` v2 or `cognito-local`?**
 > These are dev dependencies with known vulnerabilities. The aws-sdk v2 vulnerability doesn't affect our use case as it's related to region parameter validation and we're only using it for local development/testing.
-
-> **Why am I seeing 19 high severity vulnerabilities for `braces`, `micromatch`, `stylelint`, `nodemon`, and the esbuild plugins?**
-> They all trace back to one advisory: `braces` <=3.0.3 can exhaust the call stack on deeply nested brace patterns ([GHSA-vfj7-8cjw-p6xm](https://github.com/advisories/GHSA-vfj7-8cjw-p6xm), CVE-2026-93687). As of 10/13/2026 there is no patched release, so an override can't fix it. `braces` is only reached through dev and build tooling (`stylelint`, `chokidar`/`nodemon` via the payment-portal test server, `esbuild-plugin-copy`, `esbuild-plugin-clean`), which expand glob patterns from our own configuration rather than user input; `npm ls braces --omit=dev` is empty. Check for a patched `braces` release each rotation and add an override once one ships.
-
-> **As of 11/09/2026:** Still no patched release; latest on npm remains **3.0.3**, so an override still can't fix it.
-
-> **Why am I seeing 20 moderate severity vulnerabilities for `minimatch`, `jest`, `babel-jest`, `nodemon`, and `@ustaxcourt/payment-portal`?**
-> They all trace back to one advisory: `minimatch` >=7.0.0 <11.0.1 has a potential denial of service via globparts amplification ([GHSA-g3hv-75wg-m249](https://github.com/advisories/GHSA-g3hv-75wg-m249)). As of 11/19/2026 there is no patched 10.x release (latest is **10.2.6**), and the packages that pull it in still require `minimatch` 10: `test-exclude@8.0.0` (via `babel-plugin-istanbul` → `babel-jest`/`jest`) requires `^10.2.2`, and `nodemon@3.1.14` (via the payment-portal test server) requires `^10.2.1`. Forcing `minimatch` 11 with an override would be a major-version jump those packages haven't been tested against. Everything affected is dev and test tooling that only matches globs from our own configuration, and `npm ls minimatch --omit=dev` shows no affected versions in production dependencies. Each rotation, check whether `minimatch` 10.x gets a patch or `test-exclude`/`nodemon` move to `minimatch` 11.
 
 #### 1.3 Approve or deny scripts as needed
 
@@ -297,8 +283,6 @@ If an OpenSearch update is available, we'll need to update OpenSearch in github 
 > **As of 10/13/2026:** Amazon OpenSearch Service supports up to **OpenSearch_3.7** ([release notes, July 29, 2026](https://docs.aws.amazon.com/opensearch-service/latest/developerguide/release-notes.html)). Upstream **3.8.0** and **3.9.0** are on Docker Hub but are not yet AWS engine options. From **dev** (`. scripts/env/set-env.zsh dev`), confirm with `aws opensearch list-versions` and compare to `aws opensearch describe-domain --domain-name "efcms-search-${ENV}-${SOURCE_TABLE_VERSION}" --query "DomainStatus.EngineVersion" --output text`. Repo pins already match the AWS maximum: `ES_ENGINE_VERSION` default `OpenSearch_3.7` in `scripts/secrets/create-env-secrets.ts`, local `opensearchproject/opensearch:3.7.0` in `docker-compose.yml` and `web-api/elasticsearch/docker-compose.yml`, and `opensearch-version: 3.7.0` in `.github/actions/dawson-app-setup/action.yml`. No §6.1 secret update, indices report, deploy, or local/GHA bump this rotation.
 
 > **As of 11/09/2026:** No change — AWS engine maximum still **OpenSearch_3.7**; repo pins unchanged; no §6.1 secret update, indices report, deploy, or local/GHA bump this rotation.
-
-> **As of 11/09/2026:** No change. AWS engine maximum still **OpenSearch_3.7**, and all repo pins are already on 3.7.
 
 ### 7. Wrap up
 
@@ -551,11 +535,6 @@ If an update is available for DWT:
 - As of 11/09/2026: Puppeteer **25.17.0** is available upstream, but `@sparticuz/chromium` latest on npm is still **153.0.0**. Held at **25.11.0** in `package.json` and `web-api/runtimes/puppeteer/package.json`.
 - As of 11/19/2026: Puppeteer **25.18.1** is available, but `@sparticuz/chromium` latest on npm is still **153.0.0**. Held at **25.11.0**.
 
-### ws, 3rd party dependency of Cerebral
-
-- When running npm audit, you'll see a high severity issue with ws, 'affected by a DoS when handling a request with many HTTP headers - https://github.com/advisories/GHSA-3h5v-q93c-6h6q'. This doesn't affect us as the vulnerability is on the server side and we're not using this package on the server. We tried to override this to 5.2.4 and 8.18.0 and weren't able to make this work as import paths have changed. In the mean time, we recommend skipping this issue. We could always fork the cerebral repo in the future if needed.
-- March 20 2026: the Cerebral dependency that depended on WS, universal-websocket-client, has already updated to use a newer version of WS without this vulnerability. The only usage of WS left with this vulnerability was a version of puppeteer within cypress. Until cypress updates this dependency we added an override for WS to set it to the current version.
-
 ### quill
 **Installed Version: 1.3.7**
 **DO NOT UPDATE - TO BE REPLACED BY EMBEDDED MICROSOFT WORD**
@@ -645,6 +624,11 @@ Use the latest compatible `@types/node` release within Node’s major version. T
 
 - Ensure the pinned version of ts-node globally installed in `web-api/terraform/modules/batch/docker-image/Dockerfile` matches the project-wide version.
 
+### cross-spawn and zod overrides
+**Override Versions: cross-spawn 7.1.0, zod 4.6.7**
+
+- On 12/03/2026 we added `overrides` for `cross-spawn` (root `package.json`) and `zod` (root `package.json` and `web-api/runtimes/puppeteer/package.json`) to resolve `npm audit` vulnerabilities in transitive dependencies.
+
 ### Commander override for s3rver
 **Current Installed Version: 12.1.0 (Override Version, see notes below)**
 
@@ -667,7 +651,7 @@ error: too many arguments. Expected 0 arguments but got 2.
 - July 13, 2026: it was decided to no longer update these packages outside of a vulnerability, due to the reasons above. Seeing as these packages are mostly CSS, it is unlikely any vulnerabilities will come up.
 
 ### minimatch, a 3rd party dependency of several of our packages
-**Installed Versions: <10.0.0**
+**Installed Versions: 3.1.5 and 11.0.8**
 - A high severity vulnerability was found affecting all minimatch versions below 10.2.2 outlined [here](https://github.com/advisories/GHSA-3ppc-4f35-3m26). This significantly increased the number of vulnerabilities counted when running npm i
 - minimatch is a dependency for glob which is a dependency of a handful of packages in our code base. The full list can be found by running:
 ```bash
@@ -679,6 +663,7 @@ error: too many arguments. Expected 0 arguments but got 2.
 - As of June 25, 2026: minimatch 10.2.5 is the latest. Still blocked since upstream packages have not yet migrated to minimatch 10.x.
 - July 13, 2026: An earlier note incorrectly stated that `npm audit` no longer reported this vulnerability.
 - As of July 27, 2026: `npm audit` still flags `minimatch` 2.0.0–10.0.2 (high) via the `brace-expansion` advisory ([GHSA-7r86-64r9-qc3w](https://github.com/advisories/GHSA-7r86-64r9-qc3w), DoS via unbounded expansion length). A `brace-expansion` override above 5.0.7 clears most of the cascade through `minimatch`, `glob`, and the Jest/Babel/ESLint dependency trees. Upstream packages migrating to minimatch 10.x remains the long-term fix.
+- As of 12/02/2026: Scoped overrides resolve `minimatch@>=5` requests to **11.0.8** (with `brace-expansion@5` → **5.0.12**), clearing [GHSA-g3hv-75wg-m249](https://github.com/advisories/GHSA-g3hv-75wg-m249) (`>=7.0.0 <11.0.1`). Consumers that request 3.x, including ESLint and its React and accessibility plugins, stay on **3.1.5** with `brace-expansion@1` → **1.1.22** because those plugins depend on the callable CommonJS export from minimatch 3.x. `npm audit` reports 0 `minimatch`/`brace-expansion` vulnerabilities. Revisit the overrides once upstream consumers support minimatch 11.
 
 ### eslint and @eslint/js
 **Installed Versions:**
@@ -700,7 +685,7 @@ error: too many arguments. Expected 0 arguments but got 2.
 **Installed Version: 16.4.0**
 
 - As of 11/18/2026: Attempted to update to **16.3.0** as part of routine dependency bumps, but reverted to **16.2.1**. On **16.3.0**, `cy.task()` calls made from inside the global `afterEach` hook (`cypress/local-only/support/index.ts`) and from `cypress-axe`'s `violationCallback` (`terminalLog` in `cypress/helpers/cypressTasks/logs.ts`) fail with `CypressError: cy.task() must only be invoked from the spec file or support file`, breaking every public-facing spec on CI: `integration/public/terminal-user.cy.ts`, `integration/public/caseDetail/amended-and-redacted-brief-visibility.cy.ts`, `accessibility/public/maintenance/no-user.cy.ts`, and `accessibility/public/trialSessions/trial-session-details.cy.ts`. Verified all 4 specs pass on **16.2.1**. Revisit upgrading past **16.2.1** once the `cy.task()` regression is fixed upstream.
-- 11/30/2026: Updated to **16.4.0**, this includes some fixes for the `cy.task()` issue and another issue where on the second test of a spec cypress would throw an error `* is not a valid URL`. `cy.task()` appears to still have issues particularly on the public accessibility tests when running the `assertCorrectNetworkData` task in the `afterEach` hook. This function can run outside of a task, so we are temporarily running it in the browser to prevent this issue.
+- 11/30/2026: Updated to **16.4.0**, this includes some fixes for the `cy.task()` issue and another issue where on the second test of a spec cypress would throw an error `* is not a valid URL`.
 
 ### eslint-plugin-cypress
 **Installed Version: 6.4.4**
@@ -752,20 +737,6 @@ The issue is with Jest. Jest doesn't work with mjs, so in our config we need to 
 - 8/24/26 - Attempted upgrade to **3.0.0** again and reverted to **2.1.1** (second revert). Jest ESM transforms were required to load the package, and the moment → dayjs switch caused dayjs to parse UTC ISO strings in local time, breaking `.max('now')` validation (e.g. paper-petition creation in Cypress). Re-added `@joi/date` to the upgrade script's `caveats` array.
 - 9/17/26 - Tracked in DevEx ticket [#10383](https://github.com/ustaxcourt/ef-cms/issues/10383) (the ticket title says `joi`, but the package is `@joi/date`). The ticket covers stricter dayjs date-format validation failing on older `test` data; a fix also needs to address the Jest ESM loading and UTC ISO string parsing issues noted above.
 
-### recharts
-**Installed Version: 3.11.0**
-
-- Pinned because `@recharts/devtools` does not yet peer-match recharts 3.10.x. Upgrade manually in coordination with `@recharts/devtools` when a compatible devtools release is available. This package is excluded by the upgrade script's `caveats` array.
-
-### @recharts/devtools
-**Installed Version: 0.0.19**
-
-- 8/7/26 - Newer versions of this dependency restrict the version rechart that it supports. The current version of recharts is at `3.10.1`. Newer versions of devtools only supports `3.9.0`. Keeping it pinned at `0.0.14` until new versions support our version of recharts.
-- As of 8/10/2026: **@recharts/devtools 0.0.16** peers on `recharts: 3.9.0` exactly, and we are on **3.10.1**. Still pinned at **0.0.14**.
-- As of 10/13/2026: **@recharts/devtools 0.0.18** still peers on `recharts: 3.9.0` exactly; recharts **3.10.1** is still the latest. Still pinned at **0.0.14**.
-- Week of 11/03/2026 we updated to **@recharts/devtools 0.0.19**, this version relaxed the peer dependency. We can probably remove this caveat eventually.
-- As of 11/09/2026: **Resolved.** `@recharts/devtools@0.0.19` peers `recharts ^3.9.0`, which includes **3.10.1**. `recharts` and `@recharts/devtools` were removed from the upgrade script's `caveats` array; both are upgraded by `upgrade-npm-packages.ts` like other dependencies.
-
 ### aws-sigv4-sign
 **Installed Version: 2.0.1**
 
@@ -791,10 +762,11 @@ The issue is with Jest. Jest doesn't work with mjs, so in our config we need to 
 - As of 10/13/2026: upgraded from 7.2.0 to **8.0.0**. The API is unchanged, but v8 compares colors with a new metric (OKLab/HyAB instead of YIQ), so pixel-difference counts differ from v7 at the same `threshold`. If visual PDF tests start failing right after a pixelmatch upgrade, compare against the previous version before re-baselining the expected images.
 
 ### stylelint
-**Installed Version: 17.16.0**
+**Installed Version: 18.1.0**
 
 - As of 11/03/2026, the next major version of `stylelint` `18.0.0` is available. `stylelint-config-standard` has an update to `41.0.0` that lists the new version of `stylelint` as a peer dependency, however, `stylelint-config-standard-scss` still lists version `17` as a peer, so they upgrade needs to wait until this package is updated as well. It appears to be updated often so we shouldn't have to wait too long. `stylelint-config-idiomatic-order` does not receive frequent updates, but it does not list a specific version of `stylelint` as a peer, so it shouldn't block the upgrade.
 - As of 11/09/2026: `stylelint` **18.0.0** is available. Still blocked — `stylelint-config-standard-scss@17.0.0` still peers `stylelint ^17.0.0`. Held at **17.16.0**.
+- As of 12/01/2026: Unblocked. `stylelint-config-standard-scss@18.0.0` supports `stylelint` 18, so we upgraded to `stylelint` **18.1.0**, `stylelint-config-standard` **41.1.0**, and `stylelint-config-standard-scss` **18.0.0**, and removed `stylelint` and `stylelint-config-standard` from the `caveats` array in `scripts/npm/upgrade-npm-packages.ts`. We also removed the redundant `'stylelint-config-recommended'` entry from `extends` in `stylelint.config.js` because placing it after `'stylelint-config-standard-scss'` re-enabled `value-no-invalid` from `stylelint-config-recommended@19.0.0`.
 
 ## Troubleshooting
 
