@@ -4,7 +4,7 @@ import { createApplicationContext as applicationContextFactory } from '../../web
 import {
   getFormattedDocumentQCMyOutbox,
   getFormattedDocumentQCSectionOutbox,
-  loginAs,
+  loginAsOperation,
   setupTest,
   uploadPetition,
 } from './helpers';
@@ -14,21 +14,14 @@ import { upsertDocketEntries } from '@web-api/persistence/postgres/docketEntries
 
 describe('verify old sent work items do not show up in the outbox', () => {
   const cerebralTest = setupTest();
-  let workItemNMinus1Days;
-  let workItemNDays;
-  let workItemNPlus1Days;
-  let workItemIdNMinus1;
-  let workItemIdN;
-  let workItemIdNPlus1;
-  let caseDetail;
 
   afterAll(() => {
     cerebralTest.closeSocket();
   });
 
-  loginAs(cerebralTest, 'petitioner@example.com');
-  it('creates the case', async () => {
-    caseDetail = await uploadPetition(cerebralTest);
+  it('shows only test-owned sent work items within the configured retention period', async () => {
+    await loginAsOperation(cerebralTest, 'petitioner@example.com');
+    const caseDetail = await uploadPetition(cerebralTest);
     expect(caseDetail.docketNumber).toBeDefined();
 
     const mockUser = {
@@ -56,13 +49,14 @@ describe('verify old sent work items do not show up in the outbox', () => {
       .getUtilities()
       .calculateISODate({ howMuch: (daysToRetrieve - 1) * -1, units: 'days' });
 
-    workItemIdNMinus1 = applicationContext.getUniqueId();
-    workItemIdN = applicationContext.getUniqueId();
-    workItemIdNPlus1 = applicationContext.getUniqueId();
+    const workItemIdNMinus1 = applicationContext.getUniqueId();
+    const workItemIdN = applicationContext.getUniqueId();
+    const workItemIdNPlus1 = applicationContext.getUniqueId();
+    const docketEntryId = applicationContext.getUniqueId();
 
     const docketEntry: RawDocketEntry = {
-      docketEntryId: '01174a9a-7ac4-43ff-a163-8ed421f9612d',
-      documentStorageId: '01174a9a-7ac4-43ff-a163-8ed421f9612d',
+      docketEntryId,
+      documentStorageId: docketEntryId,
       docketNumber: caseDetail.docketNumber,
       createdAt: '2019-06-25T15:14:11.924Z',
       documentType: 'Petition',
@@ -77,7 +71,7 @@ describe('verify old sent work items do not show up in the outbox', () => {
       stampData: {},
     };
 
-    workItemNPlus1Days = {
+    const workItemNPlus1Days = {
       assigneeId: mockUser.userId,
       assigneeName: 'Test petitionsclerk1',
       associatedJudge: 'Chief Judge',
@@ -89,7 +83,7 @@ describe('verify old sent work items do not show up in the outbox', () => {
       docketEntryId: docketEntry.docketEntryId,
       docketNumber: caseDetail.docketNumber,
       docketNumberSuffix: null,
-      section: 'petitions',
+      section: 'petitions' as const,
       sentBy: 'Test petitionsclerk1',
       sentBySection: 'petitions',
       sentByUserId: mockUser.userId,
@@ -97,14 +91,14 @@ describe('verify old sent work items do not show up in the outbox', () => {
       workItemId: `${workItemIdNPlus1}`,
     };
 
-    workItemNDays = {
+    const workItemNDays = {
       ...workItemNPlus1Days,
       completedAt: CREATED_N_DAYS_AGO,
       createdAt: CREATED_N_DAYS_AGO,
       workItemId: `${workItemIdN}`,
     };
 
-    workItemNMinus1Days = {
+    const workItemNMinus1Days = {
       ...workItemNPlus1Days,
       completedAt: CREATED_N_MINUS_1_DAYS_AGO,
       createdAt: CREATED_N_MINUS_1_DAYS_AGO,
@@ -115,11 +109,8 @@ describe('verify old sent work items do not show up in the outbox', () => {
     await upsertWorkItems({
       workItems: [workItemNPlus1Days, workItemNDays, workItemNMinus1Days],
     });
-  });
 
-  loginAs(cerebralTest, 'petitionsclerk@example.com');
-
-  it('the petitionsclerk user should have the expected work items equal to or newer than 7 days', async () => {
+    await loginAsOperation(cerebralTest, 'petitionsclerk@example.com');
     const myOutbox = (
       await getFormattedDocumentQCMyOutbox(cerebralTest)
     ).filter(item => item.docketNumber === caseDetail.docketNumber);
@@ -141,5 +132,5 @@ describe('verify old sent work items do not show up in the outbox', () => {
     expect(
       sectionOutbox.find(item => item.workItemId === workItemIdN),
     ).toBeDefined();
-  });
+  }, 250000);
 });

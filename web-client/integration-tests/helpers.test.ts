@@ -1,13 +1,90 @@
+import axios, { AxiosHeaders, AxiosResponse } from 'axios';
 import {
   embedWithLegalIpsumText,
   gotoRoute,
   loginAsOperation,
+  uploadPetition,
   waitForCondition,
   verifySortedReceivedAtDateOfPendingItems,
+  fakeFile,
 } from './helpers';
 import { userMap } from '../../shared/src/test/mockUserTokenMap';
+import { saveDocumentFromLambda } from '@web-api/persistence/s3/saveDocumentFromLambda';
+
+jest.mock('@web-api/persistence/s3/saveDocumentFromLambda');
 
 describe('helpers', () => {
+  describe('uploadPetition', () => {
+    afterEach(() => {
+      jest.restoreAllMocks();
+      jest.mocked(saveDocumentFromLambda).mockReset();
+    });
+
+    it('uploads petition and STIN files under unique keys before creating each case', async () => {
+      jest.mocked(saveDocumentFromLambda).mockResolvedValue(undefined);
+      const caseResponse: AxiosResponse = {
+        config: { headers: new AxiosHeaders() },
+        data: { docketNumber: '100-26' },
+        headers: new AxiosHeaders(),
+        status: 201,
+        statusText: 'Created',
+      };
+      const createCaseRequestBodies: Array<{
+        petitionFileId: string;
+        stinFileId: string;
+      }> = [];
+      const createCaseRequest = jest
+        .spyOn(axios, 'post')
+        .mockImplementation((_url, requestBody) => {
+          if (
+            typeof requestBody !== 'object' ||
+            requestBody === null ||
+            !('petitionFileId' in requestBody) ||
+            !('stinFileId' in requestBody) ||
+            typeof requestBody.petitionFileId !== 'string' ||
+            typeof requestBody.stinFileId !== 'string'
+          ) {
+            throw new Error('Create-case request is missing document IDs');
+          }
+
+          createCaseRequestBodies.push({
+            petitionFileId: requestBody.petitionFileId,
+            stinFileId: requestBody.stinFileId,
+          });
+          return Promise.resolve(caseResponse);
+        });
+      const cerebralTest = { setState: jest.fn() };
+
+      await uploadPetition(cerebralTest);
+      await uploadPetition(cerebralTest);
+
+      const uploadedFileIds = createCaseRequestBodies.flatMap(
+        ({ petitionFileId, stinFileId }) => [petitionFileId, stinFileId],
+      );
+      const saveDocumentFromLambdaMock = jest.mocked(saveDocumentFromLambda);
+      const savedFileIds = saveDocumentFromLambdaMock.mock.calls.map(
+        ([{ key }]) => key,
+      );
+
+      expect(uploadedFileIds).toHaveLength(4);
+      expect(new Set(uploadedFileIds).size).toBe(uploadedFileIds.length);
+      expect(savedFileIds).toEqual(uploadedFileIds);
+      expect(saveDocumentFromLambdaMock).toHaveBeenCalledTimes(4);
+      const saveCallOrder = saveDocumentFromLambdaMock.mock.invocationCallOrder;
+      const createCaseCallOrder = createCaseRequest.mock.invocationCallOrder;
+      expect(Math.max(saveCallOrder[0], saveCallOrder[1])).toBeLessThan(
+        createCaseCallOrder[0],
+      );
+      expect(Math.max(saveCallOrder[2], saveCallOrder[3])).toBeLessThan(
+        createCaseCallOrder[1],
+      );
+      expect(saveDocumentFromLambdaMock).toHaveBeenNthCalledWith(1, {
+        document: fakeFile,
+        key: uploadedFileIds[0],
+      });
+    });
+  });
+
   describe('loginAsOperation', () => {
     afterEach(() => {
       jest.useRealTimers();

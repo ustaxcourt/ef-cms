@@ -3,7 +3,7 @@ import {
   MINUTE_ENTRIES_MAP,
   PAYMENT_STATUS,
 } from '../../shared/src/business/entities/EntityConstants';
-import { loginAs, setupTest, uploadPetition } from './helpers';
+import { loginAsOperation, setupTest, uploadPetition } from './helpers';
 
 describe('docket clerk edits a petition payment fee', () => {
   const cerebralTest = setupTest();
@@ -12,18 +12,12 @@ describe('docket clerk edits a petition payment fee', () => {
     cerebralTest.closeSocket();
   });
 
-  let caseDetail;
-
-  loginAs(cerebralTest, 'petitioner@example.com');
-
-  it('login as a taxpayer and create a case', async () => {
-    caseDetail = await uploadPetition(cerebralTest);
+  it('lets a docket clerk edit the petition payment fee for a test-owned case', async () => {
+    await loginAsOperation(cerebralTest, 'petitioner@example.com');
+    const caseDetail = await uploadPetition(cerebralTest);
     expect(caseDetail.docketNumber).toBeDefined();
-  });
 
-  loginAs(cerebralTest, 'docketclerk@example.com');
-
-  it('login as the docketclerk and edit the case petition payment fee', async () => {
+    await loginAsOperation(cerebralTest, 'docketclerk@example.com');
     await cerebralTest.runSequence('gotoEditCaseDetailsSequence', {
       docketNumber: caseDetail.docketNumber,
     });
@@ -98,5 +92,5 @@ describe('docket clerk edits a petition payment fee', () => {
       filingDate: '2001-01-01T05:00:00.000Z',
       index: 3,
     });
-  });
+  }, 250000);
 });
