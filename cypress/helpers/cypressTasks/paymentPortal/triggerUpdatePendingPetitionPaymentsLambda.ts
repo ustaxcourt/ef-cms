@@ -53,3 +53,35 @@ export const waitForPetitionPaymentToSettle = async ({
     `Payment for ${docketNumber} was still pending after ${maxAttempts} checks`,
   );
 };
+
+/**
+ * Local-only: reads the case's petition payment columns straight from
+ * Postgres, so tests can check what was actually stored (for example NULL).
+ */
+export const getPetitionPaymentColumns = async ({
+  docketNumber,
+}: {
+  docketNumber: string;
+}): Promise<{
+  petitionPaymentDate: string | null;
+  petitionPaymentMethod: string | null;
+  petitionPaymentStatus: string;
+  petitionPaymentTransactionReferenceId: string | null;
+}> => {
+  const db = await getCypressPostgresDb();
+  const row = await db
+    .selectFrom('dwCase')
+    .select([
+      'petitionPaymentDate',
+      'petitionPaymentMethod',
+      'petitionPaymentStatus',
+      'petitionPaymentTransactionReferenceId',
+    ])
+    .where('docketNumber', '=', docketNumber)
+    .executeTakeFirstOrThrow()
+    .finally(() => db.destroy());
+  return {
+    ...row,
+    petitionPaymentDate: row.petitionPaymentDate?.toISOString() ?? null,
+  };
+};

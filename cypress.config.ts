@@ -19,6 +19,7 @@ import {
 import { changeUserAccountStatus } from './cypress/helpers/cypressTasks/postgres/changeUserAccountStatus';
 import { parsePdf } from './cypress/helpers/cypressTasks/pdf/parsePdf';
 import {
+  getPetitionPaymentColumns,
   triggerUpdatePendingPetitionPaymentsLambda,
   waitForPetitionPaymentToSettle,
 } from './cypress/helpers/cypressTasks/paymentPortal/triggerUpdatePendingPetitionPaymentsLambda';
@@ -122,6 +123,9 @@ export default defineConfig({
             flag: 'allowed-terminal-ips',
             flagValue: ipAddresses,
           });
+        },
+        getPetitionPaymentColumns({ docketNumber }) {
+          return getPetitionPaymentColumns({ docketNumber });
         },
         table(message) {
           console.table(message);
