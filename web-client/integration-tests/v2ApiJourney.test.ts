@@ -5,8 +5,8 @@ import {
   USTC_TZ,
 } from '../../shared/src/business/utilities/DateHandler';
 import { PARTIES_CODES } from '../../shared/src/business/entities/EntityConstants';
-import { loginAs, setupTest } from './helpers';
-import { petitionsClerkCreatesNewCase } from './journey/petitionsClerkCreatesNewCase';
+import { loginAsOperation, setupTest } from './helpers';
+import { petitionsClerkCreatesNewCaseOperation } from './journey/petitionsClerkCreatesNewCase';
 import { userMap } from '../../shared/src/test/mockUserTokenMap';
 import axios from 'axios';
 import jwt from 'jsonwebtoken';
@@ -15,41 +15,36 @@ import { docketEntrySeeds } from '@web-api/persistence/postgres/utils/seed/fixtu
 describe('View and manage the deadlines of a case', () => {
   const cerebralTest = setupTest();
 
-  let userToken;
+  const loginUsername = 'irssuperuser@example.com';
+  if (!userMap[loginUsername]) {
+    throw new Error(`Unable to log into test as ${loginUsername}`);
+  }
+  const superuser = userMap[loginUsername];
+  const apiToken = jwt.sign(
+    {
+      ...superuser,
+      'custom:userId': superuser.userId,
+    },
+    'secret',
+  );
+  beforeAll(async () => {
+    await loginAsOperation(cerebralTest, 'petitionsclerk1@example.com');
+    await petitionsClerkCreatesNewCaseOperation(cerebralTest);
+  }, 300000);
 
   afterAll(() => {
     cerebralTest.closeSocket();
   });
 
-  describe('Create a case', () => {
-    loginAs(cerebralTest, 'petitionsclerk1@example.com');
-    petitionsClerkCreatesNewCase(cerebralTest);
-  });
-
   it('gets a v2 case', async () => {
-    const loginUsername = 'irssuperuser@example.com';
-    if (!userMap[loginUsername]) {
-      throw new Error(`Unable to log into test as ${loginUsername}`);
-    }
-    const user = {
-      ...userMap[loginUsername],
-      'custom:userId': userMap[loginUsername].userId,
-    };
-
-    userToken = jwt.sign(user, 'secret');
-
     const { data: response } = await axios.get(
       `http://localhost:4000/v2/cases/${cerebralTest.docketNumber}`,
       {
         headers: {
-          Authorization: `Bearer ${userToken}`,
+          Authorization: `Bearer ${apiToken}`,
         },
       },
     );
-
-    cerebralTest.docketEntryId = response.docketEntries.find(
-      entry => entry.eventCode === 'RQT',
-    ).docketEntryId;
 
     expect(response).toMatchObject({
       caseCaption:
@@ -127,17 +122,33 @@ describe('View and manage the deadlines of a case', () => {
   });
 
   it('gets the document-download-url for a v2 case', async () => {
-    const { data: response } = await axios.get(
-      `http://localhost:4000/v2/cases/${cerebralTest.docketNumber}/entries/${cerebralTest.docketEntryId}/document-download-url`,
+    const { data: caseResponse } = await axios.get(
+      `http://localhost:4000/v2/cases/${cerebralTest.docketNumber}`,
       {
         headers: {
-          Authorization: `Bearer ${userToken}`,
+          Authorization: `Bearer ${apiToken}`,
+        },
+      },
+    );
+    const docketEntry = caseResponse.docketEntries.find(
+      entry => entry.eventCode === 'RQT',
+    );
+    if (!docketEntry) {
+      throw new Error('Request for Place of Trial entry was not returned');
+    }
+    const { docketEntryId } = docketEntry;
+
+    const { data: response } = await axios.get(
+      `http://localhost:4000/v2/cases/${cerebralTest.docketNumber}/entries/${docketEntryId}/document-download-url`,
+      {
+        headers: {
+          Authorization: `Bearer ${apiToken}`,
         },
       },
     );
 
     expect(response.url).toContain(
-      `http://localhost:9001/noop-documents-local-us-east-1/${cerebralTest.docketEntryId}`,
+      `http://localhost:9001/noop-documents-local-us-east-1/${docketEntryId}`,
     );
   });
 
@@ -146,7 +157,7 @@ describe('View and manage the deadlines of a case', () => {
       'http://localhost:4000/v2/reconciliation-report/today',
       {
         headers: {
-          Authorization: `Bearer ${userToken}`,
+          Authorization: `Bearer ${apiToken}`,
         },
       },
     );
@@ -167,7 +178,7 @@ describe('View and manage the deadlines of a case', () => {
       `http://localhost:4000/v2/reconciliation-report/${dateArg}`,
       {
         headers: {
-          Authorization: `Bearer ${userToken}`,
+          Authorization: `Bearer ${apiToken}`,
         },
       },
     );
@@ -188,7 +199,7 @@ describe('View and manage the deadlines of a case', () => {
         `http://localhost:4000/v2/reconciliation-report/${qs}`,
         {
           headers: {
-            Authorization: `Bearer ${userToken}`,
+            Authorization: `Bearer ${apiToken}`,
           },
         },
       );
@@ -225,17 +236,6 @@ describe('View and manage the deadlines of a case', () => {
     const saTimeAfter: string = servedAt
       .plus({ minutes: 1 })
       .toFormat(FORMATS.TIME_24_HOUR);
-
-    const loginUsername = 'irssuperuser@example.com';
-    if (!userMap[loginUsername]) {
-      throw new Error(`Unable to log into test as ${loginUsername}`);
-    }
-    const user = {
-      ...userMap[loginUsername],
-      sub: userMap[loginUsername].userId,
-    };
-
-    userToken = jwt.sign(user, 'secret');
 
     it('should show all docket entries from a particular day', async () => {
       const dateArg = saDate;

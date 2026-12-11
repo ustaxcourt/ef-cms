@@ -35,6 +35,7 @@ import riotRoute from 'riot-route';
 import { getDbReader } from '@web-api/persistence/postgres/database';
 import { ModuleDefinition } from 'cerebral';
 import { pgInsertInto } from '@web-api/persistence/postgres/utils/operation/pgInsertInto';
+import { saveDocumentFromLambda } from '@web-api/persistence/s3/saveDocumentFromLambda';
 
 const applicationContext = clientApplicationContext as any;
 
@@ -508,15 +509,20 @@ export const uploadPetition = async (
     hasIrsNotice: false,
     partyType: overrides.partyType || PARTY_TYPES.petitioner,
     petitionFile: {},
-    petitionFileSize: 1,
+    petitionFileSize: fakeFile.length,
     preferredTrialCity: overrides.preferredTrialCity || 'Seattle, Washington',
     procedureType: overrides.procedureType || 'Regular',
     stinFile: {},
-    stinFileSize: 1,
+    stinFileSize: fakeFile.length,
   };
 
-  const petitionFileId = '1f1aa3f7-e2e3-43e6-885d-4ce341588c76';
-  const stinFileId = '2efcd272-da92-4e31-bedc-28cdad2e08b0';
+  const petitionFileId = applicationContext.getUniqueId();
+  const stinFileId = applicationContext.getUniqueId();
+
+  await Promise.all([
+    saveDocumentFromLambda({ document: fakeFile, key: petitionFileId }),
+    saveDocumentFromLambda({ document: fakeFile, key: stinFileId }),
+  ]);
 
   //create token
   const userToken = jwt.sign(user, 'secret');

@@ -8,7 +8,7 @@ import { createApplicationContext as applicationContextFactory } from '../../web
 import {
   getFormattedDocumentQCMyOutbox,
   getFormattedDocumentQCSectionOutbox,
-  loginAs,
+  loginAsOperation,
   setupTest,
   uploadPetition,
 } from './helpers';
@@ -19,23 +19,13 @@ import { upsertDocketEntries } from '@web-api/persistence/postgres/docketEntries
 const cerebralTest = setupTest();
 
 describe('verify old served work items do not show up in the outbox', () => {
-  let workItem8Days;
-  let workItem7Days;
-  let workItem6Days;
-  let caseDetail;
-
-  let workItemId6;
-  let workItemId7;
-  let workItemId8;
-
   afterAll(() => {
     cerebralTest.closeSocket();
   });
 
-  loginAs(cerebralTest, 'petitioner@example.com');
-
-  it('creates a case', async () => {
-    caseDetail = await uploadPetition(cerebralTest);
+  it('shows only test-owned served work items within the seven-day retention period', async () => {
+    await loginAsOperation(cerebralTest, 'petitioner@example.com');
+    const caseDetail = await uploadPetition(cerebralTest);
     expect(caseDetail.docketNumber).toBeDefined();
 
     const mockUser = {
@@ -55,13 +45,14 @@ describe('verify old served work items do not show up in the outbox', () => {
       .getUtilities()
       .calculateISODate({ howMuch: -6, units: 'days' });
 
-    workItemId6 = appContext.getUniqueId();
-    workItemId7 = appContext.getUniqueId();
-    workItemId8 = appContext.getUniqueId();
+    const workItemId6 = appContext.getUniqueId();
+    const workItemId7 = appContext.getUniqueId();
+    const workItemId8 = appContext.getUniqueId();
+    const docketEntryId = appContext.getUniqueId();
 
     const docketEntry: RawDocketEntry = {
-      docketEntryId: '01174a9a-7ac4-43ff-a163-8ed421f9612d',
-      documentStorageId: '01174a9a-7ac4-43ff-a163-8ed421f9612d',
+      docketEntryId,
+      documentStorageId: docketEntryId,
       docketNumber: caseDetail.docketNumber,
       createdAt: '2019-06-25T15:14:11.924Z',
       documentType: 'Petition',
@@ -76,7 +67,7 @@ describe('verify old served work items do not show up in the outbox', () => {
       stampData: {},
     };
 
-    workItem8Days = {
+    const workItem8Days = {
       assigneeId: mockUser.userId,
       assigneeName: 'Test petitionsclerk1',
       associatedJudge: CHIEF_JUDGE,
@@ -87,7 +78,7 @@ describe('verify old served work items do not show up in the outbox', () => {
       docketEntryId: docketEntry.docketEntryId,
       docketNumber: caseDetail.docketNumber,
       docketNumberSuffix: null,
-      section: PETITIONS_SECTION,
+      section: 'petitions' as const,
       sentBy: 'Test petitionsclerk1',
       sentBySection: PETITIONS_SECTION,
       sentByUserId: mockUser.userId,
@@ -95,14 +86,14 @@ describe('verify old served work items do not show up in the outbox', () => {
       workItemId: `${workItemId8}`,
     };
 
-    workItem7Days = {
+    const workItem7Days = {
       ...workItem8Days,
       completedAt: CREATED_7_DAYS_AGO,
       createdAt: CREATED_7_DAYS_AGO,
       workItemId: `${workItemId7}`,
     };
 
-    workItem6Days = {
+    const workItem6Days = {
       ...workItem8Days,
       completedAt: CREATED_6_DAYS_AGO,
       createdAt: CREATED_6_DAYS_AGO,
@@ -113,11 +104,8 @@ describe('verify old served work items do not show up in the outbox', () => {
     await upsertWorkItems({
       workItems: [workItem8Days, workItem7Days, workItem6Days],
     });
-  });
 
-  loginAs(cerebralTest, 'petitionsclerk@example.com');
-
-  it('the petitionsclerk user should have the expected work items equal to or new than 7 days', async () => {
+    await loginAsOperation(cerebralTest, 'petitionsclerk@example.com');
     const myOutbox = (
       await getFormattedDocumentQCMyOutbox(cerebralTest)
     ).filter(item => item.docketNumber === caseDetail.docketNumber);
@@ -139,5 +127,5 @@ describe('verify old served work items do not show up in the outbox', () => {
     expect(
       sectionOutbox.find(item => item.workItemId === workItemId7),
     ).toBeDefined();
-  });
+  }, 250000);
 });
