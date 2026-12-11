@@ -45,7 +45,9 @@ describe('Logged In User Can See Un-Served Petition Document', () => {
 
   it('should display a preview link to ["P", "ATP", "DISC"] documents for the Private Practitioner that created the case', () => {
     loginAsPrivatePractitioner();
-    petitionerCreatesElectronicCaseForBusiness().as('DOCKET_NUMBER');
+    petitionerCreatesElectronicCaseForBusiness({
+      filerEmail: 'privatePractitioner1@example.com',
+    }).as('DOCKET_NUMBER');
 
     loginAsPrivatePractitioner('privatePractitioner1@example.com');
     cy.get<string>('@DOCKET_NUMBER').then(docketNumber => {

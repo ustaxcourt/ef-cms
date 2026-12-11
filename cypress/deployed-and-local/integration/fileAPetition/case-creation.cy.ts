@@ -10,14 +10,14 @@ import { petitionsClerkQcsAndServesElectronicCase } from '../../../helpers/docum
 describe('users should be able to create cases', () => {
   it('a petitioner should be able to create a case and petitions clerk QCs and serves it', () => {
     loginAsPetitioner();
-    externalUserCreatesElectronicCase().then(docketNumber => {
+    externalUserCreatesElectronicCase({ useUI: true }).then(docketNumber => {
       petitionsClerkQcsAndServesElectronicCase(docketNumber);
     });
   });
 
   it('a practitioner should be able to create a case', () => {
     loginAsPrivatePractitioner();
-    externalUserCreatesElectronicCase();
+    externalUserCreatesElectronicCase({ useUI: true });
   });
 
   it('a petitionsclerk should be able to create and serve a paper case', () => {

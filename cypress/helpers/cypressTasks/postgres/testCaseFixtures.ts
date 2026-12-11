@@ -6,6 +6,7 @@ import {
   CASE_TYPES_MAP,
   CHIEF_JUDGE,
   CONTACT_TYPES,
+  FILING_TYPES_DICT,
   INITIAL_DOCUMENT_TYPES,
   PAYMENT_STATUS,
   PARTY_TYPES,
@@ -16,6 +17,8 @@ import {
 import type {
   CaseStatus,
   CaseType,
+  FilingType,
+  PartyType,
   ProcedureType,
 } from '@shared/business/entities/EntityConstants';
 import { DocketEntry } from '@shared/business/entities/DocketEntry';
@@ -58,7 +61,29 @@ export type CypressTestCaseGroupOptions = {
   additionalPetitionerNames?: string[];
   petitionerNames?: string[];
   petitionerName?: string;
+  petitionerAddress?: Partial<{
+    address1: string;
+    city: string;
+    countryType: string;
+    inCareOf: string;
+    placeOfLegalResidence: string;
+    phone: string;
+    postalCode: string;
+    state: string;
+  }>;
+  additionalPetitionerAddress?: Partial<{
+    address1: string;
+    city: string;
+    countryType: string;
+    inCareOf: string;
+    placeOfLegalResidence: string;
+    phone: string;
+    postalCode: string;
+    state: string;
+  }>;
   caseCaptions?: string[];
+  filingType?: FilingType;
+  partyType?: PartyType;
   procedureType?: ProcedureType;
   caseType?: CaseType;
   hasVerifiedIrsNotice?: boolean;
@@ -233,8 +258,12 @@ export const createCypressTestCaseGroup = async ({
   trialSessionId,
   additionalPetitionerNames,
   petitionerName = 'Cypress Test Petitioner',
+  petitionerAddress,
+  additionalPetitionerAddress,
   petitionerNames,
   caseCaptions,
+  filingType = FILING_TYPES_DICT.MYSELF,
+  partyType,
   procedureType = PROCEDURE_TYPES_MAP.regular,
   caseType = CASE_TYPES_MAP.cdp,
   hasVerifiedIrsNotice = true,
@@ -443,6 +472,7 @@ export const createCypressTestCaseGroup = async ({
 
         const petitioner = {
           ...basePetitioner,
+          ...petitionerAddress,
           contactId,
           email: petitionerEmail ?? undefined,
           name: casePetitionerName,
@@ -455,6 +485,7 @@ export const createCypressTestCaseGroup = async ({
         const additionalPetitioners = (additionalPetitionerNames ?? []).map(
           name => ({
             ...basePetitioner,
+            ...additionalPetitionerAddress,
             contactId: getUniqueId(),
             contactType: CONTACT_TYPES.secondary,
             email: additionalPartyEmail,
@@ -522,7 +553,7 @@ export const createCypressTestCaseGroup = async ({
           docketEntries,
           docketNumber,
           docketNumberWithSuffix: docketNumber,
-          filingType: 'Myself',
+          filingType,
           hasVerifiedIrsNotice,
           initialCaption: caseCaption,
           isPaper,
@@ -536,9 +567,10 @@ export const createCypressTestCaseGroup = async ({
               ? `01/02/${caseYearReceived}`
               : formatNow(FORMATS.MMDDYYYY),
           partyType:
-            additionalPetitioners.length > 0
+            partyType ??
+            (additionalPetitioners.length > 0
               ? PARTY_TYPES.petitionerSpouse
-              : PARTY_TYPES.petitioner,
+              : PARTY_TYPES.petitioner),
           petitionPaymentStatus: PAYMENT_STATUS.UNPAID,
           petitioners: [petitioner, ...additionalPetitioners],
           preferredTrialCity: trialLocation,
