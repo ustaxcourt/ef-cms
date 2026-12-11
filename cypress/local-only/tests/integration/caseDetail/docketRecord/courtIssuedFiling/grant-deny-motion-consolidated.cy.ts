@@ -3,7 +3,7 @@ import {
   loginAsColvin,
 } from 'cypress/helpers/authentication/login-as-helpers';
 import { createAndServePaperFiling } from 'cypress/helpers/caseDetail/docketRecord/paperFiling/create-and-serve-paper-filing';
-import { createAndServeConsolidatedGroup } from 'cypress/helpers/fileAPetition/create-consolidated-case-group';
+import { createTestCaseGroup } from 'cypress/helpers/fileAPetition/create-test-case-group';
 import {
   grantDenyMotionToday,
   GRANT_DENY_MOTION_TYPE,
@@ -17,7 +17,7 @@ describe('Grant/Deny Motion consolidated lead case (T13537, T13540)', () => {
   });
 
   it('should default to all cases in group on a consolidated lead case (T13537)', () => {
-    createAndServeConsolidatedGroup({ numberOfMemberCases: 1 }).then(
+    createTestCaseGroup({ includeApwDocument: false }).then(
       ({ leadDocketNumber }) => {
         loginAsCaseServicesSupervisor();
         cy.visit(`/case-detail/${leadDocketNumber}`);
@@ -51,7 +51,7 @@ describe('Grant/Deny Motion consolidated lead case (T13537, T13540)', () => {
   });
 
   it('should issue order for just this case on a consolidated lead case (T13540)', () => {
-    createAndServeConsolidatedGroup({ numberOfMemberCases: 1 }).then(
+    createTestCaseGroup({ includeApwDocument: false }).then(
       ({ leadDocketNumber }) => {
         loginAsCaseServicesSupervisor();
         cy.visit(`/case-detail/${leadDocketNumber}`);
@@ -101,7 +101,7 @@ describe('Grant/Deny Motion consolidated lead case (T13537, T13540)', () => {
       cy.get('[data-testid="set-calendar-button"]').click();
       cy.get('[data-testid="modal-button-confirm"]').click();
 
-      createAndServeConsolidatedGroup({ numberOfMemberCases: 1 }).then(
+      createTestCaseGroup({ includeApwDocument: false }).then(
         ({ leadDocketNumber }) => {
           loginAsCaseServicesSupervisor();
           cy.visit(`/case-detail/${leadDocketNumber}`);

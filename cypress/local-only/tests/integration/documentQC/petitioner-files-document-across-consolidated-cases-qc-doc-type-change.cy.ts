@@ -3,7 +3,7 @@ import {
   assertDocketEntryPageCount,
   waitForDocketEntryByEventCode,
 } from '../../../../helpers/caseDetail/docketRecord/assert-docket-entry-page-count';
-import { createAndServeConsolidatedGroup } from '../../../../helpers/fileAPetition/create-consolidated-case-group';
+import { createTestCaseGroup } from '../../../../helpers/fileAPetition/create-test-case-group';
 import { externalUserSearchesDocketNumber } from '../../../../helpers/advancedSearch/external-user-searches-docket-number';
 import {
   loginAsDocketClerk,
@@ -36,7 +36,7 @@ import { selectTypeaheadInput } from '../../../../helpers/components/typeAhead/s
  */
 describe('Practitioner files a SIAB across consolidated cases and a docket clerk QCs the entry', () => {
   it('appends a new coversheet on every case in the group (numberOfPages = 3) after the QC title change', () => {
-    createAndServeConsolidatedGroup({ numberOfMemberCases: 1 }).then(
+    createTestCaseGroup({ includeApwDocument: false }).then(
       ({ leadDocketNumber, memberDocketNumbers }) => {
         const allDocketNumbers = [leadDocketNumber, ...memberDocketNumbers];
 

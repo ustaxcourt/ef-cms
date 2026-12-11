@@ -14,7 +14,7 @@ import {
 } from 'cypress/helpers/authentication/login-as-helpers';
 import { attachFile } from 'cypress/helpers/file/upload-file';
 import { createAndServePaperFiling } from 'cypress/helpers/caseDetail/docketRecord/paperFiling/create-and-serve-paper-filing';
-import { createAndServePaperPetition } from 'cypress/helpers/fileAPetition/create-and-serve-paper-petition';
+import { createTestPaperCase } from 'cypress/helpers/fileAPetition/create-test-paper-case';
 import { petitionsClerkServesPetition } from 'cypress/helpers/documentQC/petitionsclerk-serves-petition';
 import { selectTypeaheadInput } from 'cypress/helpers/components/typeAhead/select-typeahead-input';
 
@@ -48,24 +48,23 @@ export const grantDenyMotionFormattedToday = formatNow(FORMATS.MONTH_DAY_YEAR);
 export const createGrantDenyMotionCase = (
   motionType: string = GRANT_DENY_MOTION_TYPE,
 ): Cypress.Chainable<GrantDenyMotionCaseFixture> => {
-  loginAsCaseServicesSupervisor();
+  return createTestPaperCase({
+    includeApwDocument: false,
+    yearReceived: '2025',
+  }).then(({ docketNumber }) => {
+    loginAsCaseServicesSupervisor();
+    cy.visit(`/case-detail/${docketNumber}`);
 
-  return createAndServePaperPetition({ yearReceived: '2025' }).then(
-    ({ docketNumber }) => {
-      loginAsCaseServicesSupervisor();
-      cy.visit(`/case-detail/${docketNumber}`);
-
-      return createAndServePaperFiling({
-        dateReceived: grantDenyMotionToday,
-        documentType: motionType,
-      }).then(({ docketEntryId }) =>
-        cy.wrap({
-          docketNumber,
-          motionDocketEntryId: docketEntryId,
-        }),
-      );
-    },
-  );
+    return createAndServePaperFiling({
+      dateReceived: grantDenyMotionToday,
+      documentType: motionType,
+    }).then(({ docketEntryId }) =>
+      cy.wrap({
+        docketNumber,
+        motionDocketEntryId: docketEntryId,
+      }),
+    );
+  });
 };
 
 export const dismissPaperServiceNotice = (): void => {

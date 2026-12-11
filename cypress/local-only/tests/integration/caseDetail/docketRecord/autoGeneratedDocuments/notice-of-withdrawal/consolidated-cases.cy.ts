@@ -12,7 +12,8 @@ import {
 import { addPrivatePractitionerToCaseAndAllParties } from 'cypress/helpers/caseDetail/caseInformation/add-private-practitioner-to-case-and-all-parties';
 import { petitionsClerkAddsRespondentToCase } from 'cypress/helpers/caseDetail/caseInformation/petitionsclerk-adds-respondent-to-case';
 import { selectDocumentType } from 'cypress/helpers/caseDetail/select-document-type';
-import { createAndServeConsolidatedGroup } from 'cypress/helpers/fileAPetition/create-consolidated-case-group';
+import { goToCase } from 'cypress/helpers/caseDetail/go-to-case';
+import { createTestCaseGroup } from 'cypress/helpers/fileAPetition/create-test-case-group';
 import { calendarTrialSession } from 'cypress/helpers/trialSession/calendar-trial-session';
 import { createTestTrialSession as createTrialSession } from 'cypress/helpers/trialSession/create-test-trial-session';
 import { scheduleTrialSession } from 'cypress/helpers/trialSession/schedule-trial-session';
@@ -40,16 +41,19 @@ describe('Notice of Withdrawal - Consolidated Cases', () => {
       startDate: invalidFutureDate,
     }).then(({ trialSessionId }) => {
       cy.wrap(trialSessionId).as('trialSessionId');
-      createAndServeConsolidatedGroup({}).then(({ leadDocketNumber }) => {
-        cy.wrap(leadDocketNumber).as('docketNumber');
-        calendarTrialSession(trialSessionId);
-        scheduleTrialSession(leadDocketNumber, trialSessionId);
-        loginAsDocketClerk1();
-        addPrivatePractitionerToCaseAndAllParties(
-          leadDocketNumber,
-          privatePractitionerBarNumber,
-        );
-      });
+      createTestCaseGroup({ includeApwDocument: false }).then(
+        ({ leadDocketNumber }) => {
+          cy.wrap(leadDocketNumber).as('docketNumber');
+          goToCase(leadDocketNumber);
+          calendarTrialSession(trialSessionId);
+          scheduleTrialSession(leadDocketNumber, trialSessionId);
+          loginAsDocketClerk1();
+          addPrivatePractitionerToCaseAndAllParties(
+            leadDocketNumber,
+            privatePractitionerBarNumber,
+          );
+        },
+      );
     });
   });
 

@@ -1,6 +1,6 @@
 import { assertDocketEntryPageCount } from '../../../../helpers/caseDetail/docketRecord/assert-docket-entry-page-count';
 import { attachFile } from '../../../../helpers/file/upload-file';
-import { createAndServeConsolidatedGroup } from '../../../../helpers/fileAPetition/create-consolidated-case-group';
+import { createTestCaseGroup } from '../../../../helpers/fileAPetition/create-test-case-group';
 import { goToCase } from '../../../../helpers/caseDetail/go-to-case';
 import { loginAsDocketClerk1 } from '../../../../helpers/authentication/login-as-helpers';
 import { selectTypeaheadInput } from '../../../../helpers/components/typeAhead/select-typeahead-input';
@@ -22,7 +22,7 @@ import { selectTypeaheadInput } from '../../../../helpers/components/typeAhead/s
  */
 describe('Docket clerk paper-files across consolidated cases', () => {
   it('produces a coversheeted entry on every case in the consolidated group', () => {
-    createAndServeConsolidatedGroup({ numberOfMemberCases: 1 }).then(
+    createTestCaseGroup({ includeApwDocument: false }).then(
       ({ leadDocketNumber, memberDocketNumbers }) => {
         const allDocketNumbers = [leadDocketNumber, ...memberDocketNumbers];
 

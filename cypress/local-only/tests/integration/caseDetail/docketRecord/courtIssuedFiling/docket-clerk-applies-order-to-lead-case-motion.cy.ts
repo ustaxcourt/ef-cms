@@ -2,13 +2,13 @@ import { goToCase } from '../../../../../../helpers/caseDetail/go-to-case';
 import { loginAsDocketClerk1 } from '../../../../../../helpers/authentication/login-as-helpers';
 import { createAndServePaperFiling } from 'cypress/helpers/caseDetail/docketRecord/paperFiling/create-and-serve-paper-filing';
 import { createDocketEntryAffectingOrderOnConsolidatedCase } from 'cypress/helpers/caseDetail/docketRecord/courtIssuedFiling/create-docket-entry-affecting-order';
-import { createAndServeConsolidatedGroup } from 'cypress/helpers/fileAPetition/create-consolidated-case-group';
+import { createTestCaseGroup } from 'cypress/helpers/fileAPetition/create-test-case-group';
 
 describe('Docket clerk creates an order affecting other docket entries', function () {
   let leadCase: string;
 
   beforeEach(() => {
-    return createAndServeConsolidatedGroup({ numberOfMemberCases: 1 }).then(
+    return createTestCaseGroup({ includeApwDocument: false }).then(
       ({ leadDocketNumber }) => {
         leadCase = leadDocketNumber;
         loginAsDocketClerk1();
