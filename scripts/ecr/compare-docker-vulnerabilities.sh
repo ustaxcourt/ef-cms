@@ -71,7 +71,7 @@ NORMALIZE='def findings:
           class: ($result.Class // ""),
           purl: ((.PkgIdentifier.PURL // "") | sub("@[^?]*"; ""))
         }
-      | . + {key: ([.id, .package, .target, .ecosystem, .class, .purl] | tojson)}
+      | . + {key: ([.id, .package, .ecosystem, .class] | tojson)}
     ] | unique_by(.key)
   end;'
 
