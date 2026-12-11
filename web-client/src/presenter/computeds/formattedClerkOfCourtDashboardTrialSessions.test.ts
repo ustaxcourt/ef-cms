@@ -348,6 +348,42 @@ describe('formattedClerkOfCourtDashboardTrialSessions', () => {
       );
     });
 
+    it('sets isReportingSession only for Reporting sessions', () => {
+      const result = runCompute(formattedClerkOfCourtDashboardTrialSessions, {
+        state: {
+          clerkOfCourtDashboardTrialSessions: {
+            data: {
+              trialSessions: [
+                createTrialSession({
+                  proceedingType: TRIAL_SESSION_PROCEEDING_TYPES.reporting,
+                  trialSessionId: 'reporting',
+                }),
+                createTrialSession({
+                  proceedingType: TRIAL_SESSION_PROCEEDING_TYPES.inPerson,
+                  trialSessionId: 'in-person',
+                }),
+              ],
+              weeks: getWeeks(),
+            },
+            status: 'loaded',
+          },
+        },
+      });
+
+      const sessions = [
+        ...result.formattedCurrentWeekSessions,
+        ...result.formattedNextWeekSessions,
+      ];
+      expect(
+        sessions.find(s => s.trialSessionId === 'reporting')
+          ?.isReportingSession,
+      ).toBe(true);
+      expect(
+        sessions.find(s => s.trialSessionId === 'in-person')
+          ?.isReportingSession,
+      ).toBe(false);
+    });
+
     it('handles sessions without trialClerk', () => {
       const TRIAL_SESSIONS = [
         createTrialSession({
