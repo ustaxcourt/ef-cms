@@ -1,6 +1,6 @@
 import { attachFile } from '../../../../helpers/file/upload-file';
 import { assertDocketEntryPageCount } from '../../../../helpers/caseDetail/docketRecord/assert-docket-entry-page-count';
-import { createAndServeConsolidatedGroup } from '../../../../helpers/fileAPetition/create-consolidated-case-group';
+import { createTestCaseGroup } from '../../../../helpers/fileAPetition/create-test-case-group';
 import { externalUserSearchesDocketNumber } from '../../../../helpers/advancedSearch/external-user-searches-docket-number';
 import { goToCase } from '../../../../helpers/caseDetail/go-to-case';
 import {
@@ -23,7 +23,7 @@ import { selectTypeaheadInput } from '../../../../helpers/components/typeAhead/s
  */
 describe('Pre-8477 — per-case serve of consolidated SIAB stacks coversheets', () => {
   it('appends a new coversheet on the shared PDF for each per-case service', () => {
-    createAndServeConsolidatedGroup({ numberOfMemberCases: 1 }).then(
+    createTestCaseGroup({ includeApwDocument: false }).then(
       ({ leadDocketNumber, memberDocketNumbers }) => {
         const allDocketNumbers = [leadDocketNumber, ...memberDocketNumbers];
 

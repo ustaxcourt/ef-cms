@@ -1,14 +1,16 @@
 import { createOrderOnConsolidatedCase } from '../../../../../../helpers/caseDetail/docketRecord/courtIssuedFiling/create-order';
 import { goToCase } from '../../../../../../helpers/caseDetail/go-to-case';
-import { createAndServeConsolidatedGroup } from '../../../../../../helpers/fileAPetition/create-consolidated-case-group';
+import { loginAsDocketClerk1 } from '../../../../../../helpers/authentication/login-as-helpers';
+import { createTestCaseGroup } from '../../../../../../helpers/fileAPetition/create-test-case-group';
 
 describe('Docket clerk creates and edits draft order with selected docket numbers', function () {
   let leadCase: string;
 
   beforeEach(() => {
-    return createAndServeConsolidatedGroup({ numberOfMemberCases: 1 }).then(
+    return createTestCaseGroup({ includeApwDocument: false }).then(
       ({ leadDocketNumber }) => {
         leadCase = leadDocketNumber;
+        loginAsDocketClerk1();
         goToCase(leadCase);
       },
     );
@@ -24,11 +26,12 @@ describe('Docket clerk creates and edits draft order with selected docket number
         consolidatedCases = text!.replace(/consolidatedCasesOfLeadCase-/g, '');
       });
 
-    cy.get('[data-testid="icon-tab-unread-messages-count"]')
-      .invoke('text')
-      .then(text => {
-        draftsCount = Number(text) || draftsCount;
-      });
+    cy.get('body').then(($body: JQuery<HTMLElement>) => {
+      draftsCount =
+        Number(
+          $body.find('[data-testid="icon-tab-unread-messages-count"]').text(),
+        ) || draftsCount;
+    });
 
     createOrderOnConsolidatedCase();
 

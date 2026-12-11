@@ -1,7 +1,5 @@
-import {
-  createAndServeConsolidatedGroup,
-  GroupInfoType,
-} from '../../../../../helpers/fileAPetition/create-consolidated-case-group';
+import { createTestCaseGroup } from '../../../../../helpers/fileAPetition/create-test-case-group';
+import type { CypressTestCaseGroup } from '../../../../../helpers/cypressTasks/postgres/testCaseFixtures';
 import {
   loginAsDocketClerk,
   loginAsPetitioner,
@@ -10,6 +8,8 @@ import {
 import { externalUserSearchesDocketNumber } from '../../../../../helpers/advancedSearch/external-user-searches-docket-number';
 import { selectTypeaheadInput } from '../../../../../helpers/components/typeAhead/select-typeahead-input';
 import { goToCase } from '../../../../../helpers/caseDetail/go-to-case';
+
+const PETITIONER_ADDRESS = '123 Main St Somewhere, TN 12345';
 
 function downloadAndParseDocketRecordPdf() {
   return cy
@@ -37,13 +37,13 @@ function downloadAndParseDocketRecordPdf() {
 }
 
 describe('Printable docket record', () => {
-  let groupInfo: GroupInfoType;
+  let groupInfo: CypressTestCaseGroup;
 
   before(() => {
-    createAndServeConsolidatedGroup({
+    createTestCaseGroup({
+      includeApwDocument: false,
       numberOfMemberCases: 1,
-      leadYearReceived: '2026',
-      memberYearReceived: '2026',
+      yearReceived: '2026',
     }).then(consolidatedGroupInfo => {
       groupInfo = consolidatedGroupInfo;
 
@@ -88,7 +88,7 @@ describe('Printable docket record', () => {
       'Printable Docket Record',
     );
     downloadAndParseDocketRecordPdf().then(text => {
-      expect(text).to.include('some random street cleveland, TN 33333');
+      expect(text).to.include(PETITIONER_ADDRESS);
     });
     cy.get('[data-testid="modal-button-confirm"]').click();
   });
@@ -102,7 +102,7 @@ describe('Printable docket record', () => {
       'Printable Docket Record',
     );
     downloadAndParseDocketRecordPdf().then(text => {
-      expect(text).to.include('some random street cleveland, TN 33333');
+      expect(text).to.include(PETITIONER_ADDRESS);
     });
     cy.get('[data-testid="modal-button-confirm"]').click();
   });
@@ -116,7 +116,7 @@ describe('Printable docket record', () => {
       'Printable Docket Record',
     );
     downloadAndParseDocketRecordPdf().then(text => {
-      expect(text).to.include('some random street cleveland, TN 33333');
+      expect(text).to.include(PETITIONER_ADDRESS);
     });
     cy.get('[data-testid="modal-button-confirm"]').click();
   });
@@ -130,7 +130,7 @@ describe('Printable docket record', () => {
       'Printable Docket Record',
     );
     downloadAndParseDocketRecordPdf().then(text => {
-      expect(text).to.not.include('some random street cleveland, TN 33333');
+      expect(text).to.not.include(PETITIONER_ADDRESS);
     });
     cy.get('[data-testid="modal-button-confirm"]').click();
   });
@@ -144,7 +144,7 @@ describe('Printable docket record', () => {
       'Printable Docket Record',
     );
     downloadAndParseDocketRecordPdf().then(text => {
-      expect(text).to.include('some random street cleveland, TN 33333');
+      expect(text).to.include(PETITIONER_ADDRESS);
     });
     cy.get('[data-testid="modal-button-confirm"]').click();
   });
@@ -158,7 +158,7 @@ describe('Printable docket record', () => {
       'Printable Docket Record',
     );
     downloadAndParseDocketRecordPdf().then(text => {
-      expect(text).to.include('some random street cleveland, TN 33333');
+      expect(text).to.include(PETITIONER_ADDRESS);
     });
     cy.get('[data-testid="modal-button-confirm"]').click();
   });
@@ -172,7 +172,7 @@ describe('Printable docket record', () => {
       'Printable Docket Record',
     );
     downloadAndParseDocketRecordPdf().then(text => {
-      expect(text).to.include('some random street cleveland, TN 33333');
+      expect(text).to.include(PETITIONER_ADDRESS);
     });
     cy.get('[data-testid="modal-button-confirm"]').click();
   });

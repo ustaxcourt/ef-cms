@@ -396,36 +396,60 @@ describe('uploadExternalDocumentsAction', () => {
     });
   });
 
-  it('stringifies unexpected upload failure values before logging', async () => {
-    applicationContext
-      .getUseCases()
-      .uploadExternalDocumentsInteractor.mockRejectedValueOnce(
-        'upload rejected',
-      );
-
-    presenter.providers.path = {
-      error: jest.fn(),
-      success: () => null,
-    };
-
-    await runAction(uploadExternalDocumentsAction, {
-      modules: { presenter },
-      props: {
-        documentMetadata: mockDocumentMetadata,
-        fileUploadProgressMap: mockFileUploadProgressMap,
-        files: mockFiles,
-      },
-      state: {
-        caseDetail: MOCK_CASE,
-      },
-    });
-
-    expect(
+  it.each([
+    {
+      expectedError: 'upload rejected',
+      rejection: 'upload rejected',
+      scenario: 'a string',
+    },
+    {
+      expectedError: '[object Object]',
+      rejection: { code: 'UPLOAD_REJECTED' },
+      scenario: 'an object without a string message',
+    },
+    {
+      expectedError: '[object Object]',
+      rejection: { message: 42 },
+      scenario: 'an object with a non-string message',
+    },
+    {
+      expectedError: 'null',
+      rejection: null,
+      scenario: 'null',
+    },
+  ])(
+    'stringifies unexpected upload failure values ($scenario)',
+    async ({ expectedError, rejection }) => {
       applicationContext
         .getUseCases()
-        .logErrorInteractor.mock.calls.at(-1)?.[1],
-    ).toEqual({
-      error: 'upload rejected',
-    });
-  });
+        .uploadExternalDocumentsInteractor.mockRejectedValueOnce(rejection);
+
+      const errorPath = jest.fn();
+      presenter.providers.path = {
+        error: errorPath,
+        success: () => null,
+      };
+
+      await runAction(uploadExternalDocumentsAction, {
+        modules: { presenter },
+        props: {
+          documentMetadata: mockDocumentMetadata,
+          fileUploadProgressMap: mockFileUploadProgressMap,
+          files: mockFiles,
+        },
+        state: {
+          caseDetail: MOCK_CASE,
+        },
+      });
+
+      expect(errorPath).toHaveBeenCalledTimes(1);
+      expect(
+        applicationContext
+          .getUseCases()
+          .logErrorInteractor.mock.calls.at(-1)?.[1],
+      ).toEqual({
+        error: expectedError,
+      });
+    },
+  );
 });

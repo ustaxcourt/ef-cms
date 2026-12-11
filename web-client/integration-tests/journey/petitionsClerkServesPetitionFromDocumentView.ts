@@ -118,9 +118,13 @@ export const petitionsClerkServesPetitionFromDocumentViewOperation = async (
     state: cerebralTest.getState(),
   }).find(item => item.docketNumber === cerebralTest.docketNumber);
 
-  expect(formattedWorkItem!.editLink).toContain(
-    '/document-view?docketEntryId=',
-  );
+  if (!formattedWorkItem?.editLink) {
+    throw new Error(
+      `Unable to find the petition work item for docket number ${cerebralTest.docketNumber}`,
+    );
+  }
+
+  expect(formattedWorkItem.editLink).toContain('/document-view?docketEntryId=');
 };
 
 export const petitionsClerkServesPetitionFromDocumentView = cerebralTest =>

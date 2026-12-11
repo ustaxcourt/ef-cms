@@ -19,18 +19,22 @@ export const insertTestDocketClerks = async ({
 }): Promise<null> => {
   const dbConnection = await getCypressPostgresDb();
 
-  await dbConnection
-    .insertInto('dwUser')
-    .values(
-      users.map(user => ({
-        ...user,
-        role: ROLES.docketClerk,
-        section: DOCKET_SECTION,
-      })),
-    )
-    .execute();
+  try {
+    await dbConnection
+      .insertInto('dwUser')
+      .values(
+        users.map(user => ({
+          ...user,
+          role: ROLES.docketClerk,
+          section: DOCKET_SECTION,
+        })),
+      )
+      .execute();
 
-  return null;
+    return null;
+  } finally {
+    await dbConnection.destroy();
+  }
 };
 
 export const deleteTestUsers = async ({
@@ -44,10 +48,14 @@ export const deleteTestUsers = async ({
 
   const dbConnection = await getCypressPostgresDb();
 
-  await dbConnection
-    .deleteFrom('dwUser')
-    .where('userId', 'in', userIds)
-    .execute();
+  try {
+    await dbConnection
+      .deleteFrom('dwUser')
+      .where('userId', 'in', userIds)
+      .execute();
 
-  return null;
+    return null;
+  } finally {
+    await dbConnection.destroy();
+  }
 };

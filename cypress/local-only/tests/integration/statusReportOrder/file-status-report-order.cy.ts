@@ -35,24 +35,22 @@ describe('file status report order', () => {
       login();
       cy.visit(`/case-detail/${docketNumber}`);
       cy.get('#tab-drafts').click();
+      cy.get('[data-testid="drafts-tab-title"]').should('be.visible');
+      cy.get('#tab-docket-record').click();
+      cy.get('#tab-document-view').click();
 
-      return getLastDraftOrderElementIndexFromDrafts().then(lastOrderIndex => {
-        cy.get('#tab-docket-record').click();
-        cy.get('#tab-document-view').click();
+      return getStatusReportDocketEntry().then(
+        ({ docketEntryId, index: statusReportIndex }) => {
+          cy.get(`[data-entry-id="${docketEntryId}"]`).click();
+          cy.get('[data-testid="status-report-order-button"]').click();
 
-        return getStatusReportDocketEntry().then(
-          ({ docketEntryId, index: statusReportIndex }) => {
-            cy.get(`[data-entry-id="${docketEntryId}"]`).click();
-            cy.get('[data-testid="status-report-order-button"]').click();
-
-            return cy.wrap({
-              docketNumber,
-              lastOrderIndex,
-              statusReportIndex,
-            });
-          },
-        );
-      });
+          return cy.wrap({
+            docketNumber,
+            lastOrderIndex: -1,
+            statusReportIndex,
+          });
+        },
+      );
     });
   };
 

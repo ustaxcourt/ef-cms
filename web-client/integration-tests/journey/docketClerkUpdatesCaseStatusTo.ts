@@ -16,8 +16,8 @@ export const docketClerkUpdatesCaseStatusToOperation = async (
 
   await cerebralTest.runSequence('openUpdateCaseModalSequence');
 
-  const updateCaseModalHelper: any = runCompute(
-    withAppContextDecorator(updateCaseModalHelperComputed) as any,
+  const updateCaseModalHelper = runCompute(
+    withAppContextDecorator(updateCaseModalHelperComputed),
     {
       state: cerebralTest.getState(),
     },
