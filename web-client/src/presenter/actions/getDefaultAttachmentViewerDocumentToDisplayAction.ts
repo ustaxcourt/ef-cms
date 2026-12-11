@@ -16,11 +16,10 @@ export const getDefaultAttachmentViewerDocumentToDisplayAction = ({
   }
   const existingDocumentId = viewerDocumentToDisplayFromState?.documentId;
 
-  if (
-    viewerDocumentToDisplayFromState &&
-    (!existingDocumentId ||
-      (existingDocumentId && existingDocumentId === documentId))
-  ) {
+  // Keep the current viewer document only if it is the requested document.
+  // A viewer document with no documentId (for example "[ Document Unavailable ]")
+  // must not stop the next message from selecting its own attachment.
+  if (existingDocumentId && existingDocumentId === documentId) {
     return { messageViewerDocumentToDisplay: viewerDocumentToDisplayFromState };
   }
 

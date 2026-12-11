@@ -139,11 +139,12 @@ describe('Message detail - attachment preview after browser back navigation', ()
       const timestamp = getCurrentDateTimeInMillis();
       const withAttachmentSubject = `Back nav attachment ${timestamp}`;
       const noAttachmentSubject = `Back nav no attachment ${timestamp}`;
+      const otherAttachmentSubject = `Back nav other attachment ${timestamp}`;
 
       createAndServePaperPetition().then(({ docketNumber }) => {
         loginAsPetitionsClerk1();
         sendMessageOnCase({
-          attachFirstDocument: true,
+          attachDocumentAtIndex: 1,
           docketNumber,
           subject: withAttachmentSubject,
           to: recipientCase.to,
@@ -151,6 +152,12 @@ describe('Message detail - attachment preview after browser back navigation', ()
         sendMessageOnCase({
           docketNumber,
           subject: noAttachmentSubject,
+          to: recipientCase.to,
+        });
+        sendMessageOnCase({
+          attachDocumentAtIndex: 2,
+          docketNumber,
+          subject: otherAttachmentSubject,
           to: recipientCase.to,
         });
 
@@ -192,6 +199,32 @@ describe('Message detail - attachment preview after browser back navigation', ()
         recipientCase.messageLink(withAttachmentSubject).click();
         assertMessageDetailWithoutModal(withAttachmentSubject);
         assertAttachmentPreviewShown();
+
+        // Reply, browser back, then open a message with a different attachment
+        // Static aliases keep the first message's values. A query alias
+        // runs the query again when it is read.
+        activeAttachmentTitle().as('firstAttachmentTitle', { type: 'static' });
+        cy.get('iframe[title="pdf"]')
+          .invoke('attr', 'src')
+          .as('firstAttachmentSrc', { type: 'static' });
+        cy.get('#button-reply').click();
+        cy.get('[data-testid="confirm-modal-header"]').should(
+          'contain.text',
+          'Reply to Message',
+        );
+        cy.go('back');
+        cy.location('pathname').should('eq', recipientCase.messageListPath);
+        recipientCase.messageLink(otherAttachmentSubject).click();
+        assertMessageDetailWithoutModal(otherAttachmentSubject);
+        assertAttachmentPreviewShown();
+        cy.get<string>('@firstAttachmentTitle').then(firstTitle => {
+          activeAttachmentTitle().should('not.eq', firstTitle);
+        });
+        cy.get<string>('@firstAttachmentSrc').then(firstSrc => {
+          cy.get('iframe[title="pdf"]')
+            .should('have.attr', 'src')
+            .and('not.eq', firstSrc);
+        });
       });
     });
   });
@@ -208,7 +241,7 @@ describe('Message detail - Forward/Reply modal form state after browser back nav
         loginAsPetitionsClerk1();
         [firstSubject, secondSubject].forEach(subject =>
           sendMessageOnCase({
-            attachFirstDocument: true,
+            attachDocumentAtIndex: 1,
             docketNumber,
             subject,
             to: recipientCase.to,
@@ -287,6 +320,13 @@ function assertAttachmentPreviewShown(): void {
     .should('have.length', 1);
   cy.contains('There are no attachments to preview').should('not.exist');
   cy.contains('button', 'View Full PDF').should('exist');
+}
+
+function activeAttachmentTitle(): Cypress.Chainable<string> {
+  return cy
+    .get('[data-testid="message-attachments"] .attachment-viewer-button.active')
+    .invoke('text')
+    .then(text => text.replace('Not served', '').trim());
 }
 
 function assertMessageDetailWithoutModal(subject: string): void {
