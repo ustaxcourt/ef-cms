@@ -6,6 +6,7 @@ import {
   cancelTestPaymentOnPortal,
   clickDashboardPayNow,
   completeTestPaymentOnPortal,
+  filingFeeSmoketestLoginOptions,
   loginAsPetitionerForFilingFeeSmoketest,
   loginAsPrivatePractitionerForFilingFeeSmoketest,
   stripDocketSuffix,
@@ -27,6 +28,7 @@ import {
   formatDateString,
   createISODateAtStartOfDayEST,
 } from '@shared/business/utilities/DateHandler';
+import { loginAsPrivatePractitioner } from 'cypress/helpers/authentication/login-as-helpers';
 
 type LoginFn = () => void;
 
@@ -233,5 +235,30 @@ describe('My Cases pay.gov return flows', { testIsolation: true }, () => {
     runDashboardPaymentCancelScenario(() =>
       loginAsPrivatePractitionerForFilingFeeSmoketest(),
     );
+  });
+
+  it('should allow filing a new petition after canceling payment and a failed retry as a private practitioner', () => {
+    loginAsPrivatePractitioner(
+      'privatePractitioner1@example.com',
+      filingFeeSmoketestLoginOptions,
+    );
+    externalUserCreatesElectronicCase().then(docketNumber => {
+      clickDashboardPayNow(docketNumber);
+      cancelTestPaymentOnPortal({
+        docketNumber,
+        origin: PAYMENT_FILING_FEE_ORIGIN.DASHBOARD,
+      });
+      assertReturnedToMyCasesDashboard();
+
+      cy.intercept('PUT', '**/filing-fee/init-payment', {
+        statusCode: 500,
+        body: { message: 'payment unavailable' },
+      }).as('retryPayment');
+      clickDashboardPayNow(docketNumber);
+      cy.wait('@retryPayment').its('response.statusCode').should('eq', 500);
+      cy.get('[data-testid="error-alert"]').should('be.visible');
+
+      externalUserCreatesElectronicCase();
+    });
   });
 });
