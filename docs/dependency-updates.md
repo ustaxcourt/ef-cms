@@ -147,6 +147,18 @@ If the `Dockerfile` has changed, you will need to build a new docker image and p
 
 1. Update the `CHANGES.md` file with instructions for promoting this new docker image from **dev** to other environments (for example with `npm run deploy:ci-image:from dev`). See [df83cf3](https://github.com/ustaxcourt/ef-cms/commit/df83cf3db69f2c6149cbef3ae213db488822cc2b) for an example.
 
+
+#### 2.4 Compare Docker Image Vulnerabilities Locally
+
+Before merging dependency updates that affect Docker images, run a local
+vulnerability comparison against the staging baseline.
+
+See [Local Docker Image Vulnerability Comparison](./security/docker-vulnerability-comparison.md)
+for instructions on building images, running scans, and reviewing results.
+
+This process is informational only and does not update the repository's
+Security and Findings inventory.
+
 ### 3. Update Terraform AWS provider
 
 Check if there is an update to the Terraform AWS provider and update our `.tf` files to use the [latest version](https://registry.terraform.io/providers/hashicorp/aws/latest) of the provider.
