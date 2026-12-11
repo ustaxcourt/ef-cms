@@ -196,17 +196,24 @@ describe('Message detail - attachment preview after browser back navigation', ()
         );
         cy.go('back');
         cy.location('pathname').should('eq', recipientCase.messageListPath);
+        // CI does not render the PDF viewer, so check the document URL
+        // request in place of the iframe src.
+        cy.intercept('GET', '**/case-documents/*/*/document-download-url').as(
+          'documentDownloadUrl',
+        );
         recipientCase.messageLink(withAttachmentSubject).click();
         assertMessageDetailWithoutModal(withAttachmentSubject);
         assertAttachmentPreviewShown();
+        cy.wait('@documentDownloadUrl').then(({ request }) => {
+          cy.wrap(documentKeyFromUrl(request.url)).as('firstAttachmentKey', {
+            type: 'static',
+          });
+        });
 
         // Reply, browser back, then open a message with a different attachment
         // Static aliases keep the first message's values. A query alias
         // runs the query again when it is read.
         activeAttachmentTitle().as('firstAttachmentTitle', { type: 'static' });
-        cy.get('iframe[title="pdf"]')
-          .invoke('attr', 'src')
-          .as('firstAttachmentSrc', { type: 'static' });
         cy.get('#button-reply').click();
         cy.get('[data-testid="confirm-modal-header"]').should(
           'contain.text',
@@ -220,10 +227,12 @@ describe('Message detail - attachment preview after browser back navigation', ()
         cy.get<string>('@firstAttachmentTitle').then(firstTitle => {
           activeAttachmentTitle().should('not.eq', firstTitle);
         });
-        cy.get<string>('@firstAttachmentSrc').then(firstSrc => {
-          cy.get('iframe[title="pdf"]')
-            .should('have.attr', 'src')
-            .and('not.eq', firstSrc);
+        cy.get<string>('@firstAttachmentKey').then(firstKey => {
+          cy.wait('@documentDownloadUrl')
+            .its('request.url')
+            .then(url => {
+              expect(documentKeyFromUrl(url)).not.to.eq(firstKey);
+            });
         });
       });
     });
@@ -320,6 +329,11 @@ function assertAttachmentPreviewShown(): void {
     .should('have.length', 1);
   cy.contains('There are no attachments to preview').should('not.exist');
   cy.contains('button', 'View Full PDF').should('exist');
+}
+
+function documentKeyFromUrl(url: string): string {
+  // The URL ends with /case-documents/{docketNumber}/{key}/document-download-url
+  return url.split('?')[0].split('/').slice(-2)[0];
 }
 
 function activeAttachmentTitle(): Cypress.Chainable<string> {
