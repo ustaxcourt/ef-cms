@@ -66,6 +66,15 @@ describe('CalendaredCase', () => {
     expect(calendaredCase.docketNumberWithSuffix).toBe('109-19S');
   });
 
+  it('should retain isStjEligible when present on the raw case', () => {
+    const calendaredCase = new CalendaredCase({
+      ...MOCK_CASE_WITH_SECONDARY_OTHERS,
+      isStjEligible: true,
+    });
+
+    expect(calendaredCase.isStjEligible).toBe(true);
+  });
+
   it('sets PMTServedPartiesCode when a case includes an unstricken PMT type document', () => {
     const calendaredCase = new CalendaredCase(MOCK_COMPLEX_CASE);
 
