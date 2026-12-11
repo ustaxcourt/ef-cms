@@ -34,7 +34,11 @@ import type { Database } from '@web-api/persistence/postgres/database-schema';
 import { getCypressPostgresDb } from './getCypressPostgresDb';
 import type { Transaction } from 'kysely';
 import { indexOpenSearchCases } from '../../../../web-api/elasticsearch/cases/indexOpenSearchCases';
+import { efcmsCaseIndex } from '../../../../web-api/elasticsearch/efcms-case-mappings';
+import { efcmsDocketEntryIndex } from '../../../../web-api/elasticsearch/efcms-docket-entry-mappings';
+import { getSearchClient } from '@web-api/persistence/elasticsearch/searchClient/getSearchClient';
 import { TrialSession } from '@shared/business/entities/trialSessions/TrialSession';
+import { getCypressEnv } from 'cypress/helpers/env/cypressEnvironment';
 import {
   fromKyselyTrialSession,
   toKyselyNewTrialSessionCase,
@@ -48,7 +52,7 @@ export type CypressTestCaseGroupOptions = {
   numberOfMemberCases?: number;
   includeApwDocument?: boolean;
   includeStatistics?: boolean;
-  petitionerEmail?: string;
+  petitionerEmail?: string | null;
   associatePetitionerWithUser?: boolean;
   trialSessionId?: string;
   additionalPetitionerNames?: string[];
@@ -67,6 +71,8 @@ export type CypressTestCaseGroupOptions = {
   petitionServed?: boolean;
   receivedAt?: string;
   yearReceived?: string;
+  leadYearReceived?: string;
+  memberYearReceived?: string;
   trialLocation?: string;
 };
 
@@ -76,6 +82,67 @@ export type CypressTestCaseGroup = {
 };
 
 const MAX_CASES_PER_GROUP = 10;
+
+const validateYearReceived = (
+  optionName: string,
+  year: string | undefined,
+): void => {
+  if (year && !/^\d{4}$/.test(year)) {
+    throw new Error(`${optionName} must be a four-digit year: ${year}`);
+  }
+};
+
+const getCaseYearReceived = ({
+  index,
+  leadYearReceived,
+  memberYearReceived,
+  yearReceived,
+}: {
+  index: number;
+  leadYearReceived?: string;
+  memberYearReceived?: string;
+  yearReceived?: string;
+}): string | undefined =>
+  index === 0
+    ? (leadYearReceived ?? yearReceived)
+    : (memberYearReceived ?? yearReceived);
+
+const getPetitionerUser = async (
+  transaction: Transaction<Database>,
+  associatePetitionerWithUser: boolean,
+  petitionerEmail: string | null,
+): Promise<{ userId: string } | undefined> => {
+  if (!associatePetitionerWithUser) {
+    return undefined;
+  }
+
+  if (!petitionerEmail) {
+    throw new Error(`Unable to find test petitioner user ${petitionerEmail}`);
+  }
+
+  const petitionerUser = await transaction
+    .selectFrom('dwUser')
+    .select('userId')
+    .where('email', '=', petitionerEmail)
+    .executeTakeFirst();
+
+  if (!petitionerUser) {
+    throw new Error(`Unable to find test petitioner user ${petitionerEmail}`);
+  }
+
+  return petitionerUser;
+};
+
+const refreshCypressCaseIndexes = async (): Promise<void> => {
+  if (getCypressEnv().isLocal) {
+    await axios.post('http://localhost:9200/_refresh');
+    return;
+  }
+
+  await getSearchClient().indices.refresh({
+    index: [efcmsCaseIndex, efcmsDocketEntryIndex],
+  });
+};
 
 const getCaseStatusHistory = (
   caseStatus: CaseStatus,
@@ -180,6 +247,8 @@ export const createCypressTestCaseGroup = async ({
   petitionServed = true,
   receivedAt,
   yearReceived,
+  leadYearReceived,
+  memberYearReceived,
   trialLocation = 'Birmingham, Alabama',
 }: CypressTestCaseGroupOptions = {}): Promise<CypressTestCaseGroup> => {
   if (
@@ -204,14 +273,24 @@ export const createCypressTestCaseGroup = async ({
     );
   }
 
-  if (yearReceived && !/^\d{4}$/.test(yearReceived)) {
-    throw new Error(`yearReceived must be a four-digit year: ${yearReceived}`);
-  }
+  validateYearReceived('yearReceived', yearReceived);
+  validateYearReceived('leadYearReceived', leadYearReceived);
+  validateYearReceived('memberYearReceived', memberYearReceived);
   const dbConnection = await getCypressPostgresDb();
   const now = formatNow(FORMATS.ISO);
-  const caseReceivedAt =
-    receivedAt ?? (yearReceived ? `${yearReceived}-01-02T05:00:00.000Z` : now);
-  const docketYear = caseReceivedAt.slice(2, 4);
+  const getCaseReceivedAt = (index: number): string => {
+    const caseYearReceived = getCaseYearReceived({
+      index,
+      leadYearReceived,
+      memberYearReceived,
+      yearReceived,
+    });
+
+    return (
+      receivedAt ??
+      (caseYearReceived ? `${caseYearReceived}-01-02T05:00:00.000Z` : now)
+    );
+  };
   let group: CypressTestCaseGroup | undefined;
 
   try {
@@ -231,19 +310,11 @@ export const createCypressTestCaseGroup = async ({
       const trialSessionEntity = trialSessionRecord
         ? new TrialSession(fromKyselyTrialSession(trialSessionRecord, [], []))
         : undefined;
-      const petitionerUser = associatePetitionerWithUser
-        ? await transaction
-            .selectFrom('dwUser')
-            .select('userId')
-            .where('email', '=', petitionerEmail)
-            .executeTakeFirst()
-        : undefined;
-
-      if (associatePetitionerWithUser && !petitionerUser) {
-        throw new Error(
-          `Unable to find test petitioner user ${petitionerEmail}`,
-        );
-      }
+      const petitionerUser = await getPetitionerUser(
+        transaction,
+        associatePetitionerWithUser,
+        petitionerEmail,
+      );
 
       const reservedDocketNumbers = new Set<string>();
       const candidateDocketNumbers: string[] = [];
@@ -252,7 +323,7 @@ export const createCypressTestCaseGroup = async ({
           await getUniqueDocketNumber(
             transaction,
             reservedDocketNumbers,
-            docketYear,
+            getCaseReceivedAt(index).slice(2, 4),
           ),
         );
       }
@@ -301,6 +372,13 @@ export const createCypressTestCaseGroup = async ({
         if (!docketNumber) {
           throw new Error('Unable to allocate a test case docket number');
         }
+        const caseYearReceived = getCaseYearReceived({
+          index,
+          leadYearReceived,
+          memberYearReceived,
+          yearReceived,
+        });
+        const caseReceivedAt = getCaseReceivedAt(index);
         const casePetitionerName = petitionerNames?.[index] ?? petitionerName;
         const contactId = petitionerUser?.userId ?? getUniqueId();
         const docketEntryId = getUniqueId();
@@ -366,13 +444,13 @@ export const createCypressTestCaseGroup = async ({
         const petitioner = {
           ...basePetitioner,
           contactId,
-          email: petitionerEmail,
+          email: petitionerEmail ?? undefined,
           name: casePetitionerName,
           serviceIndicator: petitionerServiceIndicator,
         };
         const additionalPartyEmail =
           additionalPetitionerEmail === undefined
-            ? petitionerEmail
+            ? (petitionerEmail ?? undefined)
             : (additionalPetitionerEmail ?? undefined);
         const additionalPetitioners = (additionalPetitionerNames ?? []).map(
           name => ({
@@ -454,8 +532,8 @@ export const createCypressTestCaseGroup = async ({
               : undefined,
           mailingDate: receivedAt
             ? formatDateString(receivedAt, FORMATS.MMDDYYYY)
-            : yearReceived
-              ? `01/02/${yearReceived}`
+            : caseYearReceived
+              ? `01/02/${caseYearReceived}`
               : formatNow(FORMATS.MMDDYYYY),
           partyType:
             additionalPetitioners.length > 0
@@ -567,7 +645,7 @@ export const createCypressTestCaseGroup = async ({
       type: 'dwCase',
     },
   });
-  await axios.post('http://localhost:9200/_refresh');
+  await refreshCypressCaseIndexes();
 
   return group;
 };

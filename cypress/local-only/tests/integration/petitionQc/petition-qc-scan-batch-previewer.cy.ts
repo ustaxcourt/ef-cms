@@ -9,19 +9,19 @@ describe('PetitionQcScanBatchPreviewer', () => {
         return false;
       }
     });
-    return createAndServePaperPetition().then(({ docketNumber }) => {
-      loginAsPetitionsClerk();
-      goToCase(docketNumber);
-      cy.visit(`/case-detail/${docketNumber}/petition-qc`);
-      cy.get('[data-testid="petition-qc-page-heading"]').should('exist');
-      cy.get('[data-testid="scanner-area-header"]', { timeout: 15000 }).should(
-        'exist',
-      );
-      cy.get('[data-testid="remove-pdf"]')
-        .should('exist')
-        .click();
-      cy.get('[data-testid="modal-button-confirm"]').click();
-    });
+    return createAndServePaperPetition({ useUI: true }).then(
+      ({ docketNumber }) => {
+        loginAsPetitionsClerk();
+        goToCase(docketNumber);
+        cy.visit(`/case-detail/${docketNumber}/petition-qc`);
+        cy.get('[data-testid="petition-qc-page-heading"]').should('exist');
+        cy.get('[data-testid="scanner-area-header"]', {
+          timeout: 15000,
+        }).should('exist');
+        cy.get('[data-testid="remove-pdf"]').should('exist').click();
+        cy.get('[data-testid="modal-button-confirm"]').click();
+      },
+    );
   });
 
   it('should display scanner area header', () => {

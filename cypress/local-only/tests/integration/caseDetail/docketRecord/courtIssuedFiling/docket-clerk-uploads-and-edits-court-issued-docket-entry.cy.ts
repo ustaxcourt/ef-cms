@@ -2,13 +2,13 @@ import { attachFile } from '../../../../../../helpers/file/upload-file';
 import { faker } from '@faker-js/faker';
 import { goToCase } from '../../../../../../helpers/caseDetail/go-to-case';
 import { loginAsDocketClerk1 } from '../../../../../../helpers/authentication/login-as-helpers';
-import { createTestPaperCase } from '../../../../../../helpers/fileAPetition/create-test-paper-case';
+import { createAndServePaperPetition } from '../../../../../../helpers/fileAPetition/create-and-serve-paper-petition';
 
 describe('Docket clerk uploads and edits court-issued docket entries', () => {
   let docketNumber: string;
 
   beforeEach(() => {
-    return createTestPaperCase().then(
+    return createAndServePaperPetition().then(
       ({ docketNumber: createdDocketNumber }) => {
         docketNumber = createdDocketNumber;
         loginAsDocketClerk1();

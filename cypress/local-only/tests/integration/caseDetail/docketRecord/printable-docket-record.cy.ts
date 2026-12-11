@@ -1,4 +1,4 @@
-import { createTestCaseGroup } from '../../../../../helpers/fileAPetition/create-test-case-group';
+import { createAndServeConsolidatedGroup } from '../../../../../helpers/fileAPetition/create-consolidated-case-group';
 import type { CypressTestCaseGroup } from '../../../../../helpers/cypressTasks/postgres/testCaseFixtures';
 import {
   loginAsDocketClerk,
@@ -40,7 +40,8 @@ describe('Printable docket record', () => {
   let groupInfo: CypressTestCaseGroup;
 
   before(() => {
-    createTestCaseGroup({
+    createAndServeConsolidatedGroup({
+      navigateToCase: false,
       includeApwDocument: false,
       numberOfMemberCases: 1,
       yearReceived: '2026',

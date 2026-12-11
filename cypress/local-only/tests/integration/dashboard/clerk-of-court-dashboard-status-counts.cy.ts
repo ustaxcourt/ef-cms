@@ -10,7 +10,7 @@ import {
   getTimeframeForYear,
   isDateWithinGivenInterval,
 } from '@shared/business/utilities/DateHandler';
-import { createTestPaperCase } from 'cypress/helpers/fileAPetition/create-test-paper-case';
+import { createAndServePaperPetition } from 'cypress/helpers/fileAPetition/create-and-serve-paper-petition';
 import { goToCase } from 'cypress/helpers/caseDetail/go-to-case';
 import {
   loginAsClerkOfCourt,
@@ -161,7 +161,7 @@ describe('Clerk of Court Dashboard - case status change counts', () => {
     };
 
     getClerkDashboardStats().then(before => {
-      createTestPaperCase().then(({ docketNumber }) => {
+      createAndServePaperPetition().then(({ docketNumber }) => {
         // closed, reopened, closed again: both closures count
         changeStatuses(docketNumber, [
           closed,
@@ -169,11 +169,11 @@ describe('Clerk of Court Dashboard - case status change counts', () => {
           closed,
         ]);
       });
-      createTestPaperCase().then(({ docketNumber }) => {
+      createAndServePaperPetition().then(({ docketNumber }) => {
         // Closed then Closed - Dismissed: only the first change counts
         changeStatuses(docketNumber, [closed, closedDismissed]);
       });
-      createTestPaperCase().then(({ docketNumber }) => {
+      createAndServePaperPetition().then(({ docketNumber }) => {
         // Closed then On Appeal: one closure and one change to On Appeal
         changeStatuses(docketNumber, [closed, onAppeal]);
       });

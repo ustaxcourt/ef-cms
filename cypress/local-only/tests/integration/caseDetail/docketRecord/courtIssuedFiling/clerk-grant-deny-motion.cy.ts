@@ -5,7 +5,7 @@ import {
   loginAsDocketClerk1,
 } from 'cypress/helpers/authentication/login-as-helpers';
 import { createAndServePaperFiling } from 'cypress/helpers/caseDetail/docketRecord/paperFiling/create-and-serve-paper-filing';
-import { createTestPaperCase } from 'cypress/helpers/fileAPetition/create-test-paper-case';
+import { createAndServePaperPetition } from 'cypress/helpers/fileAPetition/create-and-serve-paper-petition';
 import {
   createMessage,
   enterSubject,
@@ -28,7 +28,7 @@ describe('Clerk of Court grants/denies a motion (replaces Apply Stamp flow)', ()
   const createMotionCase = (): Cypress.Chainable<MotionCaseFixture> => {
     loginAsCaseServicesSupervisor();
 
-    return createTestPaperCase({ yearReceived: '2025' }).then(
+    return createAndServePaperPetition({ yearReceived: '2025' }).then(
       ({ docketNumber }) => {
         loginAsCaseServicesSupervisor();
         cy.visit(`/case-detail/${docketNumber}`);

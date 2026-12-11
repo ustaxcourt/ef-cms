@@ -9,9 +9,9 @@ import {
   loginAsIrsPractitioner1,
   loginAsPetitionsClerk1,
 } from '../../../../helpers/authentication/login-as-helpers';
-import { createTestCaseGroup } from 'cypress/helpers/fileAPetition/create-test-case-group';
+import { createAndServeConsolidatedGroup } from 'cypress/helpers/fileAPetition/create-consolidated-case-group';
 import { createTestTrialSession as createTrialSession } from 'cypress/helpers/trialSession/create-test-trial-session';
-import { createTestPaperCase } from 'cypress/helpers/fileAPetition/create-test-paper-case';
+import { createAndServePaperPetition } from 'cypress/helpers/fileAPetition/create-and-serve-paper-petition';
 import { updateCaseStatus } from 'cypress/helpers/caseDetail/caseInformation/update-case-status';
 import { petitionsClerkAddsRespondentToCase } from 'cypress/helpers/caseDetail/caseInformation/petitionsclerk-adds-respondent-to-case';
 import { selectTypeaheadInput } from 'cypress/helpers/components/typeAhead/select-typeahead-input';
@@ -27,7 +27,8 @@ describe('Blocked Cases', () => {
     const trialLocation = 'Portland, Maine';
     const procedureType = PROCEDURE_TYPES_MAP.small;
     const caseStatus = CASE_STATUS_TYPES.generalDocketReadyForTrial;
-    createTestCaseGroup({
+    createAndServeConsolidatedGroup({
+      navigateToCase: false,
       procedureType,
       trialLocation,
       caseStatus,
@@ -126,7 +127,7 @@ describe('Blocked Cases', () => {
     const trialLocation = 'Portland, Maine';
     const procedureType = PROCEDURE_TYPES_MAP.small;
     const date = formatNow(FORMATS.MMDDYYYY);
-    createTestPaperCase({
+    createAndServePaperPetition({
       procedureType,
       trialLocation,
       includeApwDocument: false,
@@ -174,7 +175,7 @@ describe('Blocked Cases', () => {
     const procedureType = PROCEDURE_TYPES_MAP.small;
     const [trialCity, trialState] = trialLocation.split(', ');
     const caseStatus = CASE_STATUS_TYPES.generalDocketReadyForTrial;
-    createTestPaperCase({
+    createAndServePaperPetition({
       trialLocation,
       procedureType,
       includeApwDocument: false,
@@ -289,7 +290,7 @@ describe('Blocked Cases', () => {
     const trialLocation = 'Knoxville, Tennessee';
     const procedureType = PROCEDURE_TYPES_MAP.small;
     const caseStatus = CASE_STATUS_TYPES.generalDocketReadyForTrial;
-    createTestPaperCase({
+    createAndServePaperPetition({
       trialLocation,
       procedureType,
       includeApwDocument: false,

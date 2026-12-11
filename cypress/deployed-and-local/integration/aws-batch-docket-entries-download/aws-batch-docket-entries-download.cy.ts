@@ -34,12 +34,14 @@ describe('AWS Batch - Docket Entries Download', () => {
     const downloadPath = Cypress.config('downloadsFolder');
     cy.task('ensureFolderExists', downloadPath);
 
-    createAndServePaperPetition().then(({ docketNumber, name }) => {
-      cy.wrap(docketNumber).as('DOCKET_NUMBER');
+    createAndServePaperPetition({ useUI: true }).then(
+      ({ docketNumber, name }) => {
+        cy.wrap(docketNumber).as('DOCKET_NUMBER');
 
-      const zipName = `${docketNumber}, ${name}.zip`;
-      cy.wrap(zipName).as('ZIP_NAME');
-    });
+        const zipName = `${docketNumber}, ${name}.zip`;
+        cy.wrap(zipName).as('ZIP_NAME');
+      },
+    );
 
     cy.keepAliases();
   });

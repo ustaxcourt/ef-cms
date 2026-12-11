@@ -1,4 +1,4 @@
-import { createTestPaperCase } from '../../../../helpers/fileAPetition/create-test-paper-case';
+import { createAndServePaperPetition } from '../../../../helpers/fileAPetition/create-and-serve-paper-petition';
 import { goToCase } from '../../../../helpers/caseDetail/go-to-case';
 import { loginAsDocketClerk } from '../../../../helpers/authentication/login-as-helpers';
 import { v4 as uuidv4 } from 'uuid';
@@ -39,7 +39,7 @@ function generateMockDocketEntries(docketNumber: string, count: number) {
 }
 
 function setupMockCase(entryCount: number): void {
-  createTestPaperCase().then(result => {
+  createAndServePaperPetition().then(result => {
     cy.wrap(result.docketNumber).as('docketNumber');
     const mockDocketEntries = generateMockDocketEntries(
       result.docketNumber,

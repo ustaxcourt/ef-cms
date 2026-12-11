@@ -12,7 +12,7 @@ import {
   loginAsColvinChambers,
   loginAsDocketClerk,
 } from '../../../../helpers/authentication/login-as-helpers';
-import { createTestPaperCase } from '../../../../helpers/fileAPetition/create-test-paper-case';
+import { createAndServePaperPetition } from '../../../../helpers/fileAPetition/create-and-serve-paper-petition';
 import { goToCase } from '../../../../helpers/caseDetail/go-to-case';
 import { getCurrentDateTimeInMillis } from '@shared/business/utilities/DateHandler';
 
@@ -20,7 +20,7 @@ describe('Chambers dashboard', () => {
   it("should display recent messages and the assigned judge on the Chamber's dashboard", () => {
     const subject = `Chambers dashboard ${getCurrentDateTimeInMillis()}`;
 
-    createTestPaperCase().then(({ docketNumber }) => {
+    createAndServePaperPetition().then(({ docketNumber }) => {
       loginAsDocketClerk();
       goToCase(docketNumber);
       createMessage();

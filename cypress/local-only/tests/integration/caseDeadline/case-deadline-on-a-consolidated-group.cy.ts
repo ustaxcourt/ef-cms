@@ -2,7 +2,7 @@ import { CASE_STATUS_TYPES } from '@shared/business/entities/EntityConstants';
 import { loginAsDocketClerk1 } from 'cypress/helpers/authentication/login-as-helpers';
 import { addCaseToGroup } from 'cypress/helpers/caseDetail/add-case-to-group';
 import { goToCase } from 'cypress/helpers/caseDetail/go-to-case';
-import { createTestCaseGroup } from 'cypress/helpers/fileAPetition/create-test-case-group';
+import { createAndServeConsolidatedGroup } from 'cypress/helpers/fileAPetition/create-consolidated-case-group';
 import type { CypressTestCaseGroup } from 'cypress/helpers/cypressTasks/postgres/testCaseFixtures';
 
 const JUDGE_NAME = 'Ashford';
@@ -198,7 +198,8 @@ describe('Case Deadline - Consolidated Group', () => {
 });
 
 const setupConsolidatedGroup = (): Cypress.Chainable<CypressTestCaseGroup> => {
-  return createTestCaseGroup({
+  return createAndServeConsolidatedGroup({
+    navigateToCase: false,
     caseStatus: CASE_STATUS,
     leadCaseJudge: JUDGE_NAME,
     memberCaseJudge: JUDGE_NAME,

@@ -4,18 +4,20 @@ import {
 } from '../../../shared/src/business/utilities/DateHandler';
 import { createStatusReport } from '../../helpers/caseDetail/docketRecord/courtIssuedFiling/create-status-report-order';
 import { sendMessageOnCase } from '../../helpers/messages/send-message-on-case';
-import { createTestCaseGroup } from '../../helpers/fileAPetition/create-test-case-group';
+import { createAndServeConsolidatedGroup } from '../../helpers/fileAPetition/create-consolidated-case-group';
 
 export const createFreshStatusReportCase = (
   trialSessionId?: string,
 ): Cypress.Chainable<string> => {
-  return createTestCaseGroup({ numberOfMemberCases: 0, trialSessionId }).then(
-    ({ leadDocketNumber }) => {
-      const docketNumber = leadDocketNumber;
-      createStatusReport(docketNumber);
-      return cy.wrap(docketNumber);
-    },
-  );
+  return createAndServeConsolidatedGroup({
+    navigateToCase: false,
+    numberOfMemberCases: 0,
+    trialSessionId,
+  }).then(({ leadDocketNumber }) => {
+    const docketNumber = leadDocketNumber;
+    createStatusReport(docketNumber);
+    return cy.wrap(docketNumber);
+  });
 };
 
 export const createFreshStatusReportCaseWithMessage = (
@@ -71,7 +73,10 @@ export const createFreshConsolidatedStatusReportCase = (
   leadDocketNumber: string;
   memberDocketNumbers: string[];
 }> => {
-  return createTestCaseGroup({ numberOfMemberCases }).then(group => {
+  return createAndServeConsolidatedGroup({
+    navigateToCase: false,
+    numberOfMemberCases,
+  }).then(group => {
     createStatusReport(group.leadDocketNumber);
     return cy.wrap(group);
   });
@@ -89,7 +94,8 @@ export const createFreshScheduledConsolidatedStatusReportCase = (
       startDate: '2099-02-02T00:00:00.000Z',
     })
     .then(({ trialSessionId }) => {
-      return createTestCaseGroup({
+      return createAndServeConsolidatedGroup({
+        navigateToCase: false,
         numberOfMemberCases,
         trialSessionId,
       }).then(group => {
