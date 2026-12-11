@@ -1,9 +1,7 @@
-import {
-  CASE_STATUS_TYPES,
-  INITIAL_DOCUMENT_TYPES,
-} from '@shared/business/entities/EntityConstants';
+import { CASE_STATUS_TYPES } from '@shared/business/entities/EntityConstants';
+import { INTERNAL_FILING_EVENTS } from '@shared/business/entities/docketEntry/internalFilingEvents';
+import { createTestCaseGroup } from '../../../../helpers/fileAPetition/create-test-case-group';
 import { createTestPaperCase } from '../../../../helpers/fileAPetition/create-test-paper-case';
-import { createAndServePaperPetition } from '../../../../helpers/fileAPetition/create-and-serve-paper-petition';
 import { externalUserCreatesElectronicCase } from '../../../../helpers/fileAPetition/petitioner-creates-electronic-case';
 import {
   createMessage,
@@ -29,23 +27,20 @@ import {
   loginAsDocketClerk,
   loginAsPetitioner,
   loginAsPetitionsClerk,
-  loginAsPetitionsClerk1,
   loginAsReportersOffice,
   loginAsTrialClerk,
 } from '../../../../helpers/authentication/login-as-helpers';
 import { createOrder } from '../../../../helpers/caseDetail/docketRecord/courtIssuedFiling/create-order-and-decision';
-import { calendarTrialSession } from '../../../../helpers/trialSession/calendar-trial-session';
-import { createTestTrialSession as createTrialSession } from '../../../../helpers/trialSession/create-test-trial-session';
-import { scheduleTrialSession } from '../../../../helpers/trialSession/schedule-trial-session';
 import { petitionsClerkQcsAndServesElectronicCase } from '../../../../helpers/documentQC/petitions-clerk-qcs-and-serves-electronic-case';
 import { petitionerFilesDocumentForDocketClerkQc } from '../../../../helpers/caseDetail/docketRecord/electronicFiling/petitioner-files-and-docket-clerk-completes-document-qc';
 
 describe('Messages', () => {
   const createFreshNewCase = (): Cypress.Chainable<string> => {
-    return createTestPaperCase({
+    return createTestCaseGroup({
       caseStatus: CASE_STATUS_TYPES.new,
       includeApwDocument: false,
-    }).then(({ docketNumber }) => {
+      numberOfMemberCases: 0,
+    }).then(({ leadDocketNumber: docketNumber }) => {
       loginAsDocketClerk();
       goToCase(docketNumber);
       cy.get('[data-testid="case-status"]').should(
@@ -57,31 +52,31 @@ describe('Messages', () => {
   };
 
   const createFreshCalendaredCase = (): Cypress.Chainable<string> => {
-    loginAsPetitionsClerk1();
-    return createTrialSession({
-      endDate: '02/02/2100',
-      judge: 'Colvin',
-      startDate: '02/02/2099',
-      trialLocation: 'Anchorage, Alaska',
-    }).then(({ trialSessionId }) => {
-      return createTestPaperCase({
-        caseStatus: CASE_STATUS_TYPES.generalDocketReadyForTrial,
-        includeApwDocument: false,
+    return cy
+      .task<{ trialSessionId: string }>('createTestTrialSession', {
+        endDate: '02/02/2100',
+        isCalendared: true,
+        judgeName: 'Colvin',
+        startDate: '02/02/2099',
         trialLocation: 'Anchorage, Alaska',
-      }).then(({ docketNumber }) => {
-        loginAsDocketClerk();
-        goToCase(docketNumber);
-        calendarTrialSession(trialSessionId);
-        scheduleTrialSession(docketNumber, trialSessionId);
-        loginAsDocketClerk();
-        goToCase(docketNumber);
-        cy.get('[data-testid="case-status"]').should(
-          'have.text',
-          CASE_STATUS_TYPES.calendared,
-        );
-        return cy.wrap(docketNumber);
-      });
-    });
+      })
+      .then(({ trialSessionId }) =>
+        createTestCaseGroup({
+          caseStatus: CASE_STATUS_TYPES.generalDocketReadyForTrial,
+          includeApwDocument: false,
+          numberOfMemberCases: 0,
+          trialLocation: 'Anchorage, Alaska',
+          trialSessionId,
+        }).then(({ leadDocketNumber: docketNumber }) => {
+          loginAsDocketClerk();
+          goToCase(docketNumber);
+          cy.get('[data-testid="case-status"]').should(
+            'have.text',
+            CASE_STATUS_TYPES.calendared,
+          );
+          return cy.wrap(docketNumber);
+        }),
+      );
   };
 
   describe('Message filtering', () => {
@@ -139,56 +134,86 @@ describe('Messages', () => {
     describe('Docket clerk creates and attaches a document and sends a message on a "New" case', () => {
       it('should go to case detail and open the dialog to create a new message with an attachment', () => {
         cy.intercept('POST', '**/messages').as('createMessage');
+        const motionType = 'Motion to Dismiss';
+        const motionEvent = INTERNAL_FILING_EVENTS['Motion'].find(
+          event => event.documentType === motionType,
+        );
+        if (!motionEvent) {
+          throw new Error(`Unknown motion document type: ${motionType}`);
+        }
 
-        createAndServePaperPetition().then(({ docketNumber }) => {
-          cy.window().then(window => {
-            cy.stub(window, 'open').as('windowOpen');
-          });
-
-          cy.task('getDocketEntryIdsByDocketNumberAndEventCode', {
-            docketNumber,
-            eventCode: INITIAL_DOCUMENT_TYPES.petition.eventCode,
-          }).then(petitionDocketEntryIds => {
-            const docketEntryId = petitionDocketEntryIds[0]?.docketEntryId;
-            if (!docketEntryId) {
-              throw new Error(
-                `No petition docket entry found for ${docketNumber}`,
-              );
-            }
-
-            createMessage();
-            selectSection('ADC');
-            selectRecipient('Test ADC');
-            enterSubject();
-            fillOutMessageField();
-
-            cy.get('[data-testid="select-document"]').select(docketEntryId);
-            cy.get(
-              `[data-testid="open-message-attachment-document-${docketEntryId}"]`,
-            ).click();
-            cy.get('@windowOpen').should('have.been.called');
-            sendMessage();
-            cy.wait('@createMessage').then(intercept => {
-              const messageId = intercept.response?.body.messageId;
-              if (!messageId) {
+        createFreshNewCase().then(docketNumber => {
+          cy.task<{ docketNumber: string; motionDocketEntryId: string }>(
+            'createCypressTestMotionResponseCase',
+            {
+              dateReceived: '01/02/2020',
+              motionType: motionEvent.documentType,
+            },
+          )
+            .then(({ docketNumber: sourceDocketNumber }) =>
+              cy.task<null>('cloneCypressTestDocketEntriesToCaseGroup', {
+                sourceGroup: {
+                  leadDocketNumber: sourceDocketNumber,
+                  memberDocketNumbers: [],
+                },
+                targetGroup: {
+                  leadDocketNumber: docketNumber,
+                  memberDocketNumbers: [],
+                },
+              }),
+            )
+            .then(() =>
+              cy.visit(`/case-detail/${docketNumber}`).then(window => {
+                cy.stub(window, 'open').as('windowOpen');
+              }),
+            )
+            .then(() =>
+              cy.task<{ docketEntryId: string }[]>(
+                'getDocketEntryIdsByDocketNumberAndEventCode',
+                { docketNumber, eventCode: motionEvent.eventCode },
+              ),
+            )
+            .then(motionDocketEntryIds => {
+              const docketEntryId = motionDocketEntryIds[0]?.docketEntryId;
+              if (!docketEntryId) {
                 throw new Error(
-                  'Message creation response did not include a message ID',
+                  `No ${motionType} docket entry found for ${docketNumber}`,
                 );
               }
 
-              loginAsAdc();
-              cy.visit(
-                `/messages/${docketNumber}/message-detail/${messageId}`,
-              ).then(window => {
-                cy.stub(window, 'open').as('windowOpen');
-              });
-              cy.get('#button-reply').click();
+              createMessage();
+              selectSection('ADC');
+              selectRecipient('Test ADC');
+              enterSubject();
+              fillOutMessageField();
+
+              cy.get('[data-testid="select-document"]').select(docketEntryId);
               cy.get(
                 `[data-testid="open-message-attachment-document-${docketEntryId}"]`,
               ).click();
               cy.get('@windowOpen').should('have.been.called');
+              sendMessage();
+              cy.wait('@createMessage').then(intercept => {
+                const messageId = intercept.response?.body.messageId;
+                if (!messageId) {
+                  throw new Error(
+                    'Message creation response did not include a message ID',
+                  );
+                }
+
+                loginAsAdc();
+                cy.visit(
+                  `/messages/${docketNumber}/message-detail/${messageId}`,
+                ).then(window => {
+                  cy.stub(window, 'open').as('windowOpen');
+                });
+                cy.get('#button-reply').click();
+                cy.get(
+                  `[data-testid="open-message-attachment-document-${docketEntryId}"]`,
+                ).click();
+                cy.get('@windowOpen').should('have.been.called');
+              });
             });
-          });
         });
       });
 
@@ -261,15 +286,11 @@ describe('Messages', () => {
 
   describe('Message sorting', () => {
     const createMessageSortingFixture = (): Cypress.Chainable<string> => {
-      return createTestPaperCase().then(({ docketNumber }) => {
-        goToCase(docketNumber);
-        sendMessagesToCompletedTab(DOCKET_CLERK_ID);
-        loginAsPetitionsClerk();
-        goToCase(docketNumber);
-        sendMessages(DOCKET_CLERK_ID);
-
-        return cy.wrap(docketNumber);
-      });
+      return cy
+        .task<{ docketNumber: string }>(
+          'createCypressTestMessageSortingFixture',
+        )
+        .then(({ docketNumber }) => cy.wrap(docketNumber));
     };
 
     const openMessagesInboxAsDocketClerk = (): void => {
@@ -285,6 +306,34 @@ describe('Messages', () => {
     const openSectionMessages = (): void => {
       cy.get('[data-testid="switch-to-section-messages-button"]').click();
     };
+
+    it('should allow a docket clerk to complete sent messages', () => {
+      createTestPaperCase({ includeApwDocument: false }).then(
+        ({ docketNumber }) => {
+          sendMessagesToCompletedTab(DOCKET_CLERK_ID);
+          openMessagesInboxAsDocketClerk();
+          cy.get('[data-testid="messages-completed-tab"]').click();
+
+          cy.get(
+            `[data-testid="messages-individual-completed-docketNumber-cell"]:contains("${docketNumber}")`,
+          ).should($cells => {
+            const subjects = $cells
+              .toArray()
+              .map(cell =>
+                cell.parentElement
+                  ?.querySelector('.message-document-title')
+                  ?.textContent?.trim(),
+              );
+
+            expect(subjects).to.have.members([
+              'Complete 1',
+              'Complete 2',
+              'Complete 3',
+            ]);
+          });
+        },
+      );
+    });
 
     it('should sort the individual inbox and completed message tables for a fresh case', () => {
       createMessageSortingFixture().then(docketNumber => {
@@ -642,19 +691,6 @@ function verifySubjectTitleOrder({
 
     expect(rows).to.deep.equal(expectedRows);
   });
-}
-
-function sendMessages(DOCKET_CLERK_ID: string) {
-  for (let i = 0; i < 3; i++) {
-    cy.get('[data-testid="case-detail-menu-button"]').click();
-    cy.get('[data-testid="menu-button-add-new-message"]').click();
-    cy.get('[data-testid="message-to-section"').select('docket');
-    cy.get('[data-testid="message-to-user-id"]').select(DOCKET_CLERK_ID);
-    cy.get('[data-testid="message-subject"]').type(`Subject Line ${i + 1}`);
-    cy.get('[data-testid="message-body"]').type('Message');
-    cy.get('[data-testid="modal-confirm"]').click();
-    cy.get('[data-testid="success-alert"]').should('exist');
-  }
 }
 
 function sendMessagesToCompletedTab(DOCKET_CLERK_ID: string) {

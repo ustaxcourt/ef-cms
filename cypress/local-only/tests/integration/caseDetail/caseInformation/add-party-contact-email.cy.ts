@@ -6,7 +6,8 @@ import {
 } from '../../../../../helpers/authentication/login-as-helpers';
 import { checkA11y } from '../../../../support/generalCommands/checkA11y';
 import { goToCase } from '../../../../../helpers/caseDetail/go-to-case';
-import { createTestPaperCase } from '../../../../../helpers/fileAPetition/create-test-paper-case';
+import { CASE_STATUS_TYPES } from '@shared/business/entities/EntityConstants';
+import { createTestCaseGroup } from '../../../../../helpers/fileAPetition/create-test-case-group';
 
 const goToAddPartyAndFillRequiredFields = (
   docketNumber: string,
@@ -31,11 +32,14 @@ describe('Add Party - Contact Email Address', () => {
   let docketNumber: string;
 
   beforeEach(() => {
-    return createTestPaperCase({ includeApwDocument: false }).then(
-      ({ docketNumber: createdDocketNumber }) => {
-        docketNumber = createdDocketNumber;
-      },
-    );
+    return createTestCaseGroup({
+      caseStatus: CASE_STATUS_TYPES.generalDocket,
+      includeApwDocument: false,
+      numberOfMemberCases: 0,
+      yearReceived: '2020',
+    }).then(({ leadDocketNumber }) => {
+      docketNumber = leadDocketNumber;
+    });
   });
 
   [

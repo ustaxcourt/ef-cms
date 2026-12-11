@@ -30,6 +30,11 @@ import {
 import { assertCorrectNetworkData } from './cypress/helpers/cypressTasks/network/assertCorrectNetworkData';
 import { createCypressTestCaseGroup } from './cypress/helpers/cypressTasks/postgres/testCaseFixtures';
 import type { CypressTestCaseGroupOptions } from './cypress/helpers/cypressTasks/postgres/testCaseFixtures';
+import { createCypressTestMessageSortingFixture } from './cypress/helpers/cypressTasks/postgres/messageFixtures';
+import {
+  cloneCypressTestDocketEntriesToCaseGroup,
+  createCypressTestMotionResponseCase,
+} from './cypress/helpers/cypressTasks/postgres/caseDocumentFixtures';
 import {
   deleteCasesByDocketNumbers,
   insertCasesWithStatusHistory,
@@ -96,6 +101,15 @@ export default defineConfig({
         },
         createCypressTestCaseGroup(args: CypressTestCaseGroupOptions) {
           return createCypressTestCaseGroup(args);
+        },
+        createCypressTestMessageSortingFixture() {
+          return createCypressTestMessageSortingFixture();
+        },
+        cloneCypressTestDocketEntriesToCaseGroup(args) {
+          return cloneCypressTestDocketEntriesToCaseGroup(args);
+        },
+        createCypressTestMotionResponseCase(args) {
+          return createCypressTestMotionResponseCase(args);
         },
         createTestTrialSession(args: CypressTestTrialSessionOptions) {
           return createTestTrialSession(args);
