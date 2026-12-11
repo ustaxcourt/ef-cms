@@ -27,6 +27,11 @@ const getFieldValue = (value: string | undefined, fallback: string): string => {
   return value || fallback;
 };
 
+const getStartDateLabel = (session: FormattedTrialSession): string =>
+  session.isReportingSession
+    ? CLERK_OF_COURT_DASHBOARD_LABELS.FIELD_DUE_DATE
+    : CLERK_OF_COURT_DASHBOARD_LABELS.FIELD_START_DATE;
+
 const renderTrialSessionsHeader = () => (
   <h2 className="margin-bottom-4">
     {CLERK_OF_COURT_DASHBOARD_LABELS.TRIAL_SESSIONS_HEADER}
@@ -52,7 +57,7 @@ const renderTrialSessionMobile = (
       <div className="grid-row grid-gap-2">
         <div className="grid-col-6">
           <div>
-            <strong>{CLERK_OF_COURT_DASHBOARD_LABELS.FIELD_START_DATE}</strong>
+            <strong>{getStartDateLabel(session)}</strong>
           </div>
           <div className="margin-top-05">{session.formattedStartDate}</div>
         </div>
@@ -84,17 +89,21 @@ const renderTrialSessionMobile = (
       </div>
       <div className="grid-row grid-gap-2 margin-top-2">
         <div className="grid-col-6">
-          <div>
-            <strong>
-              {CLERK_OF_COURT_DASHBOARD_LABELS.FIELD_EST_END_DATE}
-            </strong>
-          </div>
-          <div>
-            {getFieldValue(
-              session.formattedEstimatedEndDate,
-              CLERK_OF_COURT_DASHBOARD_LABELS.FALLBACK_EMPTY,
-            )}
-          </div>
+          {!session.isReportingSession && (
+            <>
+              <div>
+                <strong>
+                  {CLERK_OF_COURT_DASHBOARD_LABELS.FIELD_EST_END_DATE}
+                </strong>
+              </div>
+              <div>
+                {getFieldValue(
+                  session.formattedEstimatedEndDate,
+                  CLERK_OF_COURT_DASHBOARD_LABELS.FALLBACK_EMPTY,
+                )}
+              </div>
+            </>
+          )}
         </div>
         <div className="grid-col-6">
           <div>
@@ -159,9 +168,7 @@ const renderTrialSession = (
           <div className="grid-row grid-gap-2">
             <div className="tablet:grid-col-3">
               <div>
-                <strong>
-                  {CLERK_OF_COURT_DASHBOARD_LABELS.FIELD_START_DATE}
-                </strong>
+                <strong>{getStartDateLabel(session)}</strong>
               </div>
               <div className="margin-top-05">{session.formattedStartDate}</div>
             </div>
@@ -192,15 +199,19 @@ const renderTrialSession = (
           </div>
           <div className="grid-row grid-gap-2 margin-top-2">
             <div className="tablet:grid-col-3">
-              <div>
-                <strong>
-                  {CLERK_OF_COURT_DASHBOARD_LABELS.FIELD_EST_END_DATE}
-                </strong>
-              </div>
-              <div>
-                {session.formattedEstimatedEndDate ||
-                  CLERK_OF_COURT_DASHBOARD_LABELS.FALLBACK_EMPTY}
-              </div>
+              {!session.isReportingSession && (
+                <>
+                  <div>
+                    <strong>
+                      {CLERK_OF_COURT_DASHBOARD_LABELS.FIELD_EST_END_DATE}
+                    </strong>
+                  </div>
+                  <div>
+                    {session.formattedEstimatedEndDate ||
+                      CLERK_OF_COURT_DASHBOARD_LABELS.FALLBACK_EMPTY}
+                  </div>
+                </>
+              )}
             </div>
             <div className="tablet:grid-col-3">
               <div>
