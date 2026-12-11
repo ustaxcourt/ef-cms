@@ -184,6 +184,8 @@ describe('updatePendingPetitionPaymentsInteractor', () => {
     const updatedCase = updateCase.mock.calls[0][0].caseToUpdate;
     expect(updatedCase.petitionPaymentStatus).toBe(PAYMENT_STATUS.UNPAID);
     expect(updatedCase.orderForFilingFee).toBe(true);
+    expect(updatedCase.petitionPaymentDate).toBeUndefined();
+    expect(updatedCase.petitionPaymentMethod).toBeUndefined();
     expect(updatedCase.petitionPaymentTransactionReferenceId).toBeUndefined();
     expect(applicationContext.logger.info).toHaveBeenCalledWith(
       'Updated pending petition payments',

@@ -33,6 +33,17 @@ describe('Update Payment Status from Payment Portal', () => {
 
       waitForPaymentToSettle(docketNumber, 'failed');
       triggerLambdaAndExpectStatus(docketNumber, 'Pay now');
+
+      // The failed payment's details are cleared in the database, not just hidden.
+      cy.task('getPetitionPaymentColumns', { docketNumber }).should(
+        'deep.equal',
+        {
+          petitionPaymentDate: null,
+          petitionPaymentMethod: null,
+          petitionPaymentStatus: 'Not paid',
+          petitionPaymentTransactionReferenceId: null,
+        },
+      );
     });
   });
 
