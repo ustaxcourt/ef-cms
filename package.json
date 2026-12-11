@@ -171,6 +171,7 @@
     "destroy:wait-for-workflow-cron": "cd web-api/terraform/applyables/wait-for-workflow && ../../bin/destroy-wait-for-workflow-cron.sh",
     "dev:api-local": "run-p dev:app-local",
     "dev:app-local": "./run-api-local.sh",
+    "docs": "npx docsify-cli serve ./docs",
     "docker:build": "./scripts/ecr/build-docker-image.sh",
     "ecr:check-version": "./scripts/ecr/check-version.sh",
     "ecr:compare-vulnerabilities": "./scripts/ecr/compare-docker-vulnerabilities.sh",
