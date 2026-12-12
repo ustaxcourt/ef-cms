@@ -9,9 +9,11 @@ import { createTrialSession } from 'cypress/helpers/trialSession/create-trial-se
 describe('Add and Remove Case Hearings', () => {
   beforeEach(() => {
     // Create a case
-    createAndServePaperPetition().then(({ docketNumber }) => {
-      cy.wrap(docketNumber).as('DOCKET_NUMBER');
-    });
+    createAndServePaperPetition({ petitionerEmail: null }).then(
+      ({ docketNumber }) => {
+        cy.wrap(docketNumber).as('DOCKET_NUMBER');
+      },
+    );
 
     // Create a calendared trial session
     loginAsPetitionsClerk1();

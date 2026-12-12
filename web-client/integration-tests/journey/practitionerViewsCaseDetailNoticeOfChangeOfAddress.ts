@@ -1,14 +1,13 @@
 import { refreshElasticsearchIndex } from '../helpers';
+import type { setupTest } from '../helpers';
 
-export const practitionerViewsCaseDetailNoticeOfChangeOfAddress = (
-  cerebralTest,
-  createdDocketNumberIndex,
-  shouldExist = true,
-) => {
-  return it(`practitioner views case detail notice of change of address ${
-    shouldExist ? 'exists' : 'does not exist'
-  }`, async () => {
-    await refreshElasticsearchIndex(5000);
+export const practitionerViewsCaseDetailNoticeOfChangeOfAddressOperation =
+  async (
+    cerebralTest: ReturnType<typeof setupTest>,
+    createdDocketNumberIndex: number,
+    shouldExist = true,
+  ): Promise<void> => {
+    await refreshElasticsearchIndex();
 
     await cerebralTest.runSequence('gotoCaseDetailSequence', {
       docketNumber: cerebralTest.createdDocketNumbers[createdDocketNumberIndex],
@@ -45,5 +44,20 @@ export const practitionerViewsCaseDetailNoticeOfChangeOfAddress = (
     } else {
       expect(changeOfAddressDocument).not.toBeDefined();
     }
+  };
+
+export const practitionerViewsCaseDetailNoticeOfChangeOfAddress = (
+  cerebralTest: ReturnType<typeof setupTest>,
+  createdDocketNumberIndex: number,
+  shouldExist = true,
+): void => {
+  it(`practitioner views case detail notice of change of address ${
+    shouldExist ? 'exists' : 'does not exist'
+  }`, async () => {
+    await practitionerViewsCaseDetailNoticeOfChangeOfAddressOperation(
+      cerebralTest,
+      createdDocketNumberIndex,
+      shouldExist,
+    );
   });
 };

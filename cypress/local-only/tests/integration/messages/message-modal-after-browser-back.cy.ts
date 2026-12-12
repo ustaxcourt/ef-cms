@@ -2,7 +2,7 @@ import {
   MessageRecipient,
   sendMessageOnCase,
 } from '../../../../helpers/messages/send-message-on-case';
-import { createAndServePaperPetition } from '../../../../helpers/fileAPetition/create-and-serve-paper-petition';
+import { createTestPaperCase } from '../../../../helpers/fileAPetition/create-test-paper-case';
 import { getCurrentDateTimeInMillis } from '@shared/business/utilities/DateHandler';
 import {
   loginAsColvin,
@@ -88,7 +88,7 @@ describe('Message detail - Forward/Reply modal after browser back navigation', (
         const firstSubject = `Back nav first ${timestamp}`;
         const secondSubject = `Back nav second ${timestamp}`;
 
-        createAndServePaperPetition().then(({ docketNumber }) => {
+        createTestPaperCase().then(({ docketNumber }) => {
           loginAsPetitionsClerk1();
           sendMessageOnCase({ docketNumber, subject: firstSubject, to });
           sendMessageOnCase({ docketNumber, subject: secondSubject, to });

@@ -3,7 +3,7 @@ import {
   loginAsDocketClerk1,
   loginAsPetitionsClerk1,
 } from 'cypress/helpers/authentication/login-as-helpers';
-import { createTrialSession } from 'cypress/helpers/trialSession/create-trial-session';
+import { createTestTrialSession as createTrialSession } from 'cypress/helpers/trialSession/create-test-trial-session';
 import {
   CASE_STATUS_TYPES,
   SESSION_TYPES,
@@ -58,14 +58,11 @@ describe('trials session working copies filtering', () => {
     trialSessionId: string,
   ): Cypress.Chainable<undefined> => {
     return createAndServePaperPetition({
+      caseStatus: CASE_STATUS_TYPES.generalDocketReadyForTrial,
       procedureType: sessionType,
       trialLocation,
       includeApwDocument: false,
     }).then(({ docketNumber }) => {
-      loginAsDocketClerk1();
-      goToCase(docketNumber);
-      updateCaseStatus(CASE_STATUS_TYPES.generalDocketReadyForTrial);
-
       markCaseQcComplete(docketNumber, trialSessionId);
       scheduleCaseForTrialSession(docketNumber, trialSessionId);
 
@@ -208,14 +205,11 @@ describe('trials session working copies filtering', () => {
       trialLocation: closedDismissedTrialLocation,
     }).then(({ trialSessionId }) => {
       createAndServePaperPetition({
+        caseStatus: CASE_STATUS_TYPES.generalDocketReadyForTrial,
         includeApwDocument: false,
         procedureType: sessionType,
         trialLocation: closedDismissedTrialLocation,
       }).then(({ docketNumber }) => {
-        loginAsDocketClerk1();
-        goToCase(docketNumber);
-        updateCaseStatus(CASE_STATUS_TYPES.generalDocketReadyForTrial);
-
         markCaseQcComplete(docketNumber, trialSessionId);
         scheduleCaseForTrialSession(docketNumber, trialSessionId);
 

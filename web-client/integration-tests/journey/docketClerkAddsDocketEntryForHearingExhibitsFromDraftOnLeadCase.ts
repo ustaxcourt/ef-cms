@@ -2,12 +2,23 @@ import { FORMATS } from '@shared/business/utilities/DateHandler';
 import { formattedCaseDetail } from '../../src/presenter/computeds/formattedCaseDetail';
 import { runCompute } from '@web-client/presenter/test.cerebral';
 import { withAppContextDecorator } from '../../src/withAppContext';
+import type { setupTest } from '../helpers';
 
-export const docketClerkAddsDocketEntryForHearingExhibitsFromDraftOnLeadCase = (
-  cerebralTest,
-  { draftOrderIndex, getDocketNumbersToUncheck, getLeadCaseDocketNumber },
-) => {
-  return it('Docket Clerk adds a docket entry for a notice from the given draft', async () => {
+type HearingExhibitOptions = {
+  draftOrderIndex: number;
+  getDocketNumbersToUncheck: () => string[];
+  getLeadCaseDocketNumber: () => string;
+};
+
+export const docketClerkAddsDocketEntryForHearingExhibitsFromDraftOnLeadCaseOperation =
+  async (
+    cerebralTest: ReturnType<typeof setupTest>,
+    {
+      draftOrderIndex,
+      getDocketNumbersToUncheck,
+      getLeadCaseDocketNumber,
+    }: HearingExhibitOptions,
+  ): Promise<void> => {
     const caseDetailFormatted = runCompute(
       withAppContextDecorator(formattedCaseDetail),
       {
@@ -66,5 +77,16 @@ export const docketClerkAddsDocketEntryForHearingExhibitsFromDraftOnLeadCase = (
     await cerebralTest.runSequence('submitCourtIssuedDocketEntrySequence');
 
     expect(cerebralTest.getState('validationErrors')).toEqual({});
+  };
+
+export const docketClerkAddsDocketEntryForHearingExhibitsFromDraftOnLeadCase = (
+  cerebralTest: ReturnType<typeof setupTest>,
+  options: HearingExhibitOptions,
+): void => {
+  it('Docket Clerk adds a docket entry for a notice from the given draft', async () => {
+    await docketClerkAddsDocketEntryForHearingExhibitsFromDraftOnLeadCaseOperation(
+      cerebralTest,
+      options,
+    );
   });
 };

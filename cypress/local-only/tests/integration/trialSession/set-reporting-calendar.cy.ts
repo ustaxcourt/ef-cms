@@ -17,7 +17,7 @@ import {
   calculateISODate,
   formatDateString,
 } from '@shared/business/utilities/DateHandler';
-import { createAndServePaperPetition } from '../../../../helpers/fileAPetition/create-and-serve-paper-petition';
+import { createTestPaperCase } from '../../../../helpers/fileAPetition/create-test-paper-case';
 import { externalUserCreatesElectronicCase } from '../../../../helpers/fileAPetition/petitioner-creates-electronic-case';
 import { goToCase } from '../../../../helpers/caseDetail/go-to-case';
 import { scheduleTrialSession } from '../../../../helpers/trialSession/schedule-trial-session';
@@ -154,7 +154,7 @@ describe('Set Reporting Calendar', { scrollBehavior: 'center' }, () => {
   });
 
   it('should prompt for the paper service documents when the calendar is set with a case that has a paper service party', () => {
-    createAndServePaperPetition().then(({ docketNumber }) => {
+    createTestPaperCase().then(({ docketNumber }) => {
       createReportingTrialSessionWithQcCompleteCase(loginAsPetitionsClerk, {
         docketNumber,
       }).then(trialSessionId => {

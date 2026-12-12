@@ -91,7 +91,10 @@ describe('Docket clerk changes a document type to "Exhibit in Support" during Do
         'exist',
       );
 
-      cy.get('#document-filter-by').select('Exhibits');
+      cy.get('[data-testid="docket-record-filter"]')
+        .filter(':visible')
+        .first()
+        .select('Exhibits');
       cy.get('[data-testid="document-viewer-link-EXS"]').should('exist');
     });
   });

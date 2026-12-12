@@ -1,8 +1,13 @@
 import { FileUploadProgressType } from '@shared/business/entities/EntityConstants';
+import * as DateHandler from '@shared/business/utilities/DateHandler';
 import { runAction } from '@web-client/presenter/test.cerebral';
 import { setProgressForFileUploadAction } from './setProgressForFileUploadAction';
 
 describe('setProgressForFileUploadAction', () => {
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
   it('should return files and progress functions for each file passed in and update', async () => {
     const results = await runAction(setProgressForFileUploadAction, {
       props: {
@@ -54,6 +59,7 @@ describe('setProgressForFileUploadAction', () => {
   });
 
   it('should update uploadProgress and percentComplete as files are uploading', async () => {
+    jest.spyOn(DateHandler, 'formatNow').mockReturnValue('0');
     const results = await runAction(setProgressForFileUploadAction, {
       props: {
         files: {

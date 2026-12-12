@@ -3,15 +3,11 @@ import {
   SESSION_STATUS_TYPES,
   SESSION_TYPES,
 } from '../../../../../shared/src/business/entities/EntityConstants';
-import { createAndServePaperPetition } from '../../../../helpers/fileAPetition/create-and-serve-paper-petition';
-import { createTrialSession } from '../../../../helpers/trialSession/create-trial-session';
+import { createTestTrialSession as createTrialSession } from '../../../../helpers/trialSession/create-test-trial-session';
+import { loginAsPetitionsClerk1 } from '../../../../helpers/authentication/login-as-helpers';
 import { goToCase } from '../../../../helpers/caseDetail/go-to-case';
-import {
-  loginAsDocketClerk1,
-  loginAsPetitionsClerk1,
-} from '../../../../helpers/authentication/login-as-helpers';
 import { selectTypeaheadInput } from '../../../../helpers/components/typeAhead/select-typeahead-input';
-import { updateCaseStatus } from '../../../../helpers/caseDetail/caseInformation/update-case-status';
+import { createAndServePaperPetition } from '../../../../helpers/fileAPetition/create-and-serve-paper-petition';
 
 describe('trial sessions filtering', () => {
   it('should filter trial sessions', () => {
@@ -23,6 +19,9 @@ describe('trial sessions filtering', () => {
     const proceedingType = 'In Person';
 
     loginAsPetitionsClerk1();
+    cy.intercept('GET', 'http://localhost:4000/trial-sessions').as(
+      'getTrialSessions',
+    );
     // create a trial session
     createTrialSession({
       endDate,
@@ -32,6 +31,14 @@ describe('trial sessions filtering', () => {
       startDate,
       trialLocation,
     }).then(({ trialSessionId }) => {
+      cy.wait('@getTrialSessions').then(({ response }) => {
+        expect(response?.body).to.be.an('array');
+        const trialSessionIds = response?.body?.map(
+          (session: { trialSessionId: string }) => session.trialSessionId,
+        );
+        expect(trialSessionIds).to.include(trialSessionId);
+      });
+
       // see that that trial session shows in new trial session tab
       cy.get('[data-testid="trial-session-link"]').click();
       setTrialSessionFilters({
@@ -47,17 +54,11 @@ describe('trial sessions filtering', () => {
         'exist',
       );
 
-      // create a case
       createAndServePaperPetition({
+        caseStatus: CASE_STATUS_TYPES.generalDocketReadyForTrial,
         procedureType: sessionType,
         trialLocation,
-        includeApwDocument: false,
       }).then(({ docketNumber }) => {
-        // set case as ready for trial
-        loginAsDocketClerk1();
-        goToCase(docketNumber);
-        updateCaseStatus(CASE_STATUS_TYPES.generalDocketReadyForTrial);
-
         // mark trial session cases as QC'd
         loginAsPetitionsClerk1();
         cy.get('[data-testid="trial-session-link"]').click();

@@ -28,10 +28,28 @@ import {
   toggleFeatureFlag,
 } from './cypress/helpers/cypressTasks/postgres/featureFlagsCypress';
 import { assertCorrectNetworkData } from './cypress/helpers/cypressTasks/network/assertCorrectNetworkData';
+import { createCypressElectronicCase } from './cypress/helpers/cypressTasks/postgres/electronicCaseFixtures';
+import type { CypressElectronicCaseOptions } from './cypress/helpers/cypressTasks/postgres/electronicCaseFixtures';
+import { createCypressTestCaseGroup } from './cypress/helpers/cypressTasks/postgres/testCaseFixtures';
+import type { CypressTestCaseGroupOptions } from './cypress/helpers/cypressTasks/postgres/testCaseFixtures';
+import { createCypressTestMessageSortingFixture } from './cypress/helpers/cypressTasks/postgres/messageFixtures';
+import {
+  cloneCypressTestDocketEntriesToCaseGroup,
+  createCypressTestMotionResponseCase,
+} from './cypress/helpers/cypressTasks/postgres/caseDocumentFixtures';
 import {
   deleteCasesByDocketNumbers,
   insertCasesWithStatusHistory,
 } from './cypress/helpers/cypressTasks/postgres/caseStatusHistoryCypress';
+import {
+  deleteTestUsers,
+  insertTestDocketClerks,
+} from './cypress/helpers/cypressTasks/postgres/testUsersCypress';
+import {
+  createTestTrialSession,
+  updateTestTrialSessionStartDate,
+} from './cypress/helpers/cypressTasks/postgres/trialSessionCypress';
+import type { CypressTestTrialSessionOptions } from './cypress/helpers/cypressTasks/postgres/trialSessionCypress';
 
 export default defineConfig({
   chromeWebSecurity: true,
@@ -52,6 +70,9 @@ export default defineConfig({
         },
         deleteCasesByDocketNumbers({ docketNumbers }) {
           return deleteCasesByDocketNumbers({ docketNumbers });
+        },
+        deleteTestUsers({ userIds }: { userIds: string[] }) {
+          return deleteTestUsers({ userIds });
         },
         deleteAllFilesInFolder(dir) {
           return deleteAllFilesInFolder(dir);
@@ -79,6 +100,24 @@ export default defineConfig({
           accountStatus: string;
         }) {
           return changeUserAccountStatus({ email, accountStatus });
+        },
+        createCypressTestCaseGroup(args: CypressTestCaseGroupOptions) {
+          return createCypressTestCaseGroup(args);
+        },
+        createCypressElectronicCase(args: CypressElectronicCaseOptions) {
+          return createCypressElectronicCase(args);
+        },
+        createCypressTestMessageSortingFixture() {
+          return createCypressTestMessageSortingFixture();
+        },
+        cloneCypressTestDocketEntriesToCaseGroup(args) {
+          return cloneCypressTestDocketEntriesToCaseGroup(args);
+        },
+        createCypressTestMotionResponseCase(args) {
+          return createCypressTestMotionResponseCase(args);
+        },
+        createTestTrialSession(args: CypressTestTrialSessionOptions) {
+          return createTestTrialSession(args);
         },
         getDocketEntryIdsByDocketNumberAndEventCode({
           docketNumber,
@@ -110,6 +149,9 @@ export default defineConfig({
         insertCasesWithStatusHistory({ cases }) {
           return insertCasesWithStatusHistory({ cases });
         },
+        insertTestDocketClerks({ users }) {
+          return insertTestDocketClerks({ users });
+        },
         parsePdf({ filePath }) {
           return parsePdf({ filePath });
         },
@@ -125,6 +167,13 @@ export default defineConfig({
         },
         toggleFeatureFlag(args) {
           return toggleFeatureFlag(args);
+        },
+        updateTestTrialSessionStartDate(args: {
+          docketNumber?: string;
+          startDate: string;
+          trialSessionId: string;
+        }) {
+          return updateTestTrialSessionStartDate(args);
         },
         unzipFile({ fileName }) {
           return unzipFile({ fileName });

@@ -2,6 +2,7 @@ import {
   loginAsDocketClerk,
   loginAsPetitioner,
   loginAsClerkOfCourt,
+  loginAsPetitionsClerk1,
   loginAsTrialClerk,
   loginAsCaseServicesSupervisor,
 } from 'cypress/helpers/authentication/login-as-helpers';
@@ -15,6 +16,7 @@ import {
   FORMATS,
 } from '@shared/business/utilities/DateHandler';
 import { goToCase } from 'cypress/helpers/caseDetail/go-to-case';
+import { createTestTrialSession as createTrialSession } from 'cypress/helpers/trialSession/create-test-trial-session';
 
 describe('Edit Remote Status', () => {
   describe('As a Docket Clerk', () => {
@@ -175,39 +177,47 @@ describe('Edit Remote Status', () => {
     });
 
     it('should allow editing remote status on a scheduled case', () => {
-      createAndServePaperPetition().then(({ docketNumber }) => {
-        loginAsDocketClerk();
-        goToCase(docketNumber);
+      loginAsPetitionsClerk1();
+      createTrialSession({ trialLocation: 'Birmingham, Alabama' }).then(
+        ({ trialSessionId }) => {
+          createAndServePaperPetition().then(({ docketNumber }) => {
+            loginAsDocketClerk();
+            goToCase(docketNumber);
 
-        cy.get('[data-testid="tab-case-information"]').click();
-        cy.get('[data-testid="add-to-trial-session-btn"]').click();
-        cy.get('[data-testid="trial-session-select"]').select(
-          'Birmingham, Alabama 11/02/19 (S)',
-        );
-        cy.get('[data-testid="modal-button-confirm"]').click();
+            cy.get('[data-testid="tab-case-information"]').click();
+            cy.get('[data-testid="add-to-trial-session-btn"]').click();
+            cy.get('[data-testid="all-locations-option"]').click();
+            cy.get('[data-testid="trial-session-select"]').select(
+              trialSessionId,
+            );
+            cy.get('[data-testid="modal-button-confirm"]').click();
 
-        getCaseDetailTab('case-information').click();
+            getCaseDetailTab('case-information').click();
 
-        cy.contains('h3', 'Trial - Scheduled').should('exist');
+            cy.contains('h3', 'Trial - Scheduled').should('exist');
 
-        cy.get('[data-testid="edit-remote-status"]').should('exist');
-        cy.get('[data-testid="edit-remote-status"]').click();
+            cy.get('[data-testid="edit-remote-status"]').should('exist');
+            cy.get('[data-testid="edit-remote-status"]').click();
 
-        cy.get('.modal-header').should('contain', 'Edit Remote Status');
+            cy.get('.modal-header').should('contain', 'Edit Remote Status');
 
-        const dateString = formatNow(FORMATS.MMDDYYYY);
-        cy.get('#remote-trial-granted-date-picker').type(dateString);
+            const dateString = formatNow(FORMATS.MMDDYYYY);
+            cy.get('#remote-trial-granted-date-picker').type(dateString);
 
-        cy.get('.modal-button-confirm').click();
+            cy.get('.modal-button-confirm').click();
 
-        cy.get('.usa-alert--success').should(
-          'contain',
-          'Successfully updated motion to proceed remotely date',
-        );
+            cy.get('.usa-alert--success').should(
+              'contain',
+              'Successfully updated motion to proceed remotely date',
+            );
 
-        cy.contains('Motion to proceed remotely granted date').should('exist');
-        cy.contains(dateString).should('exist');
-      });
+            cy.contains('Motion to proceed remotely granted date').should(
+              'exist',
+            );
+            cy.contains(dateString).should('exist');
+          });
+        },
+      );
     });
   });
 

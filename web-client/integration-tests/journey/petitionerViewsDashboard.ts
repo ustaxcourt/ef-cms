@@ -10,8 +10,5 @@ export const petitionerViewsDashboard = cerebralTest => {
       'DashboardExternalUser',
     );
     expect(cerebralTest.getState('openCases').length).toBeGreaterThan(0);
-    cerebralTest.docketNumber = cerebralTest.getState(
-      'openCases.0.docketNumber',
-    );
   });
 };

@@ -15,6 +15,24 @@ export function petitionerFilesAndDocketClerkCompletesDocumentQc({
   documentType: string;
   primaryFilerName: string;
 }): void {
+  petitionerFilesDocumentForDocketClerkQc({
+    docketNumber,
+    documentType,
+    primaryFilerName,
+  });
+  cy.get('[data-testid="save-and-finish-document-qc"]').click();
+  cy.get('[data-testid="loading-overlay"]').should('not.exist');
+}
+
+export function petitionerFilesDocumentForDocketClerkQc({
+  docketNumber,
+  documentType,
+  primaryFilerName,
+}: {
+  docketNumber: string;
+  documentType: string;
+  primaryFilerName: string;
+}): Cypress.Chainable<JQuery<HTMLElement>> {
   loginAsPetitioner();
   externalUserSearchesDocketNumber(docketNumber);
   cy.get('[data-testid="button-file-document"]').click();
@@ -40,6 +58,6 @@ export function petitionerFilesAndDocketClerkCompletesDocumentQc({
   cy.get(`[data-testid=work-item-${docketNumber}]`)
     .find(`[data-testid=work-item-document-link-${docketNumber}]`)
     .click();
-  cy.get('[data-testid="save-and-finish-document-qc"]').click();
-  cy.get('[data-testid="loading-overlay"]').should('not.exist');
+
+  return cy.get('button#save-and-add-supporting');
 }

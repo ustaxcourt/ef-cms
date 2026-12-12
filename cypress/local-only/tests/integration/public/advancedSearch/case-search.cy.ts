@@ -1,14 +1,9 @@
 import { faker } from '@faker-js/faker';
-import { loginAsDocketClerk1 } from 'cypress/helpers/authentication/login-as-helpers';
-import { goToCase } from 'cypress/helpers/caseDetail/go-to-case';
-import {
-  createAndServePaperPetition,
-  createAndServePaperPetitionMyselfAndSpouse,
-} from 'cypress/helpers/fileAPetition/create-and-serve-paper-petition';
+import { CASE_STATUS_TYPES } from '@shared/business/entities/EntityConstants';
+import { createAndServeConsolidatedGroup } from 'cypress/helpers/fileAPetition/create-consolidated-case-group';
 import { assertExists, retry } from 'cypress/helpers/retry';
 import { navigateToDashboard } from 'cypress/local-only/support/pages/maintenance';
 import { searchForCaseByDocketNumber } from 'cypress/local-only/support/pages/public/advanced-search';
-import { logout } from '../../../../../helpers/authentication/logout';
 
 // 103 cases -> 2 pages (100 on page 1, 3 on page 2).
 const TOTAL_PAGINATION_CASES = 103;
@@ -41,48 +36,46 @@ describe('Case Search', () => {
 
     it('should show order search results by [petitioner name, secondary contact name, case caption] when searching', () => {
       const nameToSearchFor = `${faker.person.firstName()} ${faker.person.lastName()}`;
-      createAndServePaperPetition({ name: nameToSearchFor }).then(
-        ({ docketNumber: primaryContactDocketNumber }) => {
-          createAndServePaperPetitionMyselfAndSpouse({
-            secondaryContactName: nameToSearchFor,
-          }).then(({ docketNumber: secondaryContactDocketNumber }) => {
-            createAndServePaperPetition().then(
-              ({ docketNumber: caseCaptionDocketNumber }) => {
-                const updatedCaseCaption = `${nameToSearchFor}, name on caseCaption, third-best match, Petitioner`;
-                loginAsDocketClerk1();
-                goToCase(caseCaptionDocketNumber);
-                cy.get('[data-testid=tab-case-information]').click();
-                cy.get('[data-testid=menu-edit-case-context-button]').click();
-                cy.get('[data-testid=edit-case-caption-textarea]').clear();
-                cy.get('[data-testid=edit-case-caption-textarea]').type(
-                  updatedCaseCaption,
-                );
-                cy.get('[data-testid="modal-button-confirm"]').click();
-                cy.get('[data-testid="success-alert"]').should('be.visible');
+      createAndServeConsolidatedGroup({
+        navigateToCase: false,
+        caseStatus: CASE_STATUS_TYPES.generalDocket,
+        numberOfMemberCases: 0,
+        petitionerName: nameToSearchFor,
+      }).then(({ leadDocketNumber: primaryContactDocketNumber }) => {
+        createAndServeConsolidatedGroup({
+          navigateToCase: false,
+          additionalPetitionerNames: [nameToSearchFor],
+          caseStatus: CASE_STATUS_TYPES.generalDocket,
+          numberOfMemberCases: 0,
+          petitionerName: `Secondary contact ${nameToSearchFor}`,
+        }).then(({ leadDocketNumber: secondaryContactDocketNumber }) => {
+          const updatedCaseCaption = `${nameToSearchFor}, name on caseCaption, third-best match, Petitioner`;
+          createAndServeConsolidatedGroup({
+            navigateToCase: false,
+            caseStatus: CASE_STATUS_TYPES.generalDocket,
+            caseCaptions: [updatedCaseCaption],
+            numberOfMemberCases: 0,
+            petitionerName: `Caption match ${nameToSearchFor}`,
+          }).then(({ leadDocketNumber: caseCaptionDocketNumber }) => {
+            cy.visit('/');
+            cy.get('[data-testid=petitioner-name]').type(nameToSearchFor);
+            cy.get('[data-testid=submit-case-search-by-name-button]').click();
 
-                cy.visit('/');
-                cy.get('[data-testid=petitioner-name]').type(nameToSearchFor);
-                cy.get(
-                  '[data-testid=submit-case-search-by-name-button]',
-                ).click();
-
-                cy.get(
-                  //7355: Primary contact Name is most important
-                  `[data-testid=advanced-case-search-result-${primaryContactDocketNumber}]`,
-                ).find(`[data-testid=advanced-case-search-result-order-${0}]`);
-                cy.get(
-                  //7355: Secondary contact name is second most important
-                  `[data-testid=advanced-case-search-result-${secondaryContactDocketNumber}]`,
-                ).find(`[data-testid=advanced-case-search-result-order-${1}]`);
-                cy.get(
-                  //7355: Case caption is third most important
-                  `[data-testid=advanced-case-search-result-${caseCaptionDocketNumber}]`,
-                ).find(`[data-testid=advanced-case-search-result-order-${2}]`);
-              },
-            );
+            cy.get(
+              //7355: Primary contact Name is most important
+              `[data-testid=advanced-case-search-result-${primaryContactDocketNumber}]`,
+            ).find(`[data-testid=advanced-case-search-result-order-${0}]`);
+            cy.get(
+              //7355: Secondary contact name is second most important
+              `[data-testid=advanced-case-search-result-${secondaryContactDocketNumber}]`,
+            ).find(`[data-testid=advanced-case-search-result-order-${1}]`);
+            cy.get(
+              //7355: Case caption is third most important
+              `[data-testid=advanced-case-search-result-${caseCaptionDocketNumber}]`,
+            ).find(`[data-testid=advanced-case-search-result-order-${2}]`);
           });
-        },
-      );
+        });
+      });
     });
 
     it('should show whole first name and last name matches for petitioner name and secondary contact', () => {
@@ -91,11 +84,13 @@ describe('Case Search', () => {
       const secondaryLastName = faker.person.lastName();
       const secondaryName = `Terrance ${secondaryLastName}`;
 
-      createAndServePaperPetitionMyselfAndSpouse({
-        secondaryContactName: secondaryName,
-        primaryContactName: primaryName,
-      }).then(({ docketNumber }) => {
-        logout();
+      createAndServeConsolidatedGroup({
+        navigateToCase: false,
+        additionalPetitionerNames: [secondaryName],
+        caseStatus: CASE_STATUS_TYPES.generalDocket,
+        numberOfMemberCases: 0,
+        petitionerName: primaryName,
+      }).then(({ leadDocketNumber: docketNumber }) => {
         cy.visit('/');
         retry(() => {
           cy.get('[data-testid=petitioner-name]').clear();

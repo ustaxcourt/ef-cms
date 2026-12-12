@@ -7,7 +7,7 @@ describe('Start a case as a practitioner', () => {
     loginAsPrivatePractitioner('privatePractitioner@example.com');
 
     getCaseList().then(cases => {
-      externalUserCreatesElectronicCase();
+      externalUserCreatesElectronicCase({ useUI: true });
       getCaseList().should('exist');
       getCaseList().should('have.length', cases.length + 1);
     });

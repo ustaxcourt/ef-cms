@@ -36,29 +36,31 @@ export function createConsolidatedGroupWithOneMember(): Cypress.Chainable<Consol
   const leadPetitionerName = faker.person.firstName();
   const memberPetitionerName = faker.person.firstName();
 
-  return createAndServePaperPetition({ name: leadPetitionerName }).then(
-    ({ docketNumber: leadDocketNumber }) => {
+  return createAndServePaperPetition({
+    petitionerEmail: null,
+    name: leadPetitionerName,
+  }).then(({ docketNumber: leadDocketNumber }) => {
+    loginAsDocketClerk1();
+    goToCase(leadDocketNumber);
+    updateCaseStatus(CASE_STATUS_TYPES.generalDocketReadyForTrial);
+
+    return createAndServePaperPetition({
+      petitionerEmail: null,
+      name: memberPetitionerName,
+    }).then(({ docketNumber: memberDocketNumber }) => {
       loginAsDocketClerk1();
-      goToCase(leadDocketNumber);
+      goToCase(memberDocketNumber);
       updateCaseStatus(CASE_STATUS_TYPES.generalDocketReadyForTrial);
+      addCaseToGroup(leadDocketNumber);
 
-      return createAndServePaperPetition({ name: memberPetitionerName }).then(
-        ({ docketNumber: memberDocketNumber }) => {
-          loginAsDocketClerk1();
-          goToCase(memberDocketNumber);
-          updateCaseStatus(CASE_STATUS_TYPES.generalDocketReadyForTrial);
-          addCaseToGroup(leadDocketNumber);
-
-          return cy.wrap({
-            leadDocketNumber,
-            leadPetitionerName,
-            memberDocketNumber,
-            memberPetitionerName,
-          });
-        },
-      );
-    },
-  );
+      return cy.wrap({
+        leadDocketNumber,
+        leadPetitionerName,
+        memberDocketNumber,
+        memberPetitionerName,
+      });
+    });
+  });
 }
 
 export function associatePrivatePractitionerOnCase(

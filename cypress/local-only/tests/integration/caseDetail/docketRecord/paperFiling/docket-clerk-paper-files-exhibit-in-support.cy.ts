@@ -82,7 +82,10 @@ describe('Docket clerk paper-files an Exhibit in Support (EXS)', () => {
         .should('contain', '(Attachment(s))')
         .and('contain', '(C/S');
 
-      cy.get('#document-filter-by').select('Exhibits');
+      cy.get('[data-testid="docket-record-filter"]')
+        .filter(':visible')
+        .first()
+        .select('Exhibits');
       cy.get('[data-testid="document-viewer-link-EXS"]').should('exist');
     });
   });

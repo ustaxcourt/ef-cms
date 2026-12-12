@@ -10,113 +10,146 @@ import { selectTypeaheadInput } from '../../../../../helpers/components/typeAhea
 import { createAndServeConsolidatedGroup } from '../../../../../helpers/fileAPetition/create-consolidated-case-group';
 import { externalUserSearchesDocketNumber } from '../../../../../helpers/advancedSearch/external-user-searches-docket-number';
 import { CASE_STATUS_TYPES } from '@shared/business/entities/EntityConstants';
-import { updateCaseStatus } from 'cypress/helpers/caseDetail/caseInformation/update-case-status';
 import { formatNow, FORMATS } from '@shared/business/utilities/DateHandler';
-
-// Each describe block relies on the previous one having been run
+import type { CypressTestCaseGroup } from '../../../../../helpers/cypressTasks/postgres/testCaseFixtures';
 
 describe('Multidocket QC Process and Edit Docket Entry', () => {
-  let consolidatedGroupInfo: {
-    leadDocketNumber: string;
-    memberDocketNumbers: string[];
+  let consolidatedGroupInfo: CypressTestCaseGroup;
+  let sourceGroupInfo: CypressTestCaseGroup;
+
+  const createQcDocuments = (): Cypress.Chainable<JQuery<HTMLElement>> => {
+    loginAsPrivatePractitioner('privatePractitioner1@example.com');
+    externalUserSearchesDocketNumber(consolidatedGroupInfo.leadDocketNumber);
+
+    cy.get('[data-testid="request-represent-a-party-button"]').click();
+
+    selectTypeaheadInput(
+      'case-association-document-type-search',
+      'Entry of Appearance',
+    );
+
+    cy.get('[data-testid^="filer-"]').first().click();
+
+    cy.get('[data-testid="auto-generation"]').should('exist');
+    cy.get('[data-testid="request-access-submit-document"]').click();
+
+    cy.get('[data-testid="entry-of-appearance-pdf-preview"]').should('exist');
+    cy.get('[data-testid="submit-represent-a-party-button"]').click();
+
+    cy.get('[data-testid="success-alert"]').should('exist');
+
+    cy.get('[data-testid="button-file-document"]').click();
+    cy.get('[data-testid="ready-to-file"]').click();
+
+    selectTypeaheadInput(
+      'complete-doc-document-type-search',
+      'Administrative Record',
+    );
+
+    cy.get('[data-testid="submit-document"]').click();
+
+    attachFile({
+      filePath: 'sample.pdf',
+      selector: '[data-testid="primary-document"]',
+      selectorToAwaitOnSuccess: '[data-testid^="upload-file-success"]',
+    });
+
+    cy.get('[data-testid="party-irs-practitioner-label"]').click();
+
+    cy.get('[data-testid="file-document-submit-document"]').click();
+
+    cy.get('[data-testid="redaction-acknowledgement-label"]').click();
+    cy.get('[data-testid="file-document-review-submit-document"]').click();
+    cy.get('[data-testid="success-alert"]').should('exist');
+
+    cy.get('[data-testid="button-file-document"]').click();
+    cy.get('[data-testid="ready-to-file"]').click();
+
+    selectTypeaheadInput(
+      'complete-doc-document-type-search',
+      'Simultaneous Answering Brief',
+    );
+
+    cy.get('[data-testid="submit-document"]').click();
+
+    attachFile({
+      filePath: 'sample.pdf',
+      selector: '[data-testid="primary-document"]',
+      selectorToAwaitOnSuccess: '[data-testid^="upload-file-success"]',
+    });
+
+    cy.get('[data-testid="party-irs-practitioner-label"]').click();
+
+    cy.get('[data-testid="file-document-submit-document"]').click();
+
+    cy.get('[data-testid="redaction-acknowledgement-label"]').click();
+    cy.get('[data-testid="file-document-review-submit-document"]').click();
+    return cy.get('[data-testid="success-alert"]').should('exist');
   };
 
-  before(() => {
-    createAndServeConsolidatedGroup({
+  const completeQcOnLeadCase = (
+    documentTitle: string,
+  ): Cypress.Chainable<JQuery<HTMLElement>> => {
+    loginAsCaseServicesSupervisor('caseServicesSupervisor1@example.com');
+    cy.visit('/document-qc/section/inbox/selectedSection?section=docket');
+    cy.get(
+      `[data-testid="work-item-document-link-${consolidatedGroupInfo.leadDocketNumber}"]`,
+    )
+      .contains(documentTitle)
+      .click();
+    cy.get('[data-testid="additional-info-primary-document-form"]').type(
+      'QC completed in test setup',
+    );
+    cy.get('#save-and-finish').click();
+    return cy
+      .get('[data-testid="success-alert"]')
+      .should('contain', 'QC Completed');
+  };
+
+  const createFreshGroupWithQcDocuments = (): Cypress.Chainable<null> => {
+    return createAndServeConsolidatedGroup({
+      navigateToCase: false,
       numberOfMemberCases: 1,
       leadCaseJudge: 'Colvin',
-      memberCaseJudge: 'Colvin',
+      memberCaseJudge: 'Ashford',
       caseStatus: CASE_STATUS_TYPES.submitted,
     }).then(groupInfo => {
       consolidatedGroupInfo = groupInfo;
-      cy.wrap(consolidatedGroupInfo).as('CONSOLIDATED_GROUP_INFO');
-
-      loginAsDocketClerk1();
-      goToCase(consolidatedGroupInfo.memberDocketNumbers[0]);
-      updateCaseStatus(CASE_STATUS_TYPES.submitted, 'Ashford');
-
-      loginAsPrivatePractitioner('privatePractitioner1@example.com');
-      externalUserSearchesDocketNumber(consolidatedGroupInfo.leadDocketNumber);
-
-      cy.get('[data-testid="request-represent-a-party-button"]').click();
-
-      selectTypeaheadInput(
-        'case-association-document-type-search',
-        'Entry of Appearance',
-      );
-
-      cy.get('[data-testid^="filer-"]').first().click();
-
-      cy.get('[data-testid="auto-generation"]').should('exist');
-      cy.get('[data-testid="request-access-submit-document"]').click();
-
-      cy.get('[data-testid="entry-of-appearance-pdf-preview"]').should('exist');
-      cy.get('[data-testid="submit-represent-a-party-button"]').click();
-
-      cy.get('[data-testid="success-alert"]').should('exist');
-
-      cy.get('[data-testid="button-file-document"]').click();
-      cy.get('[data-testid="ready-to-file"]').click();
-
-      selectTypeaheadInput(
-        'complete-doc-document-type-search',
-        'Administrative Record',
-      );
-
-      cy.get('[data-testid="submit-document"]').click();
-
-      attachFile({
-        filePath: 'sample.pdf',
-        selector: '[data-testid="primary-document"]',
-        selectorToAwaitOnSuccess: '[data-testid^="upload-file-success"]',
+      return cy.task<null>('cloneCypressTestDocketEntriesToCaseGroup', {
+        sourceGroup: sourceGroupInfo,
+        targetGroup: groupInfo,
       });
+    });
+  };
 
-      cy.get('[data-testid="party-irs-practitioner-label"]').click();
+  before(() => {
+    return createAndServeConsolidatedGroup({
+      navigateToCase: false,
+      numberOfMemberCases: 1,
+      leadCaseJudge: 'Colvin',
+      memberCaseJudge: 'Ashford',
+      caseStatus: CASE_STATUS_TYPES.submitted,
+    }).then(groupInfo => {
+      sourceGroupInfo = groupInfo;
+      consolidatedGroupInfo = groupInfo;
+      return createQcDocuments();
+    });
+  });
 
-      cy.get('[data-testid="file-document-submit-document"]').click();
+  it('should create docket entries on all cases in the consolidated group', () => {
+    loginAsDocketClerk1();
 
-      cy.get('[data-testid="redaction-acknowledgement-label"]').click();
-      cy.get('[data-testid="file-document-review-submit-document"]').click();
-      cy.get('[data-testid="success-alert"]').should('exist');
+    goToCase(sourceGroupInfo.leadDocketNumber);
+    cy.get('[data-testid="document-viewer-link-ADMR"]').should('exist');
 
-      cy.get('[data-testid="button-file-document"]').click();
-      cy.get('[data-testid="ready-to-file"]').click();
-
-      selectTypeaheadInput(
-        'complete-doc-document-type-search',
-        'Simultaneous Answering Brief',
-      );
-
-      cy.get('[data-testid="submit-document"]').click();
-
-      attachFile({
-        filePath: 'sample.pdf',
-        selector: '[data-testid="primary-document"]',
-        selectorToAwaitOnSuccess: '[data-testid^="upload-file-success"]',
-      });
-
-      cy.get('[data-testid="party-irs-practitioner-label"]').click();
-
-      cy.get('[data-testid="file-document-submit-document"]').click();
-
-      cy.get('[data-testid="redaction-acknowledgement-label"]').click();
-      cy.get('[data-testid="file-document-review-submit-document"]').click();
-      cy.get('[data-testid="success-alert"]').should('exist');
+    sourceGroupInfo.memberDocketNumbers.forEach(memberDocketNumber => {
+      goToCase(memberDocketNumber);
+      cy.get('[data-testid="document-viewer-link-ADMR"]').should('exist');
     });
   });
 
   describe('QC Process', () => {
-    it('should create docket entries on all cases in the consolidated group', () => {
-      loginAsDocketClerk1();
-
-      goToCase(consolidatedGroupInfo.leadDocketNumber);
-      cy.get('[data-testid="document-viewer-link-ADMR"]').should('exist');
-
-      consolidatedGroupInfo.memberDocketNumbers.forEach(memberDocketNumber => {
-        goToCase(memberDocketNumber);
-        cy.get('[data-testid="document-viewer-link-ADMR"]').should('exist');
-      });
-    });
+    beforeEach(() => createFreshGroupWithQcDocuments());
 
     it('should display only one QC work item with lead case icon stacked on top of member case icons', () => {
       loginAsCaseServicesSupervisor('caseServicesSupervisor1@example.com');
@@ -263,6 +296,12 @@ describe('Multidocket QC Process and Edit Docket Entry', () => {
   });
 
   describe('Edit Docket Entry Process', () => {
+    beforeEach(() => {
+      return createFreshGroupWithQcDocuments().then(() =>
+        completeQcOnLeadCase('Administrative Record'),
+      );
+    });
+
     describe('Lead Case', () => {
       it('should allow editing a multidocketed docket entry in the lead case and display help text', () => {
         loginAsDocketClerk1();
@@ -316,7 +355,7 @@ describe('Multidocket QC Process and Edit Docket Entry', () => {
         loginAsDocketClerk1();
         goToCase(consolidatedGroupInfo.memberDocketNumbers[0]);
 
-        cy.get('[data-testid="edit-RPT"]').click();
+        cy.get('[data-testid="edit-ADMR"]').click();
 
         cy.get('[data-testid="alert-info-edit-docket-entry"]').should('exist');
         cy.get('[data-testid="alert-info-edit-docket-entry"]').should(
@@ -339,21 +378,21 @@ describe('Multidocket QC Process and Edit Docket Entry', () => {
         loginAsDocketClerk1();
         goToCase(consolidatedGroupInfo.memberDocketNumbers[0]);
 
-        cy.get('[data-testid="edit-RPT"]').click();
+        cy.get('[data-testid="edit-ADMR"]').click();
 
         cy.get('#document-type').click();
-        cy.get('#document-type').type('Administrative Record{enter}');
+        cy.get('#document-type').type('Status Report{enter}');
 
         cy.get('[data-testid="save-edit-docket-entry-meta"]').click();
         cy.get('[data-testid="success-alert"]').should('exist');
 
         goToCase(consolidatedGroupInfo.leadDocketNumber);
-        cy.get('[data-testid="document-viewer-link-ADMR"]').should('exist');
+        cy.get('[data-testid="document-viewer-link-RPT"]').should('exist');
 
         consolidatedGroupInfo.memberDocketNumbers.forEach(
           memberDocketNumber => {
             goToCase(memberDocketNumber);
-            cy.get('[data-testid="document-viewer-link-ADMR"]').should('exist');
+            cy.get('[data-testid="document-viewer-link-RPT"]').should('exist');
           },
         );
       });
@@ -430,6 +469,12 @@ describe('Multidocket QC Process and Edit Docket Entry', () => {
   });
 
   describe('Serve Process', () => {
+    beforeEach(() => {
+      return createFreshGroupWithQcDocuments()
+        .then(() => completeQcOnLeadCase('Administrative Record'))
+        .then(() => completeQcOnLeadCase('Simultaneous Answering Brief'));
+    });
+
     it('should have SIAB filed on all cases in the consolidated group but not yet served', () => {
       loginAsDocketClerk1();
 
@@ -493,89 +538,104 @@ describe('Multidocket QC Process and Edit Docket Entry', () => {
 
   describe('Edit Document Type and Serve from Lead Case', () => {
     it('should propagate the serve to all member cases when a multidocketed court-issued document is edited from an unservable type to a servable type and served from the lead case', () => {
-      loginAsDocketClerk1();
-      goToCase(consolidatedGroupInfo.leadDocketNumber);
+      return createAndServeConsolidatedGroup({
+        navigateToCase: false,
+        numberOfMemberCases: 1,
+        leadCaseJudge: 'Colvin',
+        memberCaseJudge: 'Ashford',
+        caseStatus: CASE_STATUS_TYPES.submitted,
+      }).then(groupInfo => {
+        consolidatedGroupInfo = groupInfo;
+        loginAsDocketClerk1();
+        goToCase(consolidatedGroupInfo.leadDocketNumber);
 
-      cy.get('[data-testid="case-detail-menu-button"]').click();
-      cy.get('[data-testid="menu-button-upload-pdf"]').click();
+        cy.get('[data-testid="case-detail-menu-button"]').click();
+        cy.get('[data-testid="menu-button-upload-pdf"]').click();
 
-      cy.get('[data-testid="upload-description"]').type(
-        'Multidocketed Court Issued Doc',
-      );
+        cy.get('[data-testid="upload-description"]').type(
+          'Multidocketed Court Issued Doc',
+        );
 
-      attachFile({
-        filePath: 'sample.pdf',
-        selector: '[data-testid="primary-document-file"]',
-        selectorToAwaitOnSuccess: '[data-testid^="upload-file-success"]',
-      });
+        attachFile({
+          filePath: 'sample.pdf',
+          selector: '[data-testid="primary-document-file"]',
+          selectorToAwaitOnSuccess: '[data-testid^="upload-file-success"]',
+        });
 
-      cy.get('[data-testid="save-uploaded-pdf-button"]').click();
+        cy.get('[data-testid="save-uploaded-pdf-button"]').click();
 
-      cy.get('[data-testid="add-court-issued-docket-entry-button"]').click();
+        cy.get('[data-testid="add-court-issued-docket-entry-button"]').click();
 
-      selectTypeaheadInput(
-        'court-issued-document-type-search',
-        'Returned Mail',
-      );
+        selectTypeaheadInput(
+          'court-issued-document-type-search',
+          'Returned Mail',
+        );
 
-      cy.get(
-        '.usa-date-picker__wrapper > [data-testid="date-received-picker"]',
-      ).type(formatNow(FORMATS.MMDDYYYY));
+        cy.get(
+          '.usa-date-picker__wrapper > [data-testid="date-received-picker"]',
+        ).type(formatNow(FORMATS.MMDDYYYY));
 
-      cy.get('[data-testid="save-docket-entry-button"]').click();
+        cy.get('[data-testid="save-docket-entry-button"]').click();
 
-      cy.get('[data-testid="confirm-initiate-save-modal"]').should('exist');
-      cy.get('[data-testid="modal-button-confirm"]').click();
-      cy.get('[data-testid="success-alert"]').should('exist');
+        cy.get('[data-testid="confirm-initiate-save-modal"]').should('exist');
+        cy.get('[data-testid="modal-button-confirm"]').click();
+        cy.get('[data-testid="success-alert"]').should('exist');
 
-      goToCase(consolidatedGroupInfo.leadDocketNumber);
-      cy.get('[data-testid="document-viewer-link-RM"]').should('exist');
-      consolidatedGroupInfo.memberDocketNumbers.forEach(memberDocketNumber => {
-        goToCase(memberDocketNumber);
+        goToCase(consolidatedGroupInfo.leadDocketNumber);
         cy.get('[data-testid="document-viewer-link-RM"]').should('exist');
-      });
+        consolidatedGroupInfo.memberDocketNumbers.forEach(
+          memberDocketNumber => {
+            goToCase(memberDocketNumber);
+            cy.get('[data-testid="document-viewer-link-RM"]').should('exist');
+          },
+        );
 
-      goToCase(consolidatedGroupInfo.leadDocketNumber);
-      cy.get('[data-testid="edit-RM"]').click();
+        goToCase(consolidatedGroupInfo.leadDocketNumber);
+        cy.get('[data-testid="edit-RM"]').click();
 
-      selectTypeaheadInput('add-court-issued-document-type-search', 'Notice');
+        selectTypeaheadInput('add-court-issued-document-type-search', 'Notice');
 
-      cy.get('[data-testid="save-edit-docket-entry-meta"]').click();
-      cy.get('[data-testid="success-alert"]').should('exist');
+        cy.get('[data-testid="save-edit-docket-entry-meta"]').click();
+        cy.get('[data-testid="success-alert"]').should('exist');
 
-      goToCase(consolidatedGroupInfo.leadDocketNumber);
-      cy.get('[data-testid="document-viewer-link-NOT"]')
-        .closest('tr')
-        .find('[data-testid="docket-record-cell-not-served"]')
-        .should('contain', 'Not served');
-
-      consolidatedGroupInfo.memberDocketNumbers.forEach(memberDocketNumber => {
-        goToCase(memberDocketNumber);
+        goToCase(consolidatedGroupInfo.leadDocketNumber);
         cy.get('[data-testid="document-viewer-link-NOT"]')
           .closest('tr')
           .find('[data-testid="docket-record-cell-not-served"]')
           .should('contain', 'Not served');
-      });
 
-      goToCase(consolidatedGroupInfo.leadDocketNumber);
-      cy.get('[data-testid="document-viewer-link-NOT"]').click();
-      cy.get('[data-testid="serve-court-issued-document"]').click();
-      cy.get('[data-testid="modal-button-confirm"]').click();
-      cy.get('[data-testid="print-paper-service-done-button"]').click();
-      cy.get('[data-testid="success-alert"]').should('exist');
+        consolidatedGroupInfo.memberDocketNumbers.forEach(
+          memberDocketNumber => {
+            goToCase(memberDocketNumber);
+            cy.get('[data-testid="document-viewer-link-NOT"]')
+              .closest('tr')
+              .find('[data-testid="docket-record-cell-not-served"]')
+              .should('contain', 'Not served');
+          },
+        );
 
-      goToCase(consolidatedGroupInfo.leadDocketNumber);
-      cy.get('[data-testid="document-viewer-link-NOT"]')
-        .closest('tr')
-        .find('[data-testid="docket-record-cell-not-served"]')
-        .should('not.contain', 'Not served');
+        goToCase(consolidatedGroupInfo.leadDocketNumber);
+        cy.get('[data-testid="document-viewer-link-NOT"]').click();
+        cy.get('[data-testid="serve-court-issued-document"]').click();
+        cy.get('[data-testid="modal-button-confirm"]').click();
+        cy.get('[data-testid="print-paper-service-done-button"]').click();
+        cy.get('[data-testid="success-alert"]').should('exist');
 
-      consolidatedGroupInfo.memberDocketNumbers.forEach(memberDocketNumber => {
-        goToCase(memberDocketNumber);
+        goToCase(consolidatedGroupInfo.leadDocketNumber);
         cy.get('[data-testid="document-viewer-link-NOT"]')
           .closest('tr')
           .find('[data-testid="docket-record-cell-not-served"]')
           .should('not.contain', 'Not served');
+
+        consolidatedGroupInfo.memberDocketNumbers.forEach(
+          memberDocketNumber => {
+            goToCase(memberDocketNumber);
+            cy.get('[data-testid="document-viewer-link-NOT"]')
+              .closest('tr')
+              .find('[data-testid="docket-record-cell-not-served"]')
+              .should('not.contain', 'Not served');
+          },
+        );
       });
     });
   });

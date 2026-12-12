@@ -10,7 +10,7 @@ import {
   GRANT_DENY_MOTION_TYPE,
   openGrantDenyMotionFromDocketRecord,
 } from 'cypress/helpers/grantDenyMotion/grant-deny-motion-helpers';
-import { createTrialSession } from 'cypress/helpers/trialSession/create-trial-session';
+import { createTestTrialSession as createTrialSession } from 'cypress/helpers/trialSession/create-test-trial-session';
 
 describe('Grant/Deny Motion hearing scenarios (T13541, T13542)', () => {
   beforeEach(() => {

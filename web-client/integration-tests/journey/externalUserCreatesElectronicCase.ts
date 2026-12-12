@@ -173,10 +173,10 @@ export const externalUserCreatesElectronicCase = (
 
     // STEP 6
     await cerebralTest.runSequence('filePetitionCompleteStep6Sequence');
+    cerebralTest.docketNumber = cerebralTest.getState(
+      'caseDetail.docketNumber',
+    );
     await cerebralTest.runSequence('gotoDashboardSequence');
     expect(cerebralTest.getState('currentPage')).toBe('DashboardExternalUser');
-    cerebralTest.docketNumber = cerebralTest.getState(
-      'openCases.0.docketNumber',
-    );
   });
 };

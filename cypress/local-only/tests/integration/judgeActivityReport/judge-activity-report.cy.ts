@@ -4,7 +4,8 @@ import {
   retry,
 } from '../../../../helpers/retry';
 import { createAndServePaperFiling } from '../../../../helpers/caseDetail/docketRecord/paperFiling/create-and-serve-paper-filing';
-import { createAndServePaperPetition } from '../../../../helpers/fileAPetition/create-and-serve-paper-petition';
+import { createAndServeConsolidatedGroup } from 'cypress/helpers/fileAPetition/create-consolidated-case-group';
+import { createAndServePaperPetition } from 'cypress/helpers/fileAPetition/create-and-serve-paper-petition';
 import { createOrderAndDecision } from '../../../../helpers/caseDetail/docketRecord/courtIssuedFiling/create-order-and-decision';
 import { goToCase } from '../../../../helpers/caseDetail/go-to-case';
 import {
@@ -13,7 +14,6 @@ import {
 } from '../../../../helpers/authentication/login-as-helpers';
 import { navigateToJudgeActivityReport } from '../../../../helpers/judgeActivityReport/navigate-to-judge-activity-report';
 import { updateCaseStatus } from '../../../../helpers/caseDetail/caseInformation/update-case-status';
-import { createAndServeConsolidatedGroup } from 'cypress/helpers/fileAPetition/create-consolidated-case-group';
 import { CASE_STATUS_TYPES } from '@shared/business/entities/EntityConstants';
 
 describe('Verify the activity report', () => {
@@ -135,7 +135,10 @@ describe('Verify the activity report', () => {
         goToCase(docketNumber);
 
         cy.get('[data-testid="tab-drafts"]').click();
-        cy.get('[data-testid="docket-entry-description-4"]').click(); // Order and Decision
+        cy.contains(
+          '[data-testid^="docket-entry-description-"]',
+          'Order and Decision',
+        ).click();
         cy.get('[data-testid="add-court-issued-docket-entry-button"]').click();
         cy.get('[data-testid="judge-select"]').select('Colvin');
         cy.get('[data-testid="serve-to-parties-btn"]').click();
@@ -158,7 +161,10 @@ describe('Verify the activity report', () => {
         createOrderAndDecision();
 
         cy.get('[data-testid="tab-drafts"]').click();
-        cy.get('[data-testid="docket-entry-description-4"]').click(); // Order and Decision
+        cy.contains(
+          '[data-testid^="docket-entry-description-"]',
+          'Order and Decision',
+        ).click();
         cy.get('[data-testid="add-court-issued-docket-entry-button"]').click();
         cy.get('[data-testid="judge-select"]').select('Colvin');
         cy.get('[data-testid="serve-to-parties-btn"]').click();
@@ -183,6 +189,7 @@ describe('Verify the activity report', () => {
 
     it('should display lead case of a consolidated group', () => {
       createAndServeConsolidatedGroup({
+        navigateToCase: false,
         caseStatus: CASE_STATUS_TYPES.submitted,
         leadCaseJudge: 'Colvin',
       }).then(

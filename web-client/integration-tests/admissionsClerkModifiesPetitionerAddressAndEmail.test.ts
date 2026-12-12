@@ -1,41 +1,30 @@
 import { COUNTRY_TYPES } from '@shared/business/entities/EntityConstants';
-import {
-  contactPrimaryFromState,
-  fakeFile,
-  loginAs,
-  setupTest,
-} from './helpers';
-import { petitionsClerkCreatesNewCaseFromPaper } from './journey/petitionsClerkCreatesNewCaseFromPaper';
-import { petitionsClerkReviewsPaperCaseBeforeServing } from './journey/petitionsClerkReviewsPaperCaseBeforeServing';
-import { petitionsClerkSubmitsPaperCaseToIrs } from './journey/petitionsClerkSubmitsPaperCaseToIrs';
+import { loginAsOperation, setupTest } from './helpers';
+import { petitionsClerkCreatesNewCaseOperation } from './journey/petitionsClerkCreatesNewCase';
 
 describe('Admissions Clerk modified petitioner address and email', () => {
   const cerebralTest = setupTest();
 
+  beforeEach(async () => {
+    await loginAsOperation(cerebralTest, 'petitionsclerk@example.com');
+    await petitionsClerkCreatesNewCaseOperation(cerebralTest, {
+      contactCountry: 'United States',
+      contactCountryType: COUNTRY_TYPES.DOMESTIC,
+      contactState: 'CT',
+    });
+    await loginAsOperation(cerebralTest, 'admissionsclerk@example.com');
+  }, 120000);
+
   afterAll(() => {
     cerebralTest.closeSocket();
   });
-
-  loginAs(cerebralTest, 'petitionsclerk@example.com');
-  petitionsClerkCreatesNewCaseFromPaper(cerebralTest, fakeFile);
-  petitionsClerkReviewsPaperCaseBeforeServing(cerebralTest, {
-    hasIrsNoticeFormatted: 'No',
-    ordersAndNoticesInDraft: ['Order Designating Place of Trial'],
-    ordersAndNoticesNeeded: ['Order for Ratification of Petition'],
-    petitionPaymentStatusFormatted: 'Waived 05/05/05',
-    receivedAtFormatted: '01/01/01',
-    shouldShowIrsNoticeDate: false,
-  });
-  petitionsClerkSubmitsPaperCaseToIrs(cerebralTest);
-
-  loginAs(cerebralTest, 'admissionsclerk@example.com');
 
   it('updates petitioner address from domestic to international', async () => {
     await cerebralTest.runSequence('gotoCaseDetailSequence', {
       docketNumber: cerebralTest.docketNumber,
     });
 
-    const { contactId } = contactPrimaryFromState(cerebralTest);
+    const { contactId } = cerebralTest.getState('caseDetail.petitioners.0');
     await cerebralTest.runSequence(
       'gotoEditPetitionerInformationInternalSequence',
       {
@@ -70,7 +59,11 @@ describe('Admissions Clerk modified petitioner address and email', () => {
       docketNumber: cerebralTest.docketNumber,
     });
 
-    const contactPrimary = contactPrimaryFromState(cerebralTest);
+    const contactPrimary = cerebralTest.getState('caseDetail.petitioners.0');
+    const email = `thiswillbreak-${cerebralTest.docketNumber.replace(
+      '-',
+      '',
+    )}@example.com`;
 
     await cerebralTest.runSequence(
       'gotoEditPetitionerInformationInternalSequence',
@@ -81,8 +74,8 @@ describe('Admissions Clerk modified petitioner address and email', () => {
     );
 
     const formValues = {
-      'contact.confirmEmail': 'thiswillbreak@example.com',
-      'contact.updatedEmail': 'thiswillbreak@example.com',
+      'contact.confirmEmail': email,
+      'contact.updatedEmail': email,
     };
 
     for (const [key, value] of Object.entries(formValues)) {

@@ -1,12 +1,15 @@
 import { loginAsPetitioner } from 'cypress/helpers/authentication/login-as-helpers';
-import { externalUserCreatesElectronicCase } from 'cypress/helpers/fileAPetition/petitioner-creates-electronic-case';
+import { createAndServePaperPetition } from 'cypress/helpers/fileAPetition/create-and-serve-paper-petition';
 
 describe('Petitioner views dashboard', () => {
   it('should display filing fee column', () => {
-    loginAsPetitioner('petitioner@example.com');
-    cy.get('[data-testid="case-list-table"]');
-    cy.get('[data-testid="filingFee-sortable-button"]');
-    externalUserCreatesElectronicCase().then(docketNumber => {
+    createAndServePaperPetition({
+      associatePetitionerWithUser: true,
+      name: 'Tax Payer',
+      petitionerEmail: 'petitioner@example.com',
+    }).then(({ docketNumber }) => {
+      loginAsPetitioner('petitioner@example.com');
+      cy.get('[data-testid="case-list-table"]');
       cy.get('[data-testid="filingFee-sortable-button"]');
       cy.get(`[data-testid="${docketNumber}"]`)
         .find('[data-testid="petition-payment-status"]')

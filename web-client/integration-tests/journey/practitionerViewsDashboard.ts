@@ -8,9 +8,11 @@ export const practitionerViewsDashboard = cerebralTest => {
       'DashboardExternalUser',
     );
     expect(cerebralTest.getState('openCases').length).toBeGreaterThan(0);
-    const latestDocketNumber = cerebralTest.getState(
-      'openCases.0.docketNumber',
-    );
-    expect(cerebralTest.docketNumber).toEqual(latestDocketNumber);
+    const openCases = cerebralTest.getState('openCases');
+    expect(
+      openCases.some(
+        openCase => openCase.docketNumber === cerebralTest.docketNumber,
+      ),
+    ).toBe(true);
   });
 };

@@ -8,4 +8,5 @@ export const calendarTrialSession = (trialSessionId: string) => {
   cy.get(`[data-testid="trial-location-link-${trialSessionId}"]`).click();
   cy.get('[data-testid="set-calendar-button"]').click();
   cy.get('[data-testid="modal-button-confirm"]').click();
+  cy.get('[data-testid="set-calendar-button"]').should('not.exist');
 };

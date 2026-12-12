@@ -7,13 +7,12 @@ import {
 import {
   loginAsColvin,
   loginAsDocketClerk,
-  loginAsPetitionsClerk1,
 } from 'cypress/helpers/authentication/login-as-helpers';
 import { createStatusReport } from 'cypress/helpers/caseDetail/docketRecord/courtIssuedFiling/create-status-report-order';
 import { goToCase } from 'cypress/helpers/caseDetail/go-to-case';
-import { createAndServePaperPetition } from 'cypress/helpers/fileAPetition/create-and-serve-paper-petition';
 import { createAndServeConsolidatedGroup } from 'cypress/helpers/fileAPetition/create-consolidated-case-group';
-import { createTrialSession } from 'cypress/helpers/trialSession/create-trial-session';
+import { createAndServePaperPetition } from 'cypress/helpers/fileAPetition/create-and-serve-paper-petition';
+import type { CypressTestCaseGroup } from 'cypress/helpers/cypressTasks/postgres/testCaseFixtures';
 import { getLastDraftOrderElementFromDrafts } from 'cypress/local-only/support/statusReportOrder';
 
 describe('Case Deadline Auto Generation from Status Report Order', () => {
@@ -36,11 +35,15 @@ describe('Case Deadline Auto Generation from Status Report Order', () => {
       // create a status report order draft
       loginAsColvin();
       goToCase(docketNumber);
-      cy.get('#tab-document-view').click();
+      cy.get('[data-testid="tab-document-view"]').click();
       cy.contains('button span', 'Status Report').closest('button').click();
       cy.get('[data-testid="status-report-order-button"]').click();
       cy.get('[data-testid="order-type-status-report"]').check({ force: true });
-      cy.get('#status-report-due-date-picker').type(todayDate);
+      cy.get(
+        '[data-testid="status-report-due-date-picker"].usa-date-picker__external-input',
+      )
+        .should('have.length', 1)
+        .type(todayDate);
       cy.get('[data-testid="save-draft-button"]').click();
       cy.get('[data-testid="sign-pdf-canvas"]').click();
       cy.get('[data-testid="save-signature-button"]').click();
@@ -64,8 +67,15 @@ describe('Case Deadline Auto Generation from Status Report Order', () => {
 
       // check if edit functionality works
       cy.get('[data-testid="case-deadline-edit-button"]').click();
-      cy.get('#deadline-date-picker').clear();
-      cy.get('#deadline-date-picker').type(futureDate);
+      cy.get(
+        '[data-testid="deadline-date-picker"].usa-date-picker__external-input',
+      ).should('have.length', 1);
+      cy.get(
+        '[data-testid="deadline-date-picker"].usa-date-picker__external-input',
+      ).clear();
+      cy.get(
+        '[data-testid="deadline-date-picker"].usa-date-picker__external-input',
+      ).type(futureDate);
       cy.get('[data-testid="case-deadline-description-input"]').clear();
       cy.get('[data-testid="case-deadline-description-input"]').type(
         editDescriptionText,
@@ -92,13 +102,17 @@ describe('Case Deadline Auto Generation from Status Report Order', () => {
       // create a status report or proposed stipulated decision order draft
       loginAsColvin();
       goToCase(docketNumber);
-      cy.get('#tab-document-view').click();
+      cy.get('[data-testid="tab-document-view"]').click();
       cy.contains('button span', 'Status Report').closest('button').click();
       cy.get('[data-testid="status-report-order-button"]').click();
       cy.get(
         '[data-testid="order-type-status-report-or-stipulated-decision"]',
       ).check({ force: true });
-      cy.get('#status-report-due-date-picker').type(todayDate);
+      cy.get(
+        '[data-testid="status-report-due-date-picker"].usa-date-picker__external-input',
+      )
+        .should('have.length', 1)
+        .type(todayDate);
       cy.get('[data-testid="save-draft-button"]').click();
       cy.get('[data-testid="sign-pdf-canvas"]').click();
       cy.get('[data-testid="save-signature-button"]').click();
@@ -128,38 +142,33 @@ describe('Case Deadline Auto Generation from Status Report Order', () => {
   });
 
   it('should generate deadline for lead and child cases when a status report order for lead case is filed', () => {
-    setupConsolidatedGroup().then(({ leadDocketNumber, memberDocketNumbers }) => {
-      // create a status report order draft
-      loginAsColvin();
-      goToCase(leadDocketNumber);
-      cy.get('#tab-document-view').click();
-      cy.contains('button span', 'Status Report').closest('button').click();
-      cy.get('[data-testid="status-report-order-button"]').click();
-      cy.get('[data-testid="order-type-status-report"]').check({ force: true });
-      cy.get('#status-report-due-date-picker').type(todayDate);
-      cy.get('[data-testid="save-draft-button"]').click();
-      cy.get('[data-testid="sign-pdf-canvas"]').click();
-      cy.get('[data-testid="save-signature-button"]').click();
-      cy.get('[data-testid="success-alert"]').contains('Order updated.');
+    setupConsolidatedGroup().then(
+      ({ leadDocketNumber, memberDocketNumbers }) => {
+        // create a status report order draft
+        loginAsColvin();
+        goToCase(leadDocketNumber);
+        cy.get('[data-testid="tab-document-view"]').click();
+        cy.contains('button span', 'Status Report').closest('button').click();
+        cy.get('[data-testid="status-report-order-button"]').click();
+        cy.get('[data-testid="order-type-status-report"]').check({
+          force: true,
+        });
+        cy.get(
+          '[data-testid="status-report-due-date-picker"].usa-date-picker__external-input',
+        )
+          .should('have.length', 1)
+          .type(todayDate);
+        cy.get('[data-testid="save-draft-button"]').click();
+        cy.get('[data-testid="sign-pdf-canvas"]').click();
+        cy.get('[data-testid="save-signature-button"]').click();
+        cy.get('[data-testid="success-alert"]').contains('Order updated.');
 
-      // add docket entry
-      loginAsDocketClerk();
-      addDocketEntry(leadDocketNumber);
+        // add docket entry
+        loginAsDocketClerk();
+        addDocketEntry(leadDocketNumber);
 
-      // check if case deadline is created
-      goToCase(leadDocketNumber);
-      cy.get('[data-testid="tab-tracked-items"]').click();
-      cy.get('[data-testid="case-deadline-description"]').should(
-        'contain',
-        'Status Report Due',
-      );
-      cy.get('[data-testid="case-deadline-date"]').should(
-        'contain',
-        todayDateFormatted,
-      );
-
-      for (const child of memberDocketNumbers) {
-        goToCase(child);
+        // check if case deadline is created
+        goToCase(leadDocketNumber);
         cy.get('[data-testid="tab-tracked-items"]').click();
         cy.get('[data-testid="case-deadline-description"]').should(
           'contain',
@@ -169,30 +178,40 @@ describe('Case Deadline Auto Generation from Status Report Order', () => {
           'contain',
           todayDateFormatted,
         );
-      }
-    });
+
+        for (const child of memberDocketNumbers) {
+          goToCase(child);
+          cy.get('[data-testid="tab-tracked-items"]').click();
+          cy.get('[data-testid="case-deadline-description"]').should(
+            'contain',
+            'Status Report Due',
+          );
+          cy.get('[data-testid="case-deadline-date"]').should(
+            'contain',
+            todayDateFormatted,
+          );
+        }
+      },
+    );
   });
 });
 
 // Helpers to make each test self-contained and avoid shared state
 const setupSingleCase = () => {
-  loginAsPetitionsClerk1();
-  return createTrialSession()
-    .then(() => createAndServePaperPetition())
-    .then(({ docketNumber }) => {
-      createStatusReport(docketNumber);
-      return cy.wrap({ docketNumber });
-    });
+  return createAndServePaperPetition().then(({ docketNumber }) => {
+    createStatusReport(docketNumber);
+    return cy.wrap({ docketNumber });
+  });
 };
 
-const setupConsolidatedGroup = () => {
-  loginAsPetitionsClerk1();
-  return createAndServeConsolidatedGroup({}).then(
-    ({ leadDocketNumber, memberDocketNumbers }) => {
-      createStatusReport(leadDocketNumber);
-      return cy.wrap({ leadDocketNumber, memberDocketNumbers });
-    },
-  );
+const setupConsolidatedGroup = (): Cypress.Chainable<CypressTestCaseGroup> => {
+  return createAndServeConsolidatedGroup({
+    navigateToCase: false,
+    numberOfMemberCases: 1,
+  }).then(({ leadDocketNumber, memberDocketNumbers }) => {
+    createStatusReport(leadDocketNumber);
+    return cy.wrap({ leadDocketNumber, memberDocketNumbers });
+  });
 };
 
 const addDocketEntry = (docketNumber: string) => {

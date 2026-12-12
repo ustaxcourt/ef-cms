@@ -37,6 +37,7 @@ export const CaseDetailPendingReportList = connect(
           aria-describedby="judgeFilter"
           aria-label="pending items"
           className="usa-table ustc-table pending-items subsection"
+          data-testid="pending-items-table"
           id="pending-items"
         >
           <thead>
