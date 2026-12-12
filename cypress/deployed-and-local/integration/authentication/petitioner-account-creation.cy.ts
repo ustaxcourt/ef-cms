@@ -137,7 +137,7 @@ describe('Petitioner Account Creation', () => {
 
       cy.get('[data-testid="account-menu-button"]').should('be.visible');
 
-      externalUserCreatesElectronicCase();
+      externalUserCreatesElectronicCase({ useUI: true });
     });
 
     it('should create an account using a mixed case email address, and then allow the user to login using any case email address', () => {
@@ -207,7 +207,10 @@ describe('Petitioner Account Creation', () => {
         );
       });
 
-      cy.get('[data-testid^="error-alert"]').should('contain', 'Enter your email address and password below, then log in to be sent a new verification email.');
+      cy.get('[data-testid^="error-alert"]').should(
+        'contain',
+        'Enter your email address and password below, then log in to be sent a new verification email.',
+      );
     });
   });
 
@@ -251,8 +254,10 @@ describe('Petitioner Account Creation', () => {
         );
       });
 
-      cy.get('[data-testid^="error-alert"]')
-      .should("contain", "Enter your email address and password below, then log in to be sent a new verification email.");
+      cy.get('[data-testid^="error-alert"]').should(
+        'contain',
+        'Enter your email address and password below, then log in to be sent a new verification email.',
+      );
     });
   });
 });

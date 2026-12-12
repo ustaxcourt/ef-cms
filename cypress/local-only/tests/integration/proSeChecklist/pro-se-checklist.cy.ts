@@ -51,7 +51,9 @@ describe('appends pro se checklist', () => {
   });
   it('does not append pro se checklist for a petitioner represented by counsel', () => {
     loginAsPrivatePractitioner();
-    externalUserCreatesElectronicCase().then(docketNumber => {
+    externalUserCreatesElectronicCase({
+      filerEmail: 'privatePractitioner1@example.com',
+    }).then(docketNumber => {
       petitionsClerkServesPetition(docketNumber);
       goToCase(docketNumber);
       cy.get(
@@ -61,51 +63,51 @@ describe('appends pro se checklist', () => {
   });
   it('does not append pro se checklist for petitioner and spouse with different addresses represented by counsel', () => {
     loginAsPrivatePractitioner();
-    externalUserCreatesElectronicCaseWithSpouseDifferentAddress().then(
-      docketNumber => {
-        petitionsClerkServesPetition(docketNumber);
-        goToCase(docketNumber);
-        cy.get(
-          `[data-testid="docket-entry-numberOfPages-${docketNumber}"]`,
-        ).contains(2);
-      },
-    );
+    externalUserCreatesElectronicCaseWithSpouseDifferentAddress({
+      filerEmail: 'privatePractitioner1@example.com',
+    }).then(docketNumber => {
+      petitionsClerkServesPetition(docketNumber);
+      goToCase(docketNumber);
+      cy.get(
+        `[data-testid="docket-entry-numberOfPages-${docketNumber}"]`,
+      ).contains(2);
+    });
   });
   it('appends pro se checklist only for spouse, if petitioner is represented by counsel and spouse is not, are at different addresses', () => {
     loginAsPrivatePractitioner();
-    externalUserCreatesElectronicCaseWithSpouseDifferentAddress().then(
-      docketNumber => {
-        loginAsPetitionsClerk();
-        cy.intercept('GET', `**/cases/${docketNumber}*`).as('getCaseData');
-        goToCase(docketNumber);
-        cy.wait('@getCaseData').then(interception => {
-          const petitioner = interception.response?.body?.petitioners?.[1];
-          cy.wrap(petitioner).as('spouse');
-        });
-        cy.get('[data-testid="tab-case-information"]').click();
-        cy.get('[data-testid="tab-parties"]').click();
-        cy.get('[data-testid="edit-private-practitioner-counsel"]')
-          .first()
-          .click();
-        cy.get('@spouse').then((petitioner: any) => {
-          cy.get(
-            `label[data-testid="representing-${petitioner.contactId}"]`,
-          ).click();
-        });
+    externalUserCreatesElectronicCaseWithSpouseDifferentAddress({
+      filerEmail: 'privatePractitioner1@example.com',
+    }).then(docketNumber => {
+      loginAsPetitionsClerk();
+      cy.intercept('GET', `**/cases/${docketNumber}*`).as('getCaseData');
+      goToCase(docketNumber);
+      cy.wait('@getCaseData').then(interception => {
+        const petitioner = interception.response?.body?.petitioners?.[1];
+        cy.wrap(petitioner).as('spouse');
+      });
+      cy.get('[data-testid="tab-case-information"]').click();
+      cy.get('[data-testid="tab-parties"]').click();
+      cy.get('[data-testid="edit-private-practitioner-counsel"]')
+        .first()
+        .click();
+      cy.get('@spouse').then((petitioner: any) => {
         cy.get(
-          '[data-testid="submit-edit-petitioner-information-button"]',
+          `label[data-testid="representing-${petitioner.contactId}"]`,
         ).click();
+      });
+      cy.get(
+        '[data-testid="submit-edit-petitioner-information-button"]',
+      ).click();
 
-        petitionsClerkServesPetition(docketNumber);
-        goToCase(docketNumber);
-        cy.get(
-          `[data-testid="docket-entry-numberOfPages-${docketNumber}"]`,
-        ).contains(3);
-      },
-    );
+      petitionsClerkServesPetition(docketNumber);
+      goToCase(docketNumber);
+      cy.get(
+        `[data-testid="docket-entry-numberOfPages-${docketNumber}"]`,
+      ).contains(3);
+    });
   });
   it('appends pro se checklist for petitioner when petition filed by petitions clerk', () => {
-    createAndServePaperPetition().then(({ docketNumber }) => {
+    createAndServePaperPetition({ useUI: true }).then(({ docketNumber }) => {
       goToCase(docketNumber);
       cy.get(
         `[data-testid="docket-entry-numberOfPages-${docketNumber}"]`,

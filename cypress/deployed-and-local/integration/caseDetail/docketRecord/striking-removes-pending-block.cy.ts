@@ -14,9 +14,11 @@ function strikeDocketEntry(): void {
 
 describe('Striking removes pending items', () => {
   beforeEach(() => {
-    createAndServePaperPetition().then(({ docketNumber }) => {
-      cy.wrap(docketNumber).as('DOCKET_NUMBER');
-    });
+    createAndServePaperPetition({ petitionerEmail: null }).then(
+      ({ docketNumber }) => {
+        cy.wrap(docketNumber).as('DOCKET_NUMBER');
+      },
+    );
   });
 
   it('Should remove the case block when striking the only pending item.', () => {

@@ -12,7 +12,7 @@ import { getCurrentDateTimeInMillis } from '@shared/business/utilities/DateHandl
 import { loginAsPetitionsClerk1 } from '../authentication/login-as-helpers';
 import type { CypressTestCaseGroupOptions } from '../cypressTasks/postgres/testCaseFixtures';
 
-type TestPaperCaseOptions = {
+export type TestPaperCaseOptions = {
   caseStatus?: CaseStatus;
   caseType?: CaseType;
   hasVerifiedIrsNotice?: boolean;
@@ -22,7 +22,7 @@ type TestPaperCaseOptions = {
   leadCaseJudge?: string;
   associatePetitionerWithUser?: boolean;
   name?: string;
-  petitionerEmail?: string;
+  petitionerEmail?: string | null;
   procedureType?: ProcedureType;
   receivedAt?: string;
   remoteTrialGranted?: boolean;
@@ -77,6 +77,7 @@ export const createTestPaperCase = ({
     .task<{ leadDocketNumber: string }>('createCypressTestCaseGroup', options)
     .then(({ leadDocketNumber }) => {
       cy.visit(`/case-detail/${leadDocketNumber}`);
+      cy.get('[data-testid="case-status"]').should('be.visible');
       return cy.wrap({ docketNumber: leadDocketNumber, name });
     });
 };

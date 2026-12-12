@@ -28,6 +28,8 @@ import {
   toggleFeatureFlag,
 } from './cypress/helpers/cypressTasks/postgres/featureFlagsCypress';
 import { assertCorrectNetworkData } from './cypress/helpers/cypressTasks/network/assertCorrectNetworkData';
+import { createCypressElectronicCase } from './cypress/helpers/cypressTasks/postgres/electronicCaseFixtures';
+import type { CypressElectronicCaseOptions } from './cypress/helpers/cypressTasks/postgres/electronicCaseFixtures';
 import { createCypressTestCaseGroup } from './cypress/helpers/cypressTasks/postgres/testCaseFixtures';
 import type { CypressTestCaseGroupOptions } from './cypress/helpers/cypressTasks/postgres/testCaseFixtures';
 import { createCypressTestMessageSortingFixture } from './cypress/helpers/cypressTasks/postgres/messageFixtures';
@@ -101,6 +103,9 @@ export default defineConfig({
         },
         createCypressTestCaseGroup(args: CypressTestCaseGroupOptions) {
           return createCypressTestCaseGroup(args);
+        },
+        createCypressElectronicCase(args: CypressElectronicCaseOptions) {
+          return createCypressElectronicCase(args);
         },
         createCypressTestMessageSortingFixture() {
           return createCypressTestMessageSortingFixture();

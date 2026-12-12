@@ -1,10 +1,10 @@
 import { loginAsTrialClerk } from '../../../../helpers/authentication/login-as-helpers';
 import { createTestTrialSession as createTrialSession } from '../../../../helpers/trialSession/create-test-trial-session';
-import { createTestPaperCase } from '../../../../helpers/fileAPetition/create-test-paper-case';
+import { createAndServePaperPetition } from '../../../../helpers/fileAPetition/create-and-serve-paper-petition';
 
 describe('New Minute Sheet for Unscheduled Cases', () => {
   it('should create minute sheet for unscheduled case and show it in the list', () => {
-    createTestPaperCase({ includeApwDocument: false }).then(
+    createAndServePaperPetition({ includeApwDocument: false }).then(
       ({ docketNumber }) => {
         createTrialSession({ isCalendared: true }).then(
           ({ trialSessionId }) => {

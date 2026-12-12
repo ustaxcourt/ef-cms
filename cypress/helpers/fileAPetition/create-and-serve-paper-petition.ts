@@ -1,7 +1,9 @@
-import { ProcedureType } from '../../../shared/src/business/entities/EntityConstants';
+import { INITIAL_DOCUMENT_TYPES } from '@shared/business/entities/EntityConstants';
 import { attachFile } from '../file/upload-file';
 import { loginAsPetitionsClerk1 } from '../authentication/login-as-helpers';
 import { getCurrentDateTimeInMillis } from '@shared/business/utilities/DateHandler';
+import { createTestPaperCase } from './create-test-paper-case';
+import type { TestPaperCaseOptions } from './create-test-paper-case';
 
 const SLOW_CI_TIMEOUT = 120000;
 
@@ -32,30 +34,21 @@ const getDocketNumberAfterPaperPetitionSubmit =
       });
   };
 
-export function createAndServePaperPetition(
-  {
-    name = 'rick james ' + getCurrentDateTimeInMillis(),
-    procedureType = 'Regular',
-    trialLocation = 'Birmingham, Alabama',
-    yearReceived = '2020',
-    includeApwDocument = true,
-    caseType = 'CDP (Lien/Levy)',
-  }: Partial<{
-    yearReceived: string;
-    procedureType: ProcedureType;
-    trialLocation: string;
-    name: string;
-    includeApwDocument: boolean;
-    caseType: string;
-  }> = {
-    name: 'rick james ' + getCurrentDateTimeInMillis(),
-    procedureType: 'Regular',
-    trialLocation: 'Birmingham, Alabama',
-    yearReceived: '2020',
-    includeApwDocument: true,
-    caseType: 'CDP (Lien/Levy)',
-  },
-): Cypress.Chainable<{
+type PaperPetitionUiOptions = Partial<
+  Pick<
+    TestPaperCaseOptions,
+    | 'yearReceived'
+    | 'procedureType'
+    | 'trialLocation'
+    | 'name'
+    | 'includeApwDocument'
+    | 'caseType'
+  >
+> & { useUI: true };
+
+type PaperPetitionDirectOptions = TestPaperCaseOptions & { useUI?: false };
+
+type PaperPetitionResult = {
   docketNumber: string;
   documentsCreated: {
     eventCode: string;
@@ -63,7 +56,26 @@ export function createAndServePaperPetition(
     servedTo: string;
   }[];
   name: string;
-}> {
+};
+
+export function createAndServePaperPetitionViaUI({
+  name = 'rick james ' + getCurrentDateTimeInMillis(),
+  procedureType = 'Regular',
+  trialLocation = 'Birmingham, Alabama',
+  yearReceived = '2020',
+  includeApwDocument = true,
+  caseType = 'CDP (Lien/Levy)',
+}: Partial<
+  Pick<
+    TestPaperCaseOptions,
+    | 'yearReceived'
+    | 'procedureType'
+    | 'trialLocation'
+    | 'name'
+    | 'includeApwDocument'
+    | 'caseType'
+  >
+> = {}): Cypress.Chainable<PaperPetitionResult> {
   loginAsPetitionsClerk1();
   cy.get('[data-testid="inbox-tab-content"]').should('exist');
   cy.get('[data-testid="document-qc-nav-item"]').click();
@@ -240,6 +252,45 @@ export function createAndServePaperPetition(
       name,
     });
   });
+}
+
+export function createAndServePaperPetition(
+  options: PaperPetitionUiOptions,
+): Cypress.Chainable<PaperPetitionResult>;
+export function createAndServePaperPetition(
+  options?: PaperPetitionDirectOptions,
+): Cypress.Chainable<PaperPetitionResult>;
+export function createAndServePaperPetition(
+  options: PaperPetitionUiOptions | PaperPetitionDirectOptions = {},
+): Cypress.Chainable<PaperPetitionResult> {
+  if ('useUI' in options && options.useUI) {
+    const { useUI: _useUI, ...uiOptions } = options;
+    return createAndServePaperPetitionViaUI(uiOptions);
+  }
+
+  const { useUI: _useUI, ...paperCaseOptions } = options;
+  return createTestPaperCase(paperCaseOptions).then(
+    ({ docketNumber, name }) => {
+      const documentsCreated: PaperPetitionResult['documentsCreated'] = [
+        {
+          eventCode: INITIAL_DOCUMENT_TYPES.petition.eventCode,
+          index: 1,
+          servedTo: 'R',
+        },
+      ];
+
+      if (paperCaseOptions.includeApwDocument ?? true) {
+        documentsCreated.push({
+          eventCode:
+            INITIAL_DOCUMENT_TYPES.applicationForWaiverOfFilingFee.eventCode,
+          index: 2,
+          servedTo: 'R',
+        });
+      }
+
+      return cy.wrap({ docketNumber, documentsCreated, name });
+    },
+  );
 }
 
 export function createAndServePaperPetitionMyselfAndSpouse(

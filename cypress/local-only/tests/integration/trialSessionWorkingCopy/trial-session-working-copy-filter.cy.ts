@@ -8,7 +8,7 @@ import {
   CASE_STATUS_TYPES,
   SESSION_TYPES,
 } from '@shared/business/entities/EntityConstants';
-import { createTestPaperCase } from 'cypress/helpers/fileAPetition/create-test-paper-case';
+import { createAndServePaperPetition } from 'cypress/helpers/fileAPetition/create-and-serve-paper-petition';
 import { goToCase } from 'cypress/helpers/caseDetail/go-to-case';
 import { updateCaseStatus } from 'cypress/helpers/caseDetail/caseInformation/update-case-status';
 
@@ -57,7 +57,7 @@ describe('trials session working copies filtering', () => {
   const createReadyForTrialCalendaredCase = (
     trialSessionId: string,
   ): Cypress.Chainable<undefined> => {
-    return createTestPaperCase({
+    return createAndServePaperPetition({
       caseStatus: CASE_STATUS_TYPES.generalDocketReadyForTrial,
       procedureType: sessionType,
       trialLocation,
@@ -204,7 +204,7 @@ describe('trials session working copies filtering', () => {
       startDate: closedDismissedStartDate,
       trialLocation: closedDismissedTrialLocation,
     }).then(({ trialSessionId }) => {
-      createTestPaperCase({
+      createAndServePaperPetition({
         caseStatus: CASE_STATUS_TYPES.generalDocketReadyForTrial,
         includeApwDocument: false,
         procedureType: sessionType,

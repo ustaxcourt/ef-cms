@@ -7,7 +7,7 @@ import {
   loginAsCaseServicesSupervisor,
   loginAsPetitionsClerk1,
 } from 'cypress/helpers/authentication/login-as-helpers';
-import { createTestPaperCase } from 'cypress/helpers/fileAPetition/create-test-paper-case';
+import { createAndServePaperPetition } from 'cypress/helpers/fileAPetition/create-and-serve-paper-petition';
 import { createTestTrialSession as createTrialSession } from 'cypress/helpers/trialSession/create-test-trial-session';
 
 describe('Trial Session Aged Eligible Cases', () => {
@@ -34,7 +34,7 @@ describe('Trial Session Aged Eligible Cases', () => {
       sessionType: SESSION_TYPES.small,
       trialLocation,
     }).then(({ trialSessionId }) => {
-      createTestPaperCase({
+      createAndServePaperPetition({
         caseStatus: CASE_STATUS_TYPES.generalDocketReadyForTrial,
         trialLocation,
         procedureType: PROCEDURE_TYPES_MAP.small,
@@ -84,7 +84,7 @@ describe('Trial Session Aged Eligible Cases', () => {
       sessionType: SESSION_TYPES.hybrid,
       trialLocation,
     }).then(({ trialSessionId }) => {
-      createTestPaperCase({
+      createAndServePaperPetition({
         caseStatus: CASE_STATUS_TYPES.generalDocketReadyForTrial,
         trialLocation,
         procedureType: PROCEDURE_TYPES_MAP.small,
@@ -134,7 +134,7 @@ describe('Trial Session Aged Eligible Cases', () => {
         cy.get(`[data-testid="table-row-${docketNumber}"]`).should('not.exist');
       });
 
-      createTestPaperCase({
+      createAndServePaperPetition({
         caseStatus: CASE_STATUS_TYPES.generalDocketReadyForTrial,
         trialLocation,
         procedureType: PROCEDURE_TYPES_MAP.regular,
@@ -193,7 +193,7 @@ describe('Trial Session Aged Eligible Cases', () => {
       sessionType: SESSION_TYPES.regular,
       trialLocation,
     }).then(({ trialSessionId }) => {
-      createTestPaperCase({
+      createAndServePaperPetition({
         caseStatus: CASE_STATUS_TYPES.generalDocketReadyForTrial,
         trialLocation,
         procedureType: PROCEDURE_TYPES_MAP.regular,
@@ -249,7 +249,7 @@ describe('Trial Session Aged Eligible Cases', () => {
         trialLocation,
         associatedSwingTrialSessionId: trialSessionId,
       }).then(({ trialSessionId }) => {
-        createTestPaperCase({
+        createAndServePaperPetition({
           caseStatus: CASE_STATUS_TYPES.generalDocketReadyForTrial,
           trialLocation,
           procedureType: PROCEDURE_TYPES_MAP.regular,
@@ -297,7 +297,7 @@ describe('Trial Session Aged Eligible Cases', () => {
     });
   });
   it('should show aged cases in trial session planning report', () => {
-    createTestPaperCase({
+    createAndServePaperPetition({
       caseStatus: CASE_STATUS_TYPES.generalDocketReadyForTrial,
       trialLocation,
       procedureType: PROCEDURE_TYPES_MAP.regular,

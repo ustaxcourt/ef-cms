@@ -1,10 +1,86 @@
 import { PROCEDURE_TYPES_MAP } from '../../../shared/src/business/entities/EntityConstants';
 import { attachSamplePdfFile } from '../file/upload-file';
 import { faker } from '@faker-js/faker';
+import type {
+  CypressElectronicCaseOptions,
+  ElectronicCaseVariant,
+} from '../cypressTasks/postgres/electronicCaseFixtures';
+
+type ElectronicCaseWrapperOptions = {
+  filerEmail?: string;
+  primaryFilerName?: string;
+  preferredTrialCity?: string;
+  secondaryFilerName?: string;
+  useUI?: boolean;
+};
+
+const createElectronicCaseDirectly = (
+  variant: ElectronicCaseVariant,
+  options: ElectronicCaseWrapperOptions,
+  navigateToCase: boolean,
+): Cypress.Chainable<string> => {
+  const taskOptions: CypressElectronicCaseOptions = {
+    filerEmail: options.filerEmail ?? 'petitioner1@example.com',
+    primaryFilerName: options.primaryFilerName ?? faker.person.firstName(),
+    preferredTrialCity: options.preferredTrialCity ?? 'Mobile, Alabama',
+    secondaryFilerName: options.secondaryFilerName,
+    variant,
+  };
+
+  return cy
+    .task<string>('createCypressElectronicCase', taskOptions)
+    .then(docketNumber => {
+      if (navigateToCase) {
+        cy.visit(`/case-detail/${docketNumber}`);
+        return cy
+          .get('[data-testid="case-status"]')
+          .should('be.visible')
+          .then(() => docketNumber);
+      }
+
+      cy.visit('/');
+      return cy
+        .get('[data-testid="case-list-table"]')
+        .should('be.visible')
+        .then(() => docketNumber);
+    });
+};
 
 const SLOW_CI_TIMEOUT = 120000;
 
 export function externalUserCreatesElectronicCase(
+  options?: ElectronicCaseWrapperOptions,
+): Cypress.Chainable<string>;
+export function externalUserCreatesElectronicCase(
+  primaryFilerName?: string,
+  preferredTrialCity?: string,
+  options?: ElectronicCaseWrapperOptions,
+): Cypress.Chainable<string>;
+export function externalUserCreatesElectronicCase(
+  optionsOrName: string | ElectronicCaseWrapperOptions = {},
+  preferredTrialCity?: string,
+  options: ElectronicCaseWrapperOptions = {},
+): Cypress.Chainable<string> {
+  const resolvedOptions =
+    typeof optionsOrName === 'string'
+      ? {
+          ...options,
+          primaryFilerName: optionsOrName,
+          preferredTrialCity,
+        }
+      : optionsOrName;
+
+  if (resolvedOptions.useUI) {
+    return externalUserCreatesElectronicCaseViaUI(
+      resolvedOptions.primaryFilerName,
+      resolvedOptions.preferredTrialCity,
+    );
+  }
+
+  return createElectronicCaseDirectly('individual', resolvedOptions, false);
+}
+
+export function externalUserCreatesElectronicCaseViaUI(
   primaryFilerName: string = faker.person.firstName(),
   preferredTrialCity: string = 'Mobile, Alabama',
 ): Cypress.Chainable<string> {
@@ -61,10 +137,10 @@ export function externalUserCreatesElectronicCase(
     });
 }
 
-export function petitionerCreatesElectronicCaseWithDeceasedSpouse(
+export function petitionerCreatesElectronicCaseWithDeceasedSpouseViaUI(
   primaryFilerName: string = faker.person.firstName(),
   secondaryFilerName: string = faker.person.firstName(),
-) {
+): Cypress.Chainable<string> {
   cy.get('[data-testid="file-a-petition"]').click();
   cy.get('[data-testid="go-to-step-1"]').click();
 
@@ -115,10 +191,10 @@ export function petitionerCreatesElectronicCaseWithDeceasedSpouse(
     });
 }
 
-export function petitionerCreatesElectronicCaseWithSpouse(
+export function petitionerCreatesElectronicCaseWithSpouseViaUI(
   primaryFilerName: string = faker.person.firstName(),
   secondaryFilerName: string = faker.person.firstName(),
-) {
+): Cypress.Chainable<string> {
   cy.get('[data-testid="file-a-petition"]').click();
   cy.get('[data-testid="go-to-step-1"]').click();
 
@@ -169,10 +245,10 @@ export function petitionerCreatesElectronicCaseWithSpouse(
     });
 }
 
-export function externalUserCreatesElectronicCaseWithSpouseDifferentAddress(
+export function externalUserCreatesElectronicCaseWithSpouseDifferentAddressViaUI(
   primaryFilerName: string = faker.person.firstName(),
   secondaryFilerName: string = faker.person.firstName(),
-) {
+): Cypress.Chainable<string> {
   cy.get('[data-testid="file-a-petition"]').click();
   cy.get('[data-testid="go-to-step-1"]').click();
 
@@ -244,7 +320,7 @@ export function externalUserCreatesElectronicCaseWithSpouseDifferentAddress(
     });
 }
 
-export function petitionerCreatesElectronicCaseForBusiness() {
+export function petitionerCreatesElectronicCaseForBusinessViaUI(): Cypress.Chainable<string> {
   cy.get('[data-testid="file-a-petition"]').click();
   cy.get('[data-testid="go-to-step-1"]').click();
   cy.get('[data-testid="filing-type-2"]').click();
@@ -293,7 +369,7 @@ export function petitionerCreatesElectronicCaseForBusiness() {
     });
 }
 
-export function petitionerAttemptsToUploadCorruptPdf() {
+export function petitionerAttemptsToUploadCorruptPdf(): void {
   cy.get('[data-testid="file-a-petition"]').click();
   cy.get('[data-testid="go-to-step-1"]').click();
 
@@ -336,4 +412,120 @@ export function petitionerAttemptsToUploadCorruptPdf() {
     'contain.text',
     'Your Request Was Not Completed',
   );
+}
+
+const resolveSpouseWrapperOptions = (
+  optionsOrName: string | ElectronicCaseWrapperOptions | undefined,
+  secondaryFilerName: string | undefined,
+  options: ElectronicCaseWrapperOptions,
+): ElectronicCaseWrapperOptions =>
+  typeof optionsOrName === 'string'
+    ? {
+        ...options,
+        primaryFilerName: optionsOrName,
+        secondaryFilerName,
+      }
+    : (optionsOrName ?? {});
+
+const withSpouseFilerDefaults = (
+  options: ElectronicCaseWrapperOptions,
+): ElectronicCaseWrapperOptions => ({
+  ...options,
+  primaryFilerName: options.primaryFilerName ?? faker.person.firstName(),
+  secondaryFilerName: options.secondaryFilerName ?? faker.person.firstName(),
+});
+
+export function petitionerCreatesElectronicCaseWithDeceasedSpouse(
+  options?: ElectronicCaseWrapperOptions,
+): Cypress.Chainable<string>;
+export function petitionerCreatesElectronicCaseWithDeceasedSpouse(
+  primaryFilerName?: string,
+  secondaryFilerName?: string,
+  options?: ElectronicCaseWrapperOptions,
+): Cypress.Chainable<string>;
+export function petitionerCreatesElectronicCaseWithDeceasedSpouse(
+  optionsOrName: string | ElectronicCaseWrapperOptions = {},
+  secondaryFilerName?: string,
+  options: ElectronicCaseWrapperOptions = {},
+): Cypress.Chainable<string> {
+  const resolvedOptions = withSpouseFilerDefaults(
+    resolveSpouseWrapperOptions(optionsOrName, secondaryFilerName, options),
+  );
+
+  if (resolvedOptions.useUI) {
+    return petitionerCreatesElectronicCaseWithDeceasedSpouseViaUI(
+      resolvedOptions.primaryFilerName,
+      resolvedOptions.secondaryFilerName,
+    );
+  }
+
+  return createElectronicCaseDirectly('deceasedSpouse', resolvedOptions, false);
+}
+
+export function petitionerCreatesElectronicCaseWithSpouse(
+  options?: ElectronicCaseWrapperOptions,
+): Cypress.Chainable<string>;
+export function petitionerCreatesElectronicCaseWithSpouse(
+  primaryFilerName?: string,
+  secondaryFilerName?: string,
+  options?: ElectronicCaseWrapperOptions,
+): Cypress.Chainable<string>;
+export function petitionerCreatesElectronicCaseWithSpouse(
+  optionsOrName: string | ElectronicCaseWrapperOptions = {},
+  secondaryFilerName?: string,
+  options: ElectronicCaseWrapperOptions = {},
+): Cypress.Chainable<string> {
+  const resolvedOptions = withSpouseFilerDefaults(
+    resolveSpouseWrapperOptions(optionsOrName, secondaryFilerName, options),
+  );
+
+  if (resolvedOptions.useUI) {
+    return petitionerCreatesElectronicCaseWithSpouseViaUI(
+      resolvedOptions.primaryFilerName,
+      resolvedOptions.secondaryFilerName,
+    );
+  }
+
+  return createElectronicCaseDirectly('spouse', resolvedOptions, false);
+}
+
+export function externalUserCreatesElectronicCaseWithSpouseDifferentAddress(
+  options?: ElectronicCaseWrapperOptions,
+): Cypress.Chainable<string>;
+export function externalUserCreatesElectronicCaseWithSpouseDifferentAddress(
+  primaryFilerName?: string,
+  secondaryFilerName?: string,
+  options?: ElectronicCaseWrapperOptions,
+): Cypress.Chainable<string>;
+export function externalUserCreatesElectronicCaseWithSpouseDifferentAddress(
+  optionsOrName: string | ElectronicCaseWrapperOptions = {},
+  secondaryFilerName?: string,
+  options: ElectronicCaseWrapperOptions = {},
+): Cypress.Chainable<string> {
+  const resolvedOptions = withSpouseFilerDefaults(
+    resolveSpouseWrapperOptions(optionsOrName, secondaryFilerName, options),
+  );
+
+  if (resolvedOptions.useUI) {
+    return externalUserCreatesElectronicCaseWithSpouseDifferentAddressViaUI(
+      resolvedOptions.primaryFilerName,
+      resolvedOptions.secondaryFilerName,
+    );
+  }
+
+  return createElectronicCaseDirectly(
+    'spouseDifferentAddress',
+    resolvedOptions,
+    false,
+  );
+}
+
+export function petitionerCreatesElectronicCaseForBusiness(
+  options: ElectronicCaseWrapperOptions = {},
+): Cypress.Chainable<string> {
+  if (options.useUI) {
+    return petitionerCreatesElectronicCaseForBusinessViaUI();
+  }
+
+  return createElectronicCaseDirectly('business', options, false);
 }

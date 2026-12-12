@@ -1,5 +1,5 @@
 import { loginAsDocketClerk1 } from '../../../../../../helpers/authentication/login-as-helpers';
-import { createTestPaperCase } from '../../../../../../helpers/fileAPetition/create-test-paper-case';
+import { createAndServePaperPetition } from '../../../../../../helpers/fileAPetition/create-and-serve-paper-petition';
 import { goToCase } from 'cypress/helpers/caseDetail/go-to-case';
 import { attachFile } from 'cypress/helpers/file/upload-file';
 
@@ -10,7 +10,7 @@ import { attachFile } from 'cypress/helpers/file/upload-file';
  */
 describe('Docket clerk adding a paper filing', () => {
   it('should be alerted when the paper filing is not valid when they attempt to serve', () => {
-    createTestPaperCase().then(({ docketNumber }) => {
+    createAndServePaperPetition().then(({ docketNumber }) => {
       loginAsDocketClerk1();
       cy.get('[data-testid="docket-number-search-input"]').type(docketNumber);
     });
@@ -27,7 +27,7 @@ describe('Docket clerk adding a paper filing', () => {
     const title = 'this is a title';
     const additionalInfo1 = 'add1';
     const additionalInfo2 = 'add2';
-    createTestPaperCase().then(({ docketNumber }) => {
+    createAndServePaperPetition().then(({ docketNumber }) => {
       loginAsDocketClerk1();
       goToCase(docketNumber);
       cy.get('[data-testid="case-detail-menu-button"]').click();

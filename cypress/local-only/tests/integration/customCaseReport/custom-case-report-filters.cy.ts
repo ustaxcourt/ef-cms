@@ -4,11 +4,11 @@ import {
   PROCEDURE_TYPES_MAP,
 } from '@shared/business/entities/EntityConstants';
 import { loginAsDocketClerk } from 'cypress/helpers/authentication/login-as-helpers';
-import { createTestPaperCase } from 'cypress/helpers/fileAPetition/create-test-paper-case';
+import { createAndServePaperPetition } from 'cypress/helpers/fileAPetition/create-and-serve-paper-petition';
 
 describe('Custom Case Report filters', () => {
   it('should validate filters and return matching cases', () => {
-    createTestPaperCase({
+    createAndServePaperPetition({
       caseStatus: CASE_STATUS_TYPES.new,
       caseType: CASE_TYPES_MAP.deficiency,
       leadCaseJudge: 'Chief Judge',
