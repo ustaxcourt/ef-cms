@@ -66,6 +66,9 @@ const runDashboardPaymentReturnScenario = (
   login: LoginFn,
   scenario: DashboardPaymentReturnScenario,
 ): void => {
+  cy.intercept(`${getCypressEnv().privateApiUrl}/**`, request => {
+    request.headers['x-test-user'] = 'true';
+  });
   login();
   externalUserCreatesElectronicCase().then(docketNumber => {
     if (scenario.serveCaseBeforePayment) {
