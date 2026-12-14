@@ -18,10 +18,8 @@ import {
 
 type MessageRecipientCase = {
   description: string;
-  /** Lands the logged-in recipient on the page listing their messages. */
   goToMessageList: () => void;
   login: () => void;
-  /** Selects the link that opens the message with the given subject. */
   messageLink: (subject: string) => Cypress.Chainable<JQuery<HTMLElement>>;
   messageListPath: string;
   to: MessageRecipient;
@@ -101,7 +99,6 @@ describe('Message detail - Forward/Reply modal after browser back navigation', (
           login();
           goToMessageList();
 
-          // Open the first message and start forwarding it
           messageLink(firstSubject).click();
           assertMessageDetailWithoutModal(firstSubject);
           cy.get('#button-forward').click();
@@ -110,13 +107,11 @@ describe('Message detail - Forward/Reply modal after browser back navigation', (
             'Forward Message',
           );
 
-          // Browser back, then open a different message
           cy.go('back');
           cy.location('pathname').should('eq', messageListPath);
           messageLink(secondSubject).click();
           assertMessageDetailWithoutModal(secondSubject);
 
-          // Same flow starting from Reply
           cy.get('#button-reply').click();
           cy.get('[data-testid="confirm-modal-header"]').should(
             'contain.text',
@@ -330,9 +325,8 @@ function activeAttachmentTitle(): Cypress.Chainable<string> {
 
 function assertMessageDetailWithoutModal(subject: string): void {
   cy.location('pathname').should('include', '/message-detail/');
-  // Wait for the newly selected message to render before asserting on the
-  // modal: during the Interstitial page MessageDetail (and its modals) are
-  // not mounted, so "not.exist" would pass vacuously.
+  // MessageDetail and its modals are not mounted on the Interstitial page,
+  // so the "not.exist" check below must wait for the new message to render.
   cy.get('[data-testid="message-detail-container"]').should(
     'contain.text',
     subject,
