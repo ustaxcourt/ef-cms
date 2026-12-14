@@ -114,18 +114,20 @@ if [[ "$(jq -r '.counts.introduced' "$OUTPUT_DIR/comparison.json")" == 0 ]]; the
 else
   echo "RESULT: New vulnerabilities would be introduced compared with the selected baseline."
 fi
-for category in introduced resolved; do
-  echo
-  echo "Remaining vulnerabilities: $(jq '.counts.remaining' "$OUTPUT_DIR/comparison.json")"
-  echo "See $OUTPUT_DIR/comparison.json for the complete list."
-
+for category in introduced resolved remaining; do
   echo
   echo "$category" | tr '[:lower:]' '[:upper:]'
 
+  if [[ "$category" == "remaining" ]]; then
+    echo "Remaining vulnerabilities: $(jq -r '.counts.remaining' "$OUTPUT_DIR/comparison.json")"
+    echo "See $OUTPUT_DIR/comparison.json for the complete list."
+    continue
+  fi
+
   jq -r --arg category "$category" '
     .[$category][] |
-    (if $category == "remaining" then .candidate else . end) |
-    "  \(.severity) \(.id) \(.package) \(.installed) [\(.target)]"' "$OUTPUT_DIR/comparison.json"
+    "  \(.severity) \(.id) \(.package) \(.installed) [\(.target)]"
+  ' "$OUTPUT_DIR/comparison.json"
 done
 echo
 echo "Full JSON report: $OUTPUT_DIR/comparison.json"

@@ -183,7 +183,7 @@ assert_finding_in_section() {
       next
     }
 
-    /^(INTRODUCED|RESOLVED|REMAINING)$/ {
+    /^(INTRODUCED|RESOLVED|REMAINING)[[:space:]]*$/ {
       in_section = 0
     }
 
@@ -216,7 +216,7 @@ assert_counts \
   '[1,1,1]' \
   "$TMP/base.json" \
   "$TMP/candidate.json" \
-  'RESULT: New vulnerabilities detected.'
+  'RESULT: New vulnerabilities would be introduced compared with the selected baseline.'
 
 assert_finding_in_section \
   'introduced finding' \
@@ -228,10 +228,17 @@ assert_finding_in_section \
   'RESOLVED' \
   'HIGH CVE-B curl 2.0'
 
-assert_finding_in_section \
-  'remaining finding' \
-  'REMAINING' \
-  'HIGH CVE-A openssl 1.1'
+jq -e '
+  .remaining[]
+  | select(
+      .candidate.id == "CVE-A" and
+      .candidate.package == "openssl" and
+      .candidate.installed == "1.1"
+    )
+' "$TMP/out/comparison.json" >/dev/null || {
+  echo "FAIL remaining finding not found in comparison.json"
+  exit 1
+}
 
 # Test 2: Identical findings.
 fixture "$TMP/same.json" \
@@ -243,7 +250,7 @@ assert_counts \
   '[0,0,2]' \
   "$TMP/same.json" \
   "$TMP/same.json" \
-  'RESULT: No new vulnerabilities detected.'
+  'RESULT: No new vulnerabilities would be introduced compared with the selected baseline.'
 
 # Test 3: Empty reports.
 fixture "$TMP/empty.json"
@@ -253,7 +260,7 @@ assert_counts \
   '[0,0,0]' \
   "$TMP/empty.json" \
   "$TMP/empty.json" \
-  'RESULT: No new vulnerabilities detected.'
+  'RESULT: No new vulnerabilities would be introduced compared with the selected baseline.'
 
 # Test 4: One CVE affecting multiple packages.
 fixture "$TMP/two-packages.json" \
@@ -265,7 +272,7 @@ assert_counts \
   '[2,0,0]' \
   "$TMP/empty.json" \
   "$TMP/two-packages.json" \
-  'RESULT: New vulnerabilities detected.'
+  'RESULT: New vulnerabilities would be introduced compared with the selected baseline.'
 
 # Test 5: Same CVE and package reported in two targets.
 jq -n '
@@ -306,7 +313,7 @@ assert_counts \
   '[1,0,0]' \
   "$TMP/empty.json" \
   "$TMP/two-targets.json" \
-  'RESULT: New vulnerabilities detected.'
+  'RESULT: New vulnerabilities would be introduced compared with the selected baseline.'
 
 # Test 6: Invalid JSON must fail.
 printf '{invalid json' > "$TMP/bad.json"
