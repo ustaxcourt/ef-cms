@@ -50,11 +50,12 @@ describe('addTrialSessionInformationHelper', () => {
           state: {
             featureFlags: {},
             form: { proceedingType: 'Reporting' },
+            trialSession: { proceedingType: 'Reporting' },
             user: { role },
           },
         },
       );
-      expect(result.showReportingOption).toBe(false);
+      expect(result.showReportingOption).toBe(true);
       expect(result.isReportingSession).toBe(true);
       expect(result.startDateId).toBe('due-date');
       expect(result.startDateLabel).toBe('Due date');
