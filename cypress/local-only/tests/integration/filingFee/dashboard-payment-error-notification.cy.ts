@@ -50,6 +50,23 @@ function assertDashboardInitPaymentErrorNotification(): void {
   });
 }
 
+function assertPetitionCanBeFiledAfterDashboardInitPaymentError(): void {
+  externalUserCreatesElectronicCase().then(docketNumber => {
+    cy.intercept('PUT', '**/filing-fee/init-payment', {
+      statusCode: 400,
+      body: { message: 'payment unavailable' },
+    });
+
+    clickDashboardPayNow(docketNumber);
+
+    cy.get('[data-testid="error-alert"]').should('be.visible');
+
+    externalUserCreatesElectronicCase();
+
+    cy.get('[data-testid="error-boundary-fallback"]').should('not.exist');
+  });
+}
+
 describe('Dashboard filing fee payment error notification', () => {
   before(skipUnlessPaymentPortalIntegrationEnabled);
 
@@ -61,5 +78,15 @@ describe('Dashboard filing fee payment error notification', () => {
   it('should show the styled error notification when init payment fails from My Cases as a private practitioner', () => {
     loginAsPrivatePractitioner();
     assertDashboardInitPaymentErrorNotification();
+  });
+
+  it('should allow filing a new petition after init payment fails from My Cases as a petitioner', () => {
+    loginAsPetitioner();
+    assertPetitionCanBeFiledAfterDashboardInitPaymentError();
+  });
+
+  it('should allow filing a new petition after init payment fails from My Cases as a private practitioner', () => {
+    loginAsPrivatePractitioner();
+    assertPetitionCanBeFiledAfterDashboardInitPaymentError();
   });
 });
