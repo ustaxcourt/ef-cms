@@ -7,7 +7,7 @@ import {
 import { goToCase } from '../../../../../helpers/caseDetail/go-to-case';
 import { attachFile } from '../../../../../helpers/file/upload-file';
 import { selectTypeaheadInput } from '../../../../../helpers/components/typeAhead/select-typeahead-input';
-import { createTestCaseGroup } from '../../../../../helpers/fileAPetition/create-test-case-group';
+import { createAndServeConsolidatedGroup } from '../../../../../helpers/fileAPetition/create-consolidated-case-group';
 import { externalUserSearchesDocketNumber } from '../../../../../helpers/advancedSearch/external-user-searches-docket-number';
 import { CASE_STATUS_TYPES } from '@shared/business/entities/EntityConstants';
 import { formatNow, FORMATS } from '@shared/business/utilities/DateHandler';
@@ -107,7 +107,8 @@ describe('Multidocket QC Process and Edit Docket Entry', () => {
   };
 
   const createFreshGroupWithQcDocuments = (): Cypress.Chainable<null> => {
-    return createTestCaseGroup({
+    return createAndServeConsolidatedGroup({
+      navigateToCase: false,
       numberOfMemberCases: 1,
       leadCaseJudge: 'Colvin',
       memberCaseJudge: 'Ashford',
@@ -122,7 +123,8 @@ describe('Multidocket QC Process and Edit Docket Entry', () => {
   };
 
   before(() => {
-    return createTestCaseGroup({
+    return createAndServeConsolidatedGroup({
+      navigateToCase: false,
       numberOfMemberCases: 1,
       leadCaseJudge: 'Colvin',
       memberCaseJudge: 'Ashford',
@@ -536,7 +538,8 @@ describe('Multidocket QC Process and Edit Docket Entry', () => {
 
   describe('Edit Document Type and Serve from Lead Case', () => {
     it('should propagate the serve to all member cases when a multidocketed court-issued document is edited from an unservable type to a servable type and served from the lead case', () => {
-      return createTestCaseGroup({
+      return createAndServeConsolidatedGroup({
+        navigateToCase: false,
         numberOfMemberCases: 1,
         leadCaseJudge: 'Colvin',
         memberCaseJudge: 'Ashford',

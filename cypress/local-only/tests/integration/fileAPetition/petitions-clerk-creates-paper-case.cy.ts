@@ -150,7 +150,7 @@ describe('Petition clerk creates a paper filing', function () {
 
   describe('Submit case to the IRS', () => {
     it('should display the docket record correctly when uploading an attachment to petition', () => {
-      createAndServePaperPetition().then(({ docketNumber }) => {
+      createAndServePaperPetition({ useUI: true }).then(({ docketNumber }) => {
         goToCase(docketNumber);
         cy.get('[data-testid="document-viewer-link-ATP"]')
           .should('be.visible')

@@ -1,7 +1,7 @@
 import { loginAsPetitionsClerk1 } from '../../../../helpers/authentication/login-as-helpers';
 import { createTestTrialSession as createTrialSession } from '../../../../helpers/trialSession/create-test-trial-session';
 import { calendarTrialSession } from '../../../../helpers/trialSession/calendar-trial-session';
-import { createTestPaperCase } from '../../../../helpers/fileAPetition/create-test-paper-case';
+import { createAndServePaperPetition } from '../../../../helpers/fileAPetition/create-and-serve-paper-petition';
 import { goToCase } from '../../../../helpers/caseDetail/go-to-case';
 import {
   CASE_STATUS_TYPES,
@@ -36,7 +36,7 @@ describe('Trial Session Eligible Cases Journey', () => {
       setup.trialSessionId = createdTrialSessionId;
     });
 
-    createTestPaperCase({
+    createAndServePaperPetition({
       caseStatus: CASE_STATUS_TYPES.generalDocketReadyForTrial,
       procedureType: PROCEDURE_TYPES_MAP.small,
       trialLocation,
@@ -46,7 +46,7 @@ describe('Trial Session Eligible Cases Journey', () => {
     })
       .then(({ docketNumber }) => {
         setup.createdDocketNumbers.push(docketNumber);
-        return createTestPaperCase({
+        return createAndServePaperPetition({
           caseStatus: CASE_STATUS_TYPES.generalDocketReadyForTrial,
           procedureType: PROCEDURE_TYPES_MAP.small,
           trialLocation,
@@ -57,7 +57,7 @@ describe('Trial Session Eligible Cases Journey', () => {
       })
       .then(({ docketNumber }) => {
         setup.createdDocketNumbers.push(docketNumber);
-        return createTestPaperCase({
+        return createAndServePaperPetition({
           caseStatus: CASE_STATUS_TYPES.generalDocketReadyForTrial,
           procedureType: PROCEDURE_TYPES_MAP.regular,
           trialLocation,
@@ -67,7 +67,7 @@ describe('Trial Session Eligible Cases Journey', () => {
       })
       .then(({ docketNumber }) => {
         setup.createdDocketNumbers.push(docketNumber);
-        return createTestPaperCase({
+        return createAndServePaperPetition({
           caseStatus: CASE_STATUS_TYPES.generalDocketReadyForTrial,
           procedureType: PROCEDURE_TYPES_MAP.small,
           trialLocation,
@@ -78,7 +78,7 @@ describe('Trial Session Eligible Cases Journey', () => {
       })
       .then(({ docketNumber }) => {
         setup.createdDocketNumbers.push(docketNumber);
-        return createTestPaperCase({
+        return createAndServePaperPetition({
           caseStatus: CASE_STATUS_TYPES.generalDocketReadyForTrial,
           procedureType: PROCEDURE_TYPES_MAP.small,
           trialLocation,
@@ -256,7 +256,7 @@ describe('Trial Session Eligible Cases Journey', () => {
       })
       .then(({ trialSessionId }) => {
         hybridSmallTrialSessionId = trialSessionId;
-        return createTestPaperCase({
+        return createAndServePaperPetition({
           caseStatus: CASE_STATUS_TYPES.generalDocketReadyForTrial,
           caseType: CASE_TYPES_MAP.deficiency,
           includeApwDocument: false,
@@ -267,7 +267,7 @@ describe('Trial Session Eligible Cases Journey', () => {
       })
       .then(({ docketNumber }) => {
         docketNumbers.push(docketNumber);
-        return createTestPaperCase({
+        return createAndServePaperPetition({
           caseStatus: CASE_STATUS_TYPES.generalDocketReadyForTrial,
           caseType: CASE_TYPES_MAP.deficiency,
           includeApwDocument: false,
@@ -278,7 +278,7 @@ describe('Trial Session Eligible Cases Journey', () => {
       })
       .then(({ docketNumber }) => {
         docketNumbers.push(docketNumber);
-        return createTestPaperCase({
+        return createAndServePaperPetition({
           caseStatus: CASE_STATUS_TYPES.generalDocketReadyForTrial,
           caseType: CASE_TYPES_MAP.deficiency,
           includeApwDocument: false,
@@ -362,7 +362,7 @@ describe('Trial Session Eligible Cases Journey', () => {
       setup.trialSessionId = createdTrialSessionId;
     });
 
-    createTestPaperCase({
+    createAndServePaperPetition({
       caseStatus: CASE_STATUS_TYPES.generalDocketReadyForTrial,
       procedureType: PROCEDURE_TYPES_MAP.small,
       trialLocation,
@@ -372,7 +372,7 @@ describe('Trial Session Eligible Cases Journey', () => {
     })
       .then(({ docketNumber }) => {
         setup.docketNumber = docketNumber;
-        return createTestPaperCase({
+        return createAndServePaperPetition({
           caseStatus: CASE_STATUS_TYPES.generalDocketReadyForTrial,
           procedureType: PROCEDURE_TYPES_MAP.small,
           trialLocation,

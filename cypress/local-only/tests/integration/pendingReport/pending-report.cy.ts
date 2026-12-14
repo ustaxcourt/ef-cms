@@ -3,7 +3,7 @@ import {
   formatNow,
 } from '../../../../../shared/src/business/utilities/DateHandler';
 import { loginAsDocketClerk1 } from '../../../../helpers/authentication/login-as-helpers';
-import { createTestPaperCase } from 'cypress/helpers/fileAPetition/create-test-paper-case';
+import { createAndServePaperPetition } from 'cypress/helpers/fileAPetition/create-and-serve-paper-petition';
 import { goToCase } from 'cypress/helpers/caseDetail/go-to-case';
 import path from 'path';
 
@@ -47,7 +47,7 @@ describe('Pending report', () => {
 
   describe('Remove pending report item', () => {
     it('should remove a pending item and keep it absent after reloading the case', () => {
-      createTestPaperCase({ includeApwDocument: true }).then(
+      createAndServePaperPetition({ includeApwDocument: true }).then(
         ({ docketNumber }) => {
           loginAsDocketClerk1();
           goToCase(docketNumber);

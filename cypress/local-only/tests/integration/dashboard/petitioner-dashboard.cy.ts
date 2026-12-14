@@ -1,9 +1,9 @@
 import { loginAsPetitioner } from 'cypress/helpers/authentication/login-as-helpers';
-import { createTestPaperCase } from 'cypress/helpers/fileAPetition/create-test-paper-case';
+import { createAndServePaperPetition } from 'cypress/helpers/fileAPetition/create-and-serve-paper-petition';
 
 describe('Petitioner views dashboard', () => {
   it('should display filing fee column', () => {
-    createTestPaperCase({
+    createAndServePaperPetition({
       associatePetitionerWithUser: true,
       name: 'Tax Payer',
       petitionerEmail: 'petitioner@example.com',

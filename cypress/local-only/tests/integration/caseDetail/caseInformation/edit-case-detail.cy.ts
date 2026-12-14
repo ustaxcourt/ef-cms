@@ -6,7 +6,7 @@ import {
   getCaseTitleContaining,
   getEditCaseCaptionButton,
 } from '../../../../support/pages/case-detail';
-import { createTestPaperCase } from 'cypress/helpers/fileAPetition/create-test-paper-case';
+import { createAndServePaperPetition } from 'cypress/helpers/fileAPetition/create-and-serve-paper-petition';
 import { updateCaseStatus } from 'cypress/helpers/caseDetail/caseInformation/update-case-status';
 import {
   CASE_STATUS_TYPES,
@@ -135,7 +135,7 @@ const sortDeficiencyStatistics = (docketNumber: string): RawStatistic[] => {
 };
 
 const createFreshCaseAndOpenAsDocketClerk = (): Cypress.Chainable<string> => {
-  return createTestPaperCase({
+  return createAndServePaperPetition({
     includeInitialCaseStatusHistory: true,
   }).then(({ docketNumber }) => {
     loginAsDocketClerk();
@@ -152,7 +152,7 @@ const createFreshCaseAndOpenAsDocketClerk = (): Cypress.Chainable<string> => {
 const createFreshOldCaseAndOpenAsDocketClerk = (
   caseType?: CaseType,
 ): Cypress.Chainable<string> => {
-  return createTestPaperCase({
+  return createAndServePaperPetition({
     caseType,
     hasVerifiedIrsNotice: false,
     includeStatistics: false,

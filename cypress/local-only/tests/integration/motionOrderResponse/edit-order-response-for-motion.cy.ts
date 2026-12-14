@@ -7,7 +7,7 @@ import { createAndServePaperFiling } from 'cypress/helpers/caseDetail/docketReco
 import { createTestTrialSession as createTrialSession } from 'cypress/helpers/trialSession/create-test-trial-session';
 import { calendarTrialSession } from 'cypress/helpers/trialSession/calendar-trial-session';
 import { scheduleTrialSession } from 'cypress/helpers/trialSession/schedule-trial-session';
-import { createTestPaperCase } from 'cypress/helpers/fileAPetition/create-test-paper-case';
+import { createAndServePaperPetition } from 'cypress/helpers/fileAPetition/create-and-serve-paper-petition';
 
 describe('edit motion response order', () => {
   const today = formatNow(FORMATS.MMDDYYYY);
@@ -16,7 +16,7 @@ describe('edit motion response order', () => {
   describe('judge', () => {
     before(() => {
       loginAsCaseServicesSupervisor();
-      createTestPaperCase({
+      createAndServePaperPetition({
         yearReceived: '2025',
       }).then(({ docketNumber }) => {
         cy.wrap(docketNumber).as('docketNumber');

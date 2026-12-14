@@ -2,7 +2,7 @@ import { CASE_STATUS_TYPES } from '@shared/business/entities/EntityConstants';
 import { loginAsTrialClerk } from 'cypress/helpers/authentication/login-as-helpers';
 import { selectTypeaheadInput } from 'cypress/helpers/components/typeAhead/select-typeahead-input';
 import { createTestTrialSession as createTrialSession } from 'cypress/helpers/trialSession/create-test-trial-session';
-import { createTestPaperCase } from 'cypress/helpers/fileAPetition/create-test-paper-case';
+import { createAndServePaperPetition } from 'cypress/helpers/fileAPetition/create-and-serve-paper-petition';
 
 type MinuteSheetFixture = {
   docketNumber: string;
@@ -13,7 +13,7 @@ const trialLocation = 'Birmingham, Alabama';
 
 const createCalendaredMinuteSheetFixture =
   (): Cypress.Chainable<MinuteSheetFixture> => {
-    return createTestPaperCase({
+    return createAndServePaperPetition({
       caseStatus: CASE_STATUS_TYPES.generalDocketReadyForTrial,
       includeApwDocument: false,
       trialLocation,

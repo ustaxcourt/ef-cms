@@ -22,6 +22,18 @@ describe('users should be able to create cases', () => {
 
   it('a petitionsclerk should be able to create and serve a paper case', () => {
     loginAsPetitionsClerk1();
-    createAndServePaperPetition();
+    createAndServePaperPetition({ useUI: true });
+  });
+
+  it('a petitions clerk can create and serve a paper case without an APW', () => {
+    createAndServePaperPetition({
+      includeApwDocument: false,
+      useUI: true,
+    }).then(() => {
+      cy.get('[data-testid="docket-entry-eventCode-2"]').should(
+        'have.text',
+        'ATP',
+      );
+    });
   });
 });

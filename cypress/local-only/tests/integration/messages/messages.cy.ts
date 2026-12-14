@@ -1,7 +1,7 @@
 import { CASE_STATUS_TYPES } from '@shared/business/entities/EntityConstants';
 import { INTERNAL_FILING_EVENTS } from '@shared/business/entities/docketEntry/internalFilingEvents';
-import { createTestCaseGroup } from '../../../../helpers/fileAPetition/create-test-case-group';
-import { createTestPaperCase } from '../../../../helpers/fileAPetition/create-test-paper-case';
+import { createAndServeConsolidatedGroup } from '../../../../helpers/fileAPetition/create-consolidated-case-group';
+import { createAndServePaperPetition } from '../../../../helpers/fileAPetition/create-and-serve-paper-petition';
 import { externalUserCreatesElectronicCase } from '../../../../helpers/fileAPetition/petitioner-creates-electronic-case';
 import {
   createMessage,
@@ -36,7 +36,8 @@ import { petitionerFilesDocumentForDocketClerkQc } from '../../../../helpers/cas
 
 describe('Messages', () => {
   const createFreshNewCase = (): Cypress.Chainable<string> => {
-    return createTestCaseGroup({
+    return createAndServeConsolidatedGroup({
+      navigateToCase: false,
       caseStatus: CASE_STATUS_TYPES.new,
       includeApwDocument: false,
       numberOfMemberCases: 0,
@@ -61,7 +62,8 @@ describe('Messages', () => {
         trialLocation: 'Anchorage, Alaska',
       })
       .then(({ trialSessionId }) =>
-        createTestCaseGroup({
+        createAndServeConsolidatedGroup({
+          navigateToCase: false,
           caseStatus: CASE_STATUS_TYPES.generalDocketReadyForTrial,
           includeApwDocument: false,
           numberOfMemberCases: 0,
@@ -308,7 +310,7 @@ describe('Messages', () => {
     };
 
     it('should allow a docket clerk to complete sent messages', () => {
-      createTestPaperCase({ includeApwDocument: false }).then(
+      createAndServePaperPetition({ includeApwDocument: false }).then(
         ({ docketNumber }) => {
           sendMessagesToCompletedTab(DOCKET_CLERK_ID);
           openMessagesInboxAsDocketClerk();

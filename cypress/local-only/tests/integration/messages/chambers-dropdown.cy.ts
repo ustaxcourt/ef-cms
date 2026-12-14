@@ -15,7 +15,7 @@ import {
   loginAsPetitioner,
 } from '../../../../helpers/authentication/login-as-helpers';
 import { v4 } from 'uuid';
-import { createTestPaperCase } from '../../../../helpers/fileAPetition/create-test-paper-case';
+import { createAndServePaperPetition } from '../../../../helpers/fileAPetition/create-and-serve-paper-petition';
 import { externalUserCreatesElectronicCase } from '../../../../helpers/fileAPetition/petitioner-creates-electronic-case';
 import { petitionsClerkQcsAndServesElectronicCase } from '../../../../helpers/documentQC/petitions-clerk-qcs-and-serves-electronic-case';
 import { petitionerFilesDocumentForDocketClerkQc } from '../../../../helpers/caseDetail/docketRecord/electronicFiling/petitioner-files-and-docket-clerk-completes-document-qc';
@@ -25,7 +25,7 @@ describe('BUG: chambers dropdown should be populated in message modals', () => {
   const recipient = 'Judge Buch';
 
   it('should have nonempty chambers section in create new message modal', () => {
-    createTestPaperCase().then(({ docketNumber }) => {
+    createAndServePaperPetition().then(({ docketNumber }) => {
       loginAsDocketClerk();
       goToCase(docketNumber);
       createMessage();
@@ -37,7 +37,7 @@ describe('BUG: chambers dropdown should be populated in message modals', () => {
   });
 
   it('should have nonempty chambers sections in forward message modal', () => {
-    createTestPaperCase().then(({ docketNumber }) => {
+    createAndServePaperPetition().then(({ docketNumber }) => {
       createForwardableMessage(docketNumber).then(messageToForwardSubject => {
         loginAsDocketClerk();
         goToCase(docketNumber);

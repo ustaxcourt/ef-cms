@@ -10,7 +10,7 @@ import {
   loginAsPetitionsClerk1,
 } from 'cypress/helpers/authentication/login-as-helpers';
 import { goToCase } from 'cypress/helpers/caseDetail/go-to-case';
-import { createTestPaperCase } from 'cypress/helpers/fileAPetition/create-test-paper-case';
+import { createAndServePaperPetition } from 'cypress/helpers/fileAPetition/create-and-serve-paper-petition';
 import { calendarTrialSession } from 'cypress/helpers/trialSession/calendar-trial-session';
 import { createTestTrialSession as createTrialSession } from 'cypress/helpers/trialSession/create-test-trial-session';
 import { scheduleTrialSession } from 'cypress/helpers/trialSession/schedule-trial-session';
@@ -76,7 +76,7 @@ const setupCaseDeadlineReportFixture = ({
   loginAsPetitionsClerk1();
 
   return createTrialSession({ judge }).then(({ trialSessionId }) => {
-    return createTestPaperCase({
+    return createAndServePaperPetition({
       caseStatus: CASE_STATUS_TYPES.generalDocketReadyForTrial,
       includeApwDocument: false,
     }).then(({ docketNumber }) => {

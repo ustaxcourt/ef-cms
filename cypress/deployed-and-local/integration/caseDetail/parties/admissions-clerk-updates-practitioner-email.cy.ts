@@ -150,108 +150,110 @@ describe('Admissions Clerk Updates Practitioner Email', () => {
         cy.get('[data-testid="change-password-button"]').click();
         cy.get('[data-testid="petition-welcome-text"]');
 
-        createAndServePaperPetition().then(({ docketNumber }) => {
-          loginAsAdmissionsClerk('admissionsclerk1@example.com');
-          cy.get('[data-testid="messages-banner"]');
-          cy.get('[data-testid="docket-number-search-input"]').type(
-            docketNumber,
-          );
-          cy.get('[data-testid="search-docket-number"]').click();
-          cy.get('[data-testid="tab-case-information"]').click();
-          cy.get('[data-testid="tab-parties"]').click();
-          cy.get('[data-testid="practitioner-search-input"]').type(
-            practitionerBarNumber,
-          );
-          cy.get('[data-testid="practitioner-search-submit-button"]').click();
-          cy.get('[data-testid="practitioner-representing-0"]')
-            .should('be.visible')
-            .click();
-          cy.get('[data-testid="modal-button-confirm"]').click();
-          cy.get('[data-testid="success-alert"]').should(
-            'contain.text',
-            'Petitioner counsel added to case.',
-          );
-          logout();
-
-          loginAsPrivatePractitioner(practitionerEmail);
-          cy.get(`[data-testid="${docketNumber}"]`)
-            .contains(docketNumber)
-            .click();
-          cy.get('[data-testid="tab-case-information"]').click();
-          cy.get('[data-testid="tab-parties"]').click();
-          cy.get('[data-testid="practitioner-contact-info"]').should(
-            'contain',
-            practitionerEmail,
-          );
-          logout();
-
-          // new practitioner, can login, is associated to a case
-          const updatedPractitionerUserName = `cypress_test_account+${v4()}`;
-          const updatedPractitionerEmail = `${updatedPractitionerUserName}@example.com`;
-          loginAsAdmissionsClerk();
-          cy.get('[data-testid="search-link"]').click();
-          cy.get('[data-testid="practitioner-search-tab"]').click();
-          cy.get('[data-testid="bar-number-search-input"]').type(
-            practitionerBarNumber,
-          );
-          cy.get(
-            '[data-testid="practitioner-search-by-bar-number-button"]',
-          ).click();
-          cy.get('[data-testid="edit-practitioner-button"]')
-            .should('be.visible')
-            .click();
-          cy.get('[data-testid="practitioner-email-input"]').type(
-            updatedPractitionerEmail,
-          );
-          cy.get('[data-testid="practitioner-confirm-email-input"]').type(
-            updatedPractitionerEmail,
-          );
-          cy.get('[data-testid="save-practitioner-updates-button"]').click();
-          cy.get('[data-testid="modal-header"]').contains(
-            'Verification Email Sent',
-          );
-          cy.get('[data-testid="modal-button-confirm"]').click();
-          cy.get('[data-testid="pending-practitioner-email"]').contains(
-            `${updatedPractitionerEmail} (Pending)`,
-          );
-          logout();
-
-          loginAsPrivatePractitioner(practitionerEmail);
-          logout();
-
-          cy.task('getEmailVerificationToken', {
-            email: practitionerEmail,
-          }).then(verificationToken => {
-            cy.clearAllCookies();
-            cy.clearAllLocalStorage();
-            cy.clearAllSessionStorage();
-
-            const { publicSiteUrl } = getCypressEnv();
-            cy.origin(
-              publicSiteUrl,
-              { args: { publicSiteUrl, verificationToken } },
-              ({ publicSiteUrl: url, verificationToken: token }) => {
-                cy.visit(`${url}/verify-email?token=${token}`);
-                cy.get('[data-testid="success-alert"]')
-                  .should('be.visible')
-                  .and(
-                    'contain.text',
-                    'Your email address is verified. You can now log in to DAWSON.',
-                  );
-              },
+        createAndServePaperPetition({ petitionerEmail: null }).then(
+          ({ docketNumber }) => {
+            loginAsAdmissionsClerk('admissionsclerk1@example.com');
+            cy.get('[data-testid="messages-banner"]');
+            cy.get('[data-testid="docket-number-search-input"]').type(
+              docketNumber,
             );
-          });
-          loginAsPrivatePractitioner(updatedPractitionerEmail);
-          cy.get(`[data-testid="${docketNumber}"]`)
-            .contains(docketNumber)
-            .click();
-          cy.get('[data-testid="tab-case-information"]').click();
-          cy.get('[data-testid="tab-parties"]').click();
-          cy.get('[data-testid="practitioner-contact-info"]').should(
-            'contain',
-            updatedPractitionerEmail,
-          );
-        });
+            cy.get('[data-testid="search-docket-number"]').click();
+            cy.get('[data-testid="tab-case-information"]').click();
+            cy.get('[data-testid="tab-parties"]').click();
+            cy.get('[data-testid="practitioner-search-input"]').type(
+              practitionerBarNumber,
+            );
+            cy.get('[data-testid="practitioner-search-submit-button"]').click();
+            cy.get('[data-testid="practitioner-representing-0"]')
+              .should('be.visible')
+              .click();
+            cy.get('[data-testid="modal-button-confirm"]').click();
+            cy.get('[data-testid="success-alert"]').should(
+              'contain.text',
+              'Petitioner counsel added to case.',
+            );
+            logout();
+
+            loginAsPrivatePractitioner(practitionerEmail);
+            cy.get(`[data-testid="${docketNumber}"]`)
+              .contains(docketNumber)
+              .click();
+            cy.get('[data-testid="tab-case-information"]').click();
+            cy.get('[data-testid="tab-parties"]').click();
+            cy.get('[data-testid="practitioner-contact-info"]').should(
+              'contain',
+              practitionerEmail,
+            );
+            logout();
+
+            // new practitioner, can login, is associated to a case
+            const updatedPractitionerUserName = `cypress_test_account+${v4()}`;
+            const updatedPractitionerEmail = `${updatedPractitionerUserName}@example.com`;
+            loginAsAdmissionsClerk();
+            cy.get('[data-testid="search-link"]').click();
+            cy.get('[data-testid="practitioner-search-tab"]').click();
+            cy.get('[data-testid="bar-number-search-input"]').type(
+              practitionerBarNumber,
+            );
+            cy.get(
+              '[data-testid="practitioner-search-by-bar-number-button"]',
+            ).click();
+            cy.get('[data-testid="edit-practitioner-button"]')
+              .should('be.visible')
+              .click();
+            cy.get('[data-testid="practitioner-email-input"]').type(
+              updatedPractitionerEmail,
+            );
+            cy.get('[data-testid="practitioner-confirm-email-input"]').type(
+              updatedPractitionerEmail,
+            );
+            cy.get('[data-testid="save-practitioner-updates-button"]').click();
+            cy.get('[data-testid="modal-header"]').contains(
+              'Verification Email Sent',
+            );
+            cy.get('[data-testid="modal-button-confirm"]').click();
+            cy.get('[data-testid="pending-practitioner-email"]').contains(
+              `${updatedPractitionerEmail} (Pending)`,
+            );
+            logout();
+
+            loginAsPrivatePractitioner(practitionerEmail);
+            logout();
+
+            cy.task('getEmailVerificationToken', {
+              email: practitionerEmail,
+            }).then(verificationToken => {
+              cy.clearAllCookies();
+              cy.clearAllLocalStorage();
+              cy.clearAllSessionStorage();
+
+              const { publicSiteUrl } = getCypressEnv();
+              cy.origin(
+                publicSiteUrl,
+                { args: { publicSiteUrl, verificationToken } },
+                ({ publicSiteUrl: url, verificationToken: token }) => {
+                  cy.visit(`${url}/verify-email?token=${token}`);
+                  cy.get('[data-testid="success-alert"]')
+                    .should('be.visible')
+                    .and(
+                      'contain.text',
+                      'Your email address is verified. You can now log in to DAWSON.',
+                    );
+                },
+              );
+            });
+            loginAsPrivatePractitioner(updatedPractitionerEmail);
+            cy.get(`[data-testid="${docketNumber}"]`)
+              .contains(docketNumber)
+              .click();
+            cy.get('[data-testid="tab-case-information"]').click();
+            cy.get('[data-testid="tab-parties"]').click();
+            cy.get('[data-testid="practitioner-contact-info"]').should(
+              'contain',
+              updatedPractitionerEmail,
+            );
+          },
+        );
       },
     );
   });

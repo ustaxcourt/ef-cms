@@ -1,14 +1,15 @@
 import { CASE_STATUS_TYPES } from '@shared/business/entities/EntityConstants';
 import { assertDocketEntryPageCount } from '../../../../../../helpers/caseDetail/docketRecord/assert-docket-entry-page-count';
 import { attachFile } from '../../../../../../helpers/file/upload-file';
-import { createTestCaseGroup } from '../../../../../../helpers/fileAPetition/create-test-case-group';
+import { createAndServeConsolidatedGroup } from '../../../../../../helpers/fileAPetition/create-consolidated-case-group';
 import { externalUserSearchesDocketNumber } from '../../../../../../helpers/advancedSearch/external-user-searches-docket-number';
 import { loginAsPrivatePractitioner } from '../../../../../../helpers/authentication/login-as-helpers';
 import { selectTypeaheadInput } from '../../../../../../helpers/components/typeAhead/select-typeahead-input';
 
 describe('Private practitioner files an Exhibit in Support across a consolidated group', () => {
   it('should land the Exhibit in Support on every case in the group', () => {
-    createTestCaseGroup({
+    createAndServeConsolidatedGroup({
+      navigateToCase: false,
       caseStatus: CASE_STATUS_TYPES.generalDocketReadyForTrial,
       numberOfMemberCases: 1,
       petitionerNames: ['Group Lead Petitioner', 'Group Member Petitioner'],

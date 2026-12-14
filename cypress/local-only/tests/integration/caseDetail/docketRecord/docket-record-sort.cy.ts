@@ -1,6 +1,6 @@
 import { createAndSaveForLaterPaperFiling } from '../../../../../helpers/caseDetail/docketRecord/paperFiling/create-and-save-for-later-paper-filing';
 import { createAndServePaperFiling } from '../../../../../helpers/caseDetail/docketRecord/paperFiling/create-and-serve-paper-filing';
-import { createTestPaperCase } from '../../../../../helpers/fileAPetition/create-test-paper-case';
+import { createAndServePaperPetition } from '../../../../../helpers/fileAPetition/create-and-serve-paper-petition';
 import { goToCase } from '../../../../../helpers/caseDetail/go-to-case';
 import { loginAsDocketClerk } from '../../../../../helpers/authentication/login-as-helpers';
 
@@ -62,72 +62,80 @@ const docketRecordSortTests: DocketRecordSortTest[] = [
 
 describe('Docket record sort', () => {
   it('should display the docket record in the correct order and allow mobile sort changes on a fresh case', () => {
-    createTestPaperCase({ yearReceived: '2022' }).then(({ docketNumber }) => {
-      loginAsDocketClerk();
-      goToCase(docketNumber);
-      createAndServePaperFiling({
-        dateReceived: '01/01/2022',
-        documentType: 'Motion for a New Trial',
-      });
-      createAndSaveForLaterPaperFiling({
-        dateReceived: '01/01/2022',
-        documentType: 'Motion for a New Trial',
-      });
-      goToCase(docketNumber);
-      cy.viewport('iphone-5');
-      cy.get('[data-testid="docket-record-sort-select"]').should(
-        'have.value',
-        'byDate',
-      );
-      cy.get('[data-testid="docket-record-sort-select"]').select('byIndexDesc');
-      cy.get('[data-testid="docket-record-sort-select"]').should(
-        'have.value',
-        'byIndexDesc',
-      );
-
-      cy.viewport(1200, 900);
-      cy.reload(true);
-
-      getColumnTextFields('docket-entry-filedDate').should($cells => {
-        const columnTextFields = $cells.toArray().map(cell => cell.innerText);
-        const sortedColumnsTextFieldsAsc = [...columnTextFields].sort(
-          sortColumnsAsc,
+    createAndServePaperPetition({ yearReceived: '2022' }).then(
+      ({ docketNumber }) => {
+        loginAsDocketClerk();
+        goToCase(docketNumber);
+        createAndServePaperFiling({
+          dateReceived: '01/01/2022',
+          documentType: 'Motion for a New Trial',
+        });
+        createAndSaveForLaterPaperFiling({
+          dateReceived: '01/01/2022',
+          documentType: 'Motion for a New Trial',
+        });
+        goToCase(docketNumber);
+        cy.viewport('iphone-5');
+        cy.get('[data-testid="docket-record-sort-select"]').should(
+          'have.value',
+          'byDate',
+        );
+        cy.get('[data-testid="docket-record-sort-select"]').select(
+          'byIndexDesc',
+        );
+        cy.get('[data-testid="docket-record-sort-select"]').should(
+          'have.value',
+          'byIndexDesc',
         );
 
-        expect(columnTextFields).to.deep.equal(sortedColumnsTextFieldsAsc);
-      });
+        cy.viewport(1200, 900);
+        cy.reload(true);
 
-      docketRecordSortTests.forEach(testInfo => {
-        if (!testInfo.defaultSort) {
-          cy.get(`[data-testid="${testInfo.sortButtonId}"]`).click();
-        }
-        getColumnTextFields(testInfo.columnId).should($cells => {
+        getColumnTextFields('docket-entry-filedDate').should($cells => {
           const columnTextFields = $cells.toArray().map(cell => cell.innerText);
           const sortedColumnsTextFieldsAsc = [...columnTextFields].sort(
             sortColumnsAsc,
           );
 
-          expect(
-            columnTextFields,
-            `${testInfo.fieldName} should sort ascending`,
-          ).to.deep.equal(sortedColumnsTextFieldsAsc);
+          expect(columnTextFields).to.deep.equal(sortedColumnsTextFieldsAsc);
         });
 
-        cy.get(`[data-testid="${testInfo.sortButtonId}"]`).click();
+        docketRecordSortTests.forEach(testInfo => {
+          if (!testInfo.defaultSort) {
+            cy.get(`[data-testid="${testInfo.sortButtonId}"]`).click();
+          }
+          getColumnTextFields(testInfo.columnId).should($cells => {
+            const columnTextFields = $cells
+              .toArray()
+              .map(cell => cell.innerText);
+            const sortedColumnsTextFieldsAsc = [...columnTextFields].sort(
+              sortColumnsAsc,
+            );
 
-        getColumnTextFields(testInfo.columnId).should($cells => {
-          const columnTextFields = $cells.toArray().map(cell => cell.innerText);
-          const sortedColumnsTextFieldsDesc = [...columnTextFields]
-            .sort(sortColumnsAsc)
-            .reverse();
+            expect(
+              columnTextFields,
+              `${testInfo.fieldName} should sort ascending`,
+            ).to.deep.equal(sortedColumnsTextFieldsAsc);
+          });
 
-          expect(
-            columnTextFields,
-            `${testInfo.fieldName} should sort descending`,
-          ).to.deep.equal(sortedColumnsTextFieldsDesc);
+          cy.get(`[data-testid="${testInfo.sortButtonId}"]`).click();
+
+          getColumnTextFields(testInfo.columnId).should($cells => {
+            const columnTextFields = $cells
+              .toArray()
+              .map(cell => cell.innerText);
+            const sortedColumnsTextFieldsDesc = [...columnTextFields]
+              .sort(sortColumnsAsc)
+              .reverse();
+
+            expect(
+              columnTextFields,
+              `${testInfo.fieldName} should sort descending`,
+            ).to.deep.equal(sortedColumnsTextFieldsDesc);
+          });
         });
-      });
-    });
+      },
+    );
   });
 });
 

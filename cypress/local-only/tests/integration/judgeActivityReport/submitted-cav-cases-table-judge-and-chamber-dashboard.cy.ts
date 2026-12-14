@@ -5,11 +5,12 @@ import {
   loginAsColvinChambers,
 } from '../../../../helpers/authentication/login-as-helpers';
 import { logout } from '../../../../helpers/authentication/logout';
-import { createTestCaseGroup } from '../../../../helpers/fileAPetition/create-test-case-group';
+import { createAndServeConsolidatedGroup } from '../../../../helpers/fileAPetition/create-consolidated-case-group';
 
 describe('Submitted/CAV table', () => {
   const createSubmittedCase = (): Cypress.Chainable<string> => {
-    return createTestCaseGroup({
+    return createAndServeConsolidatedGroup({
+      navigateToCase: false,
       caseStatus: CASE_STATUS_TYPES.submitted,
       leadCaseJudge: 'Colvin',
       numberOfMemberCases: 0,

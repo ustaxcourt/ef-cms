@@ -4,7 +4,7 @@ import {
   loginAsPetitionsClerk1,
 } from 'cypress/helpers/authentication/login-as-helpers';
 import { createAndServePaperFiling } from 'cypress/helpers/caseDetail/docketRecord/paperFiling/create-and-serve-paper-filing';
-import { createTestPaperCase } from 'cypress/helpers/fileAPetition/create-test-paper-case';
+import { createAndServePaperPetition } from 'cypress/helpers/fileAPetition/create-and-serve-paper-petition';
 import {
   grantDenyMotionToday,
   GRANT_DENY_MOTION_TYPE,
@@ -35,7 +35,7 @@ describe('Grant/Deny Motion hearing scenarios (T13541, T13542)', () => {
         cy.get('[data-testid="set-calendar-button"]').click();
         cy.get('[data-testid="modal-button-confirm"]').click();
 
-        createTestPaperCase({ yearReceived: '2025' }).then(
+        createAndServePaperPetition({ yearReceived: '2025' }).then(
           ({ docketNumber }) => {
             loginAsCaseServicesSupervisor();
             cy.visit(`/case-detail/${docketNumber}`);
@@ -94,32 +94,34 @@ describe('Grant/Deny Motion hearing scenarios (T13541, T13542)', () => {
       cy.get('[data-testid="set-calendar-button"]').click();
       cy.get('[data-testid="modal-button-confirm"]').click();
 
-      createTestPaperCase({ yearReceived: '2025' }).then(({ docketNumber }) => {
-        loginAsCaseServicesSupervisor();
-        cy.visit(`/case-detail/${docketNumber}`);
-        createAndServePaperFiling({
-          dateReceived: grantDenyMotionToday,
-          documentType: GRANT_DENY_MOTION_TYPE,
-        });
+      createAndServePaperPetition({ yearReceived: '2025' }).then(
+        ({ docketNumber }) => {
+          loginAsCaseServicesSupervisor();
+          cy.visit(`/case-detail/${docketNumber}`);
+          createAndServePaperFiling({
+            dateReceived: grantDenyMotionToday,
+            documentType: GRANT_DENY_MOTION_TYPE,
+          });
 
-        cy.get('[data-testid="tab-case-information"]').click();
-        cy.get('[data-testid="set-for-hearing-button"]').click();
-        cy.get('[data-testid="all-locations-option"]').click();
-        cy.get('[data-testid="trial-session-select"]').select(
-          hearingTrialSessionId,
-        );
-        cy.get('[data-testid="modal-button-confirm"]').click();
+          cy.get('[data-testid="tab-case-information"]').click();
+          cy.get('[data-testid="set-for-hearing-button"]').click();
+          cy.get('[data-testid="all-locations-option"]').click();
+          cy.get('[data-testid="trial-session-select"]').select(
+            hearingTrialSessionId,
+          );
+          cy.get('[data-testid="modal-button-confirm"]').click();
 
-        loginAsColvin();
-        cy.visit(`/case-detail/${docketNumber}`);
-        openGrantDenyMotionFromDocketRecord();
+          loginAsColvin();
+          cy.visit(`/case-detail/${docketNumber}`);
+          openGrantDenyMotionFromDocketRecord();
 
-        cy.get('[data-testid="stricken-from-trial-session"]').should(
-          'be.disabled',
-        );
-        cy.get('[data-testid="jurisdiction-restored"]').should('be.disabled');
-        cy.get('[data-testid="jurisdiction-retained"]').should('be.disabled');
-      });
+          cy.get('[data-testid="stricken-from-trial-session"]').should(
+            'be.disabled',
+          );
+          cy.get('[data-testid="jurisdiction-restored"]').should('be.disabled');
+          cy.get('[data-testid="jurisdiction-retained"]').should('be.disabled');
+        },
+      );
     });
   });
 });

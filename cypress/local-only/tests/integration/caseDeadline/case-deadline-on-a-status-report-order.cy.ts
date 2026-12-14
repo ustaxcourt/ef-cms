@@ -10,8 +10,8 @@ import {
 } from 'cypress/helpers/authentication/login-as-helpers';
 import { createStatusReport } from 'cypress/helpers/caseDetail/docketRecord/courtIssuedFiling/create-status-report-order';
 import { goToCase } from 'cypress/helpers/caseDetail/go-to-case';
-import { createTestCaseGroup } from 'cypress/helpers/fileAPetition/create-test-case-group';
-import { createTestPaperCase } from 'cypress/helpers/fileAPetition/create-test-paper-case';
+import { createAndServeConsolidatedGroup } from 'cypress/helpers/fileAPetition/create-consolidated-case-group';
+import { createAndServePaperPetition } from 'cypress/helpers/fileAPetition/create-and-serve-paper-petition';
 import type { CypressTestCaseGroup } from 'cypress/helpers/cypressTasks/postgres/testCaseFixtures';
 import { getLastDraftOrderElementFromDrafts } from 'cypress/local-only/support/statusReportOrder';
 
@@ -198,19 +198,20 @@ describe('Case Deadline Auto Generation from Status Report Order', () => {
 
 // Helpers to make each test self-contained and avoid shared state
 const setupSingleCase = () => {
-  return createTestPaperCase().then(({ docketNumber }) => {
+  return createAndServePaperPetition().then(({ docketNumber }) => {
     createStatusReport(docketNumber);
     return cy.wrap({ docketNumber });
   });
 };
 
 const setupConsolidatedGroup = (): Cypress.Chainable<CypressTestCaseGroup> => {
-  return createTestCaseGroup({ numberOfMemberCases: 1 }).then(
-    ({ leadDocketNumber, memberDocketNumbers }) => {
-      createStatusReport(leadDocketNumber);
-      return cy.wrap({ leadDocketNumber, memberDocketNumbers });
-    },
-  );
+  return createAndServeConsolidatedGroup({
+    navigateToCase: false,
+    numberOfMemberCases: 1,
+  }).then(({ leadDocketNumber, memberDocketNumbers }) => {
+    createStatusReport(leadDocketNumber);
+    return cy.wrap({ leadDocketNumber, memberDocketNumbers });
+  });
 };
 
 const addDocketEntry = (docketNumber: string) => {

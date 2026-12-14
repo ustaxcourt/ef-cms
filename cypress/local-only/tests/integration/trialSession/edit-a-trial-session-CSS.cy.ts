@@ -13,7 +13,7 @@ import {
   loginAsPetitionsClerk1,
 } from 'cypress/helpers/authentication/login-as-helpers';
 import { CASE_STATUS_TYPES } from '@shared/business/entities/EntityConstants';
-import { createTestPaperCase } from 'cypress/helpers/fileAPetition/create-test-paper-case';
+import { createAndServePaperPetition } from 'cypress/helpers/fileAPetition/create-and-serve-paper-petition';
 import { goToCase } from 'cypress/helpers/caseDetail/go-to-case';
 import { createTestTrialSession as createTrialSession } from 'cypress/helpers/trialSession/create-test-trial-session';
 import { calendarTrialSession } from 'cypress/helpers/trialSession/calendar-trial-session';
@@ -77,7 +77,7 @@ describe('Case Services Supervisor edits an ongoing trial session', () => {
       judge: 'Cohen',
       trialLocation,
     }).then(({ trialSessionId }) => {
-      return createTestPaperCase({
+      return createAndServePaperPetition({
         caseStatus: CASE_STATUS_TYPES.generalDocketReadyForTrial,
         includeApwDocument: false,
         trialLocation,

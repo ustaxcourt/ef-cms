@@ -1,6 +1,6 @@
 import { faker } from '@faker-js/faker';
 import { CASE_STATUS_TYPES } from '@shared/business/entities/EntityConstants';
-import { createTestCaseGroup } from 'cypress/helpers/fileAPetition/create-test-case-group';
+import { createAndServeConsolidatedGroup } from 'cypress/helpers/fileAPetition/create-consolidated-case-group';
 import { assertExists, retry } from 'cypress/helpers/retry';
 import { navigateToDashboard } from 'cypress/local-only/support/pages/maintenance';
 import { searchForCaseByDocketNumber } from 'cypress/local-only/support/pages/public/advanced-search';
@@ -36,19 +36,22 @@ describe('Case Search', () => {
 
     it('should show order search results by [petitioner name, secondary contact name, case caption] when searching', () => {
       const nameToSearchFor = `${faker.person.firstName()} ${faker.person.lastName()}`;
-      createTestCaseGroup({
+      createAndServeConsolidatedGroup({
+        navigateToCase: false,
         caseStatus: CASE_STATUS_TYPES.generalDocket,
         numberOfMemberCases: 0,
         petitionerName: nameToSearchFor,
       }).then(({ leadDocketNumber: primaryContactDocketNumber }) => {
-        createTestCaseGroup({
+        createAndServeConsolidatedGroup({
+          navigateToCase: false,
           additionalPetitionerNames: [nameToSearchFor],
           caseStatus: CASE_STATUS_TYPES.generalDocket,
           numberOfMemberCases: 0,
           petitionerName: `Secondary contact ${nameToSearchFor}`,
         }).then(({ leadDocketNumber: secondaryContactDocketNumber }) => {
           const updatedCaseCaption = `${nameToSearchFor}, name on caseCaption, third-best match, Petitioner`;
-          createTestCaseGroup({
+          createAndServeConsolidatedGroup({
+            navigateToCase: false,
             caseStatus: CASE_STATUS_TYPES.generalDocket,
             caseCaptions: [updatedCaseCaption],
             numberOfMemberCases: 0,
@@ -81,7 +84,8 @@ describe('Case Search', () => {
       const secondaryLastName = faker.person.lastName();
       const secondaryName = `Terrance ${secondaryLastName}`;
 
-      createTestCaseGroup({
+      createAndServeConsolidatedGroup({
+        navigateToCase: false,
         additionalPetitionerNames: [secondaryName],
         caseStatus: CASE_STATUS_TYPES.generalDocket,
         numberOfMemberCases: 0,

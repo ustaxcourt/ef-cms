@@ -3,16 +3,38 @@ import { loginAsDocketClerk } from 'cypress/helpers/authentication/login-as-help
 import { addCaseToGroup } from '../../../../helpers/caseDetail/add-case-to-group';
 import { attachFile } from '../../../../helpers/file/upload-file';
 import { getCaseDetailTab } from '../../../support/pages/case-detail';
-import { createTestCaseGroup } from '../../../../helpers/fileAPetition/create-test-case-group';
-import { createTestPaperCase } from '../../../../helpers/fileAPetition/create-test-paper-case';
+
+import { createAndServePaperPetition } from '../../../../helpers/fileAPetition/create-and-serve-paper-petition';
+import { createAndServeConsolidatedGroup } from '../../../../helpers/fileAPetition/create-consolidated-case-group';
 
 describe('Docket clerk views consolidated case', function () {
+  it('creates a group directly while preserving separate lead and member years', () => {
+    createAndServeConsolidatedGroup({
+      includeApwDocument: false,
+    }).then(({ leadDocketNumber, memberDocketNumbers }) => {
+      expect(leadDocketNumber).to.match(/-19$/);
+      expect(memberDocketNumbers).to.have.length(1);
+      expect(memberDocketNumbers[0]).to.match(/-23$/);
+    });
+  });
+
+  it('creates a group through the UI when useUI is true', () => {
+    createAndServeConsolidatedGroup({
+      includeApwDocument: false,
+      useUI: true,
+    }).then(({ leadDocketNumber, memberDocketNumbers }) => {
+      expect(leadDocketNumber).to.match(/-19$/);
+      expect(memberDocketNumbers).to.have.length(1);
+      expect(memberDocketNumbers[0]).to.match(/-23$/);
+    });
+  });
+
   describe('case detail header', () => {
     let leadDocketNumber: string;
     let memberDocketNumbers: string[];
 
     beforeEach(() => {
-      return createTestCaseGroup({}).then(
+      return createAndServeConsolidatedGroup({ navigateToCase: false }).then(
         ({
           leadDocketNumber: newLeadDocketNumber,
           memberDocketNumbers: newMemberDocketNumbers,
@@ -104,11 +126,11 @@ describe('Docket clerk views consolidated case', function () {
 
   it('should add a case to a group from the lead case', () => {
     const caseStatus = CASE_STATUS_TYPES.generalDocketReadyForTrial;
-    createTestPaperCase({
+    createAndServePaperPetition({
       caseStatus,
       includeApwDocument: false,
     }).then(({ docketNumber: leadDocketNumber }) => {
-      createTestPaperCase({
+      createAndServePaperPetition({
         caseStatus,
         includeApwDocument: false,
       }).then(({ docketNumber: memberDocketNumber }) => {

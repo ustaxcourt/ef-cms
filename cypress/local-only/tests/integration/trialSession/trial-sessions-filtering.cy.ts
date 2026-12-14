@@ -7,7 +7,7 @@ import { createTestTrialSession as createTrialSession } from '../../../../helper
 import { loginAsPetitionsClerk1 } from '../../../../helpers/authentication/login-as-helpers';
 import { goToCase } from '../../../../helpers/caseDetail/go-to-case';
 import { selectTypeaheadInput } from '../../../../helpers/components/typeAhead/select-typeahead-input';
-import { createTestPaperCase } from '../../../../helpers/fileAPetition/create-test-paper-case';
+import { createAndServePaperPetition } from '../../../../helpers/fileAPetition/create-and-serve-paper-petition';
 
 describe('trial sessions filtering', () => {
   it('should filter trial sessions', () => {
@@ -54,7 +54,7 @@ describe('trial sessions filtering', () => {
         'exist',
       );
 
-      createTestPaperCase({
+      createAndServePaperPetition({
         caseStatus: CASE_STATUS_TYPES.generalDocketReadyForTrial,
         procedureType: sessionType,
         trialLocation,

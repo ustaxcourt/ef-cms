@@ -1,6 +1,6 @@
 import { FORMATS, formatNow } from '@shared/business/utilities/DateHandler';
 
-import { createTestCaseGroup } from 'cypress/helpers/fileAPetition/create-test-case-group';
+import { createAndServeConsolidatedGroup } from 'cypress/helpers/fileAPetition/create-consolidated-case-group';
 import {
   loginAsCaseServicesSupervisor,
   loginAsColvin,
@@ -9,7 +9,7 @@ import {
 import { createAndServePaperFiling } from 'cypress/helpers/caseDetail/docketRecord/paperFiling/create-and-serve-paper-filing';
 import { retry } from 'cypress/helpers/retry';
 import { createTestTrialSession as createTrialSession } from 'cypress/helpers/trialSession/create-test-trial-session';
-import { createTestPaperCase } from 'cypress/helpers/fileAPetition/create-test-paper-case';
+import { createAndServePaperPetition } from 'cypress/helpers/fileAPetition/create-and-serve-paper-petition';
 import {
   selectSection,
   selectRecipient,
@@ -37,22 +37,23 @@ describe('file motion response order', () => {
   const formattedToday = formatNow(FORMATS.MONTH_DAY_YEAR);
   const motionType = 'Motion for a New Trial';
   const createMotionCase = (): Cypress.Chainable<MotionCaseFixture> => {
-    return createTestCaseGroup({ numberOfMemberCases: 0 }).then(
-      ({ leadDocketNumber: docketNumber }) => {
-        loginAsCaseServicesSupervisor();
-        cy.visit(`/case-detail/${docketNumber}`);
+    return createAndServeConsolidatedGroup({
+      navigateToCase: false,
+      numberOfMemberCases: 0,
+    }).then(({ leadDocketNumber: docketNumber }) => {
+      loginAsCaseServicesSupervisor();
+      cy.visit(`/case-detail/${docketNumber}`);
 
-        return createAndServePaperFiling({
-          dateReceived: today,
-          documentType: motionType,
-        }).then(({ docketEntryId }) => {
-          return cy.wrap({
-            docketNumber,
-            motionDocketEntryId: docketEntryId,
-          });
+      return createAndServePaperFiling({
+        dateReceived: today,
+        documentType: motionType,
+      }).then(({ docketEntryId }) => {
+        return cy.wrap({
+          docketNumber,
+          motionDocketEntryId: docketEntryId,
         });
-      },
-    );
+      });
+    });
   };
 
   const createMotionCaseForJudge = (): Cypress.Chainable<MotionCaseFixture> => {
@@ -364,27 +365,29 @@ describe('file motion response order', () => {
     ];
     const allCasesLabel = 'All cases in this group';
 
-    createTestCaseGroup({}).then(({ leadDocketNumber }) => {
-      loginAsCaseServicesSupervisor();
-      cy.visit(`/case-detail/${leadDocketNumber}`);
+    createAndServeConsolidatedGroup({ navigateToCase: false }).then(
+      ({ leadDocketNumber }) => {
+        loginAsCaseServicesSupervisor();
+        cy.visit(`/case-detail/${leadDocketNumber}`);
 
-      createAndServePaperFiling({
-        dateReceived: today,
-        documentType: motionType,
-      }).then(({ docketEntryId }) => {
-        loginAsColvin();
-        openOrderResponseFromDocumentView({
-          docketNumber: leadDocketNumber,
-          motionDocketEntryId: docketEntryId,
+        createAndServePaperFiling({
+          dateReceived: today,
+          documentType: motionType,
+        }).then(({ docketEntryId }) => {
+          loginAsColvin();
+          openOrderResponseFromDocumentView({
+            docketNumber: leadDocketNumber,
+            motionDocketEntryId: docketEntryId,
+          });
+          enterResponseDate(today);
+
+          cy.get(`input[type="radio"][value="${allCasesLabel}"]`).should(
+            'be.checked',
+          );
+          saveDraftAndAssertContents(expectedContents);
         });
-        enterResponseDate(today);
-
-        cy.get(`input[type="radio"][value="${allCasesLabel}"]`).should(
-          'be.checked',
-        );
-        saveDraftAndAssertContents(expectedContents);
-      });
-    });
+      },
+    );
   });
 
   it('should allow a judge to strike a case from a trial session when filing a motion response order', () => {
@@ -401,7 +404,7 @@ describe('file motion response order', () => {
       cy.contains('Set Calendar').click();
       cy.contains('Yes, Set Calendar').click();
 
-      createTestPaperCase({
+      createAndServePaperPetition({
         yearReceived: '2025',
       }).then(({ docketNumber }) => {
         loginAsCaseServicesSupervisor();
@@ -445,31 +448,37 @@ describe('file motion response order', () => {
       cy.contains('Set Calendar').click();
       cy.contains('Yes, Set Calendar').click();
 
-      createTestCaseGroup({}).then(({ leadDocketNumber }) => {
-        loginAsCaseServicesSupervisor();
-        cy.visit(`/case-detail/${leadDocketNumber}`);
+      createAndServeConsolidatedGroup({ navigateToCase: false }).then(
+        ({ leadDocketNumber }) => {
+          loginAsCaseServicesSupervisor();
+          cy.visit(`/case-detail/${leadDocketNumber}`);
 
-        createAndServePaperFiling({
-          dateReceived: today,
-          documentType: motionType,
-        }).then(({ docketEntryId }) => {
-          cy.get('[data-testid="tab-case-information"]').click();
-          cy.get('[data-testid="add-to-trial-session-btn"]').click();
-          cy.get('#show-all-locations-true').click({ force: true });
-          cy.get('[data-testid="trial-session-select"]').select(trialSessionId);
-          cy.get('[data-testid="modal-button-confirm"]').click();
+          createAndServePaperFiling({
+            dateReceived: today,
+            documentType: motionType,
+          }).then(({ docketEntryId }) => {
+            cy.get('[data-testid="tab-case-information"]').click();
+            cy.get('[data-testid="add-to-trial-session-btn"]').click();
+            cy.get('#show-all-locations-true').click({ force: true });
+            cy.get('[data-testid="trial-session-select"]').select(
+              trialSessionId,
+            );
+            cy.get('[data-testid="modal-button-confirm"]').click();
 
-          loginAsColvin();
-          openOrderResponseFromDocumentView({
-            docketNumber: leadDocketNumber,
-            motionDocketEntryId: docketEntryId,
+            loginAsColvin();
+            openOrderResponseFromDocumentView({
+              docketNumber: leadDocketNumber,
+              motionDocketEntryId: docketEntryId,
+            });
+            enterResponseDate(today);
+            cy.get('#case-is-stricken-from-trial-session').check({
+              force: true,
+            });
+            cy.get('#case-is-stricken-from-trial-session').should('be.checked');
+            saveDraftAndAssertContents(expectedContents);
           });
-          enterResponseDate(today);
-          cy.get('#case-is-stricken-from-trial-session').check({ force: true });
-          cy.get('#case-is-stricken-from-trial-session').should('be.checked');
-          saveDraftAndAssertContents(expectedContents);
-        });
-      });
+        },
+      );
     });
   });
 

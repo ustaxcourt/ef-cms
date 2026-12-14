@@ -2,7 +2,7 @@ import {
   addOrderToDocketEntry,
   createOrder,
 } from '../../../../helpers/caseDetail/docketRecord/courtIssuedFiling/create-order-and-decision';
-import { createTestPaperCase } from '../../../../helpers/fileAPetition/create-test-paper-case';
+import { createAndServePaperPetition } from '../../../../helpers/fileAPetition/create-and-serve-paper-petition';
 import { goToCase } from '../../../../helpers/caseDetail/go-to-case';
 import { dismissPaperServiceNotice } from '../../../../helpers/grantDenyMotion/grant-deny-motion-helpers';
 import {
@@ -35,7 +35,7 @@ const createAndServeOrder = ({
 
 describe('Private privatePractitioner', () => {
   it('should allow for searching for orders after serving them if not sealed', () => {
-    createTestPaperCase({ includeApwDocument: false }).then(
+    createAndServePaperPetition({ includeApwDocument: false }).then(
       ({ docketNumber }) => {
         openCaseAsDocketClerk(docketNumber);
         createAndServeOrder({
@@ -160,7 +160,7 @@ describe('Private privatePractitioner', () => {
   });
 
   it('should not show orders in a sealed case to unassociated user in search results', () => {
-    createTestPaperCase({ includeApwDocument: false }).then(
+    createAndServePaperPetition({ includeApwDocument: false }).then(
       ({ docketNumber }) => {
         openCaseAsDocketClerk(docketNumber);
         createAndServeOrder({
@@ -207,7 +207,7 @@ describe('Private privatePractitioner', () => {
   });
 
   it('should not show sealed orders in an unsealed case to unassociated user in search results', () => {
-    createTestPaperCase({ includeApwDocument: false }).then(
+    createAndServePaperPetition({ includeApwDocument: false }).then(
       ({ docketNumber }) => {
         openCaseAsDocketClerk(docketNumber);
         createAndServeOrder({
@@ -247,7 +247,7 @@ describe('Private privatePractitioner', () => {
   });
 
   it('should show sealed-from-public orders in an unsealed case to associated user in search results', () => {
-    createTestPaperCase({ includeApwDocument: false }).then(
+    createAndServePaperPetition({ includeApwDocument: false }).then(
       ({ docketNumber }) => {
         openCaseAsDocketClerk(docketNumber);
         createAndServeOrder({
@@ -295,7 +295,7 @@ describe('Private privatePractitioner', () => {
   });
 
   it('should not show sealed-from-all orders in an unsealed case to associated user in search results', () => {
-    createTestPaperCase({ includeApwDocument: false }).then(
+    createAndServePaperPetition({ includeApwDocument: false }).then(
       ({ docketNumber }) => {
         openCaseAsDocketClerk(docketNumber);
         createAndServeOrder({

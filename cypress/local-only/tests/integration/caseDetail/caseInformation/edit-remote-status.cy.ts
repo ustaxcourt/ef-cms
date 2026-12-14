@@ -6,7 +6,7 @@ import {
   loginAsTrialClerk,
   loginAsCaseServicesSupervisor,
 } from 'cypress/helpers/authentication/login-as-helpers';
-import { createTestPaperCase } from 'cypress/helpers/fileAPetition/create-test-paper-case';
+import { createAndServePaperPetition } from 'cypress/helpers/fileAPetition/create-and-serve-paper-petition';
 import { getCaseDetailTab } from 'cypress/local-only/support/pages/case-detail';
 import {
   calculateISODate,
@@ -21,7 +21,7 @@ import { createTestTrialSession as createTrialSession } from 'cypress/helpers/tr
 describe('Edit Remote Status', () => {
   describe('As a Docket Clerk', () => {
     it('should allow docket clerk to edit remote status and add a granted date', () => {
-      createTestPaperCase().then(({ docketNumber }) => {
+      createAndServePaperPetition().then(({ docketNumber }) => {
         loginAsDocketClerk();
         goToCase(docketNumber);
         getCaseDetailTab('case-information').click();
@@ -48,7 +48,7 @@ describe('Edit Remote Status', () => {
     });
 
     it('should allow docket clerk to clear the remote status date', () => {
-      createTestPaperCase().then(({ docketNumber }) => {
+      createAndServePaperPetition().then(({ docketNumber }) => {
         loginAsDocketClerk();
         goToCase(docketNumber);
         getCaseDetailTab('case-information').click();
@@ -80,7 +80,7 @@ describe('Edit Remote Status', () => {
     });
 
     it('should show validation error for invalid date format', () => {
-      createTestPaperCase().then(({ docketNumber }) => {
+      createAndServePaperPetition().then(({ docketNumber }) => {
         loginAsDocketClerk();
         goToCase(docketNumber);
         getCaseDetailTab('case-information').click();
@@ -99,7 +99,7 @@ describe('Edit Remote Status', () => {
     });
 
     it('should display remote status date in Trial Information section when case is not scheduled', () => {
-      createTestPaperCase().then(({ docketNumber }) => {
+      createAndServePaperPetition().then(({ docketNumber }) => {
         loginAsDocketClerk();
         goToCase(docketNumber);
         getCaseDetailTab('case-information').click();
@@ -118,7 +118,7 @@ describe('Edit Remote Status', () => {
     });
 
     it('should show validation error when trying to save without a date and no existing date', () => {
-      createTestPaperCase().then(({ docketNumber }) => {
+      createAndServePaperPetition().then(({ docketNumber }) => {
         loginAsDocketClerk();
         goToCase(docketNumber);
         getCaseDetailTab('case-information').click();
@@ -134,7 +134,7 @@ describe('Edit Remote Status', () => {
     });
 
     it('should allow docket clerk to cancel editing without saving changes', () => {
-      createTestPaperCase().then(({ docketNumber }) => {
+      createAndServePaperPetition().then(({ docketNumber }) => {
         loginAsDocketClerk();
         goToCase(docketNumber);
         getCaseDetailTab('case-information').click();
@@ -157,7 +157,7 @@ describe('Edit Remote Status', () => {
     });
 
     it('should not allow future dates for remote trial granted date', () => {
-      createTestPaperCase().then(({ docketNumber }) => {
+      createAndServePaperPetition().then(({ docketNumber }) => {
         loginAsDocketClerk();
         goToCase(docketNumber);
         getCaseDetailTab('case-information').click();
@@ -180,7 +180,7 @@ describe('Edit Remote Status', () => {
       loginAsPetitionsClerk1();
       createTrialSession({ trialLocation: 'Birmingham, Alabama' }).then(
         ({ trialSessionId }) => {
-          createTestPaperCase().then(({ docketNumber }) => {
+          createAndServePaperPetition().then(({ docketNumber }) => {
             loginAsDocketClerk();
             goToCase(docketNumber);
 
@@ -223,7 +223,7 @@ describe('Edit Remote Status', () => {
 
   describe('As a Clerk of The Court', () => {
     it('should allow clerk of the court to edit remote status and add a granted date', () => {
-      createTestPaperCase().then(({ docketNumber }) => {
+      createAndServePaperPetition().then(({ docketNumber }) => {
         loginAsClerkOfCourt();
         goToCase(docketNumber);
         getCaseDetailTab('case-information').click();
@@ -252,7 +252,7 @@ describe('Edit Remote Status', () => {
 
   describe('As a Case Services Supervisor', () => {
     it('should allow case services supervisor to edit remote status and add a granted date', () => {
-      createTestPaperCase().then(({ docketNumber }) => {
+      createAndServePaperPetition().then(({ docketNumber }) => {
         loginAsCaseServicesSupervisor();
         goToCase(docketNumber);
         getCaseDetailTab('case-information').click();
@@ -281,7 +281,7 @@ describe('Edit Remote Status', () => {
 
   describe('As a Trial Clerk', () => {
     it('should not allow trial clerk to edit remote status and add a granted date', () => {
-      createTestPaperCase().then(({ docketNumber }) => {
+      createAndServePaperPetition().then(({ docketNumber }) => {
         loginAsTrialClerk();
         goToCase(docketNumber);
         getCaseDetailTab('case-information').click();
@@ -315,7 +315,7 @@ describe('Edit Remote Status', () => {
 
   describe('Edit Remote Status persistence', () => {
     it('should persist remote trial granted date after page refresh', () => {
-      createTestPaperCase().then(({ docketNumber }) => {
+      createAndServePaperPetition().then(({ docketNumber }) => {
         loginAsDocketClerk();
         goToCase(docketNumber);
         getCaseDetailTab('case-information').click();
@@ -336,7 +336,7 @@ describe('Edit Remote Status', () => {
     });
 
     it('should allow updating an existing remote trial granted date', () => {
-      createTestPaperCase().then(({ docketNumber }) => {
+      createAndServePaperPetition().then(({ docketNumber }) => {
         loginAsDocketClerk();
         goToCase(docketNumber);
         getCaseDetailTab('case-information').click();

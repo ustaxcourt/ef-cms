@@ -27,6 +27,8 @@ import {
 } from './cypress/helpers/cypressTasks/postgres/postgres-helpers';
 import { unzipFile } from './cypress/helpers/file/unzip-file';
 import { waitForNoce } from './cypress/helpers/cypressTasks/postgres/wait-for-noce';
+import { createCypressTestCaseGroup } from './cypress/helpers/cypressTasks/postgres/testCaseFixtures';
+import type { CypressTestCaseGroupOptions } from './cypress/helpers/cypressTasks/postgres/testCaseFixtures';
 
 export default defineConfig({
   chromeWebSecurity: true,
@@ -62,6 +64,9 @@ export default defineConfig({
             userId,
             userName,
           });
+        },
+        createCypressTestCaseGroup(args: CypressTestCaseGroupOptions) {
+          return createCypressTestCaseGroup(args);
         },
         deleteAllCypressTestAccounts() {
           return deleteAllCypressTestAccounts();

@@ -10,7 +10,7 @@ import {
   SESSION_TYPES,
 } from '@shared/business/entities/EntityConstants';
 import { loginAsClerkOfCourt } from 'cypress/helpers/authentication/login-as-helpers';
-import { createTestPaperCase } from 'cypress/helpers/fileAPetition/create-test-paper-case';
+import { createAndServePaperPetition } from 'cypress/helpers/fileAPetition/create-and-serve-paper-petition';
 import {
   createMessage,
   enterSubject,
@@ -148,7 +148,7 @@ describe('Clerk of Court Dashboard', () => {
   it('should display petitions data', () => {
     const receivedAt = createISODateString();
 
-    createTestPaperCase({ receivedAt }).then(() => {
+    createAndServePaperPetition({ receivedAt }).then(() => {
       cy.intercept('GET', '**/clerk-dashboard-stats/petitions').as(
         'clerkDashboardStats',
       );
@@ -615,7 +615,7 @@ describe('Clerk of Court Dashboard', () => {
   });
 
   it('should display messages', () => {
-    createTestPaperCase().then(({ docketNumber }) => {
+    createAndServePaperPetition().then(({ docketNumber }) => {
       loginAsClerkOfCourt();
       cy.visit(`/case-detail/${docketNumber}`);
       createMessage();

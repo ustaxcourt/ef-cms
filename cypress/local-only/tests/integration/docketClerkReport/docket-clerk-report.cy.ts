@@ -4,8 +4,8 @@ import {
   attachSamplePdfFile,
 } from '../../../../helpers/file/upload-file';
 import { calendarTrialSession } from '../../../../helpers/trialSession/calendar-trial-session';
-import { createTestCaseGroup } from '../../../../helpers/fileAPetition/create-test-case-group';
-import { createTestPaperCase } from '../../../../helpers/fileAPetition/create-test-paper-case';
+import { createAndServeConsolidatedGroup } from '../../../../helpers/fileAPetition/create-consolidated-case-group';
+import { createAndServePaperPetition } from '../../../../helpers/fileAPetition/create-and-serve-paper-petition';
 import { createTestTrialSession as createTrialSession } from '../../../../helpers/trialSession/create-test-trial-session';
 import { externalUserCreatesElectronicCase } from '../../../../helpers/fileAPetition/petitioner-creates-electronic-case';
 import { goToCase } from '../../../../helpers/caseDetail/go-to-case';
@@ -269,7 +269,7 @@ describe('Docket Clerk Report', () => {
 
   describe('Messages batch-selection', () => {
     before(() => {
-      createTestPaperCase().then(({ docketNumber }) => {
+      createAndServePaperPetition().then(({ docketNumber }) => {
         loginAsPetitionsClerk1();
         goToCase(docketNumber);
         for (let i = 0; i < 2; i++) {
@@ -503,91 +503,92 @@ describe('Docket Clerk Report', () => {
 
   describe('Document QC - consolidated case grouping', () => {
     it('groups a consolidated lead + member case into a single row in the Processed tab', () => {
-      createTestCaseGroup({ numberOfMemberCases: 1 }).then(
-        ({ leadDocketNumber, memberDocketNumbers }) => {
-          loginAsDocketClerk1();
-          goToCase(leadDocketNumber);
-          cy.get('[data-testid="case-detail-menu-button"]').click();
-          cy.get('[data-testid="menu-button-add-paper-filing"]').click();
+      createAndServeConsolidatedGroup({
+        navigateToCase: false,
+        numberOfMemberCases: 1,
+      }).then(({ leadDocketNumber, memberDocketNumbers }) => {
+        loginAsDocketClerk1();
+        goToCase(leadDocketNumber);
+        cy.get('[data-testid="case-detail-menu-button"]').click();
+        cy.get('[data-testid="menu-button-add-paper-filing"]').click();
 
-          cy.get(
-            '.usa-date-picker__wrapper > [data-testid="date-received-picker"]',
-          ).click();
-          cy.get(
-            '.usa-date-picker__wrapper > [data-testid="date-received-picker"]',
-          ).type('01/01/2018');
+        cy.get(
+          '.usa-date-picker__wrapper > [data-testid="date-received-picker"]',
+        ).click();
+        cy.get(
+          '.usa-date-picker__wrapper > [data-testid="date-received-picker"]',
+        ).type('01/01/2018');
 
-          selectTypeaheadInput('primary-document-type-search', 'M115');
-          selectTypeaheadInput('secondary-document-type-search', 'NCON');
+        selectTypeaheadInput('primary-document-type-search', 'M115');
+        selectTypeaheadInput('secondary-document-type-search', 'NCON');
 
-          cy.get('[data-testid="filed-by-option"]')
-            .contains('Petitioner')
-            .click();
-          cy.get('[data-testid="objections-No"]').click();
+        cy.get('[data-testid="filed-by-option"]')
+          .contains('Petitioner')
+          .click();
+        cy.get('[data-testid="objections-No"]').click();
 
-          cy.get('[data-testid="upload-pdf-button"]').click();
-          attachFile({
-            filePath: 'sample.pdf',
-            selector: '[data-testid="primaryDocumentFile-file-input"]',
-            selectorToAwaitOnSuccess: '[data-testid="remove-pdf"]',
-          });
+        cy.get('[data-testid="upload-pdf-button"]').click();
+        attachFile({
+          filePath: 'sample.pdf',
+          selector: '[data-testid="primaryDocumentFile-file-input"]',
+          selectorToAwaitOnSuccess: '[data-testid="remove-pdf"]',
+        });
 
-          cy.get('[data-testid="save-for-later"]').click();
-          cy.get('[data-testid="success-alert"]').contains(
-            'Your entry has been added to the docket record.',
+        cy.get('[data-testid="save-for-later"]').click();
+        cy.get('[data-testid="success-alert"]').contains(
+          'Your entry has been added to the docket record.',
+        );
+
+        // Open the saved-for-later filing from My Document QC, adjust the
+        // secondary doc type, then serve it across the whole consolidated
+        // group so the resulting docket entry is multi-docketed.
+        cy.get('[data-testid="document-qc-nav-item"]').click();
+        cy.get(
+          '[data-testid="individual-work-queue-in-progress-button"]',
+        ).click();
+        cy.get(
+          `[data-testid="${leadDocketNumber}-qc-item-row"] [data-testid="qc-link"]`,
+        ).click();
+        selectTypeaheadInput('secondary-document-type-search', 'Answer');
+        cy.get('[data-testid="save-and-serve"]').click();
+
+        cy.get('[data-testid="confirm-initiate-service-modal"]').should(
+          'exist',
+        );
+        cy.get('[data-testid="consolidated-case-checkbox-all"]').check({
+          force: true,
+        });
+        cy.get('[data-testid="modal-button-confirm"]').click();
+        cy.get('[data-testid="loading-overlay"]').should('not.exist');
+
+        getUserByEmail('docketclerk1@example.com').then(docketClerkInfo => {
+          loginAsCaseServicesSupervisor();
+          cy.visit('/reports/docket-clerk-report');
+          cy.get('[data-testid="docket-clerk-report-clerk-select"]').select(
+            docketClerkInfo.userId,
           );
-
-          // Open the saved-for-later filing from My Document QC, adjust the
-          // secondary doc type, then serve it across the whole consolidated
-          // group so the resulting docket entry is multi-docketed.
-          cy.get('[data-testid="document-qc-nav-item"]').click();
-          cy.get(
-            '[data-testid="individual-work-queue-in-progress-button"]',
-          ).click();
-          cy.get(
-            `[data-testid="${leadDocketNumber}-qc-item-row"] [data-testid="qc-link"]`,
-          ).click();
-          selectTypeaheadInput('secondary-document-type-search', 'Answer');
-          cy.get('[data-testid="save-and-serve"]').click();
-
-          cy.get('[data-testid="confirm-initiate-service-modal"]').should(
-            'exist',
+          cy.get('[data-testid="docket-clerk-report-page-type-select"]').select(
+            'documentQC',
           );
-          cy.get('[data-testid="consolidated-case-checkbox-all"]').check({
-            force: true,
-          });
-          cy.get('[data-testid="modal-button-confirm"]').click();
-          cy.get('[data-testid="loading-overlay"]').should('not.exist');
+          cy.get('[data-testid="docket-clerk-report-run-button"]').click();
 
-          getUserByEmail('docketclerk1@example.com').then(docketClerkInfo => {
-            loginAsCaseServicesSupervisor();
-            cy.visit('/reports/docket-clerk-report');
-            cy.get('[data-testid="docket-clerk-report-clerk-select"]').select(
-              docketClerkInfo.userId,
-            );
-            cy.get(
-              '[data-testid="docket-clerk-report-page-type-select"]',
-            ).select('documentQC');
-            cy.get('[data-testid="docket-clerk-report-run-button"]').click();
+          cy.get(
+            '[data-testid="docket-clerk-report-qc-processed-tab"]',
+          ).click();
 
-            cy.get(
-              '[data-testid="docket-clerk-report-qc-processed-tab"]',
-            ).click();
-
-            cy.get(
-              `[data-testid="docket-clerk-report-docket-number-${leadDocketNumber}"]`,
-            )
-              .closest('tr')
-              .within(() => {
-                memberDocketNumbers.forEach(memberDocketNumber => {
-                  cy.contains('.member-case-line', memberDocketNumber).should(
-                    'exist',
-                  );
-                });
+          cy.get(
+            `[data-testid="docket-clerk-report-docket-number-${leadDocketNumber}"]`,
+          )
+            .closest('tr')
+            .within(() => {
+              memberDocketNumbers.forEach(memberDocketNumber => {
+                cy.contains('.member-case-line', memberDocketNumber).should(
+                  'exist',
+                );
               });
-          });
-        },
-      );
+            });
+        });
+      });
     });
   });
 
@@ -626,7 +627,7 @@ describe('Docket Clerk Report', () => {
     }
 
     before(() => {
-      createTestPaperCase().then(({ docketNumber }) => {
+      createAndServePaperPetition().then(({ docketNumber }) => {
         getUserByEmail('docketclerk1@example.com').then(info => {
           docketClerkInfo = info;
 
@@ -740,53 +741,54 @@ describe('Docket Clerk Report', () => {
 
   describe('Messages page type - consolidated case icon', () => {
     it('shows the lead-case and consolidated-case icons on messages sent from cases in a consolidated group', () => {
-      createTestCaseGroup({ numberOfMemberCases: 1 }).then(
-        ({ leadDocketNumber, memberDocketNumbers }) => {
-          getUserByEmail('docketclerk1@example.com').then(docketClerkInfo => {
-            loginAsPetitionsClerk1();
+      createAndServeConsolidatedGroup({
+        navigateToCase: false,
+        numberOfMemberCases: 1,
+      }).then(({ leadDocketNumber, memberDocketNumbers }) => {
+        getUserByEmail('docketclerk1@example.com').then(docketClerkInfo => {
+          loginAsPetitionsClerk1();
 
-            goToCase(leadDocketNumber);
-            sendCaseMessage({
-              body: 'Consolidated icon test',
-              section: 'docket',
-              subject: 'Lead Case Message',
-              toUserId: docketClerkInfo.userId,
-            });
-
-            goToCase(memberDocketNumbers[0]);
-            sendCaseMessage({
-              body: 'Consolidated icon test',
-              section: 'docket',
-              subject: 'Member Case Message',
-              toUserId: docketClerkInfo.userId,
-            });
-
-            loginAsCaseServicesSupervisor();
-            cy.visit('/reports/docket-clerk-report');
-            cy.get('[data-testid="docket-clerk-report-clerk-select"]').select(
-              docketClerkInfo.userId,
-            );
-            cy.get(
-              '[data-testid="docket-clerk-report-page-type-select"]',
-            ).select('messages');
-            cy.get('[data-testid="docket-clerk-report-run-button"]').click();
-
-            cy.contains(
-              '#docket-clerk-report-messages-inbox tr',
-              'Lead Case Message',
-            )
-              .find('[aria-label="Lead case"]')
-              .should('exist');
-
-            cy.contains(
-              '#docket-clerk-report-messages-inbox tr',
-              'Member Case Message',
-            )
-              .find('[aria-label="Consolidated case"]')
-              .should('exist');
+          goToCase(leadDocketNumber);
+          sendCaseMessage({
+            body: 'Consolidated icon test',
+            section: 'docket',
+            subject: 'Lead Case Message',
+            toUserId: docketClerkInfo.userId,
           });
-        },
-      );
+
+          goToCase(memberDocketNumbers[0]);
+          sendCaseMessage({
+            body: 'Consolidated icon test',
+            section: 'docket',
+            subject: 'Member Case Message',
+            toUserId: docketClerkInfo.userId,
+          });
+
+          loginAsCaseServicesSupervisor();
+          cy.visit('/reports/docket-clerk-report');
+          cy.get('[data-testid="docket-clerk-report-clerk-select"]').select(
+            docketClerkInfo.userId,
+          );
+          cy.get('[data-testid="docket-clerk-report-page-type-select"]').select(
+            'messages',
+          );
+          cy.get('[data-testid="docket-clerk-report-run-button"]').click();
+
+          cy.contains(
+            '#docket-clerk-report-messages-inbox tr',
+            'Lead Case Message',
+          )
+            .find('[aria-label="Lead case"]')
+            .should('exist');
+
+          cy.contains(
+            '#docket-clerk-report-messages-inbox tr',
+            'Member Case Message',
+          )
+            .find('[aria-label="Consolidated case"]')
+            .should('exist');
+        });
+      });
     });
   });
 });

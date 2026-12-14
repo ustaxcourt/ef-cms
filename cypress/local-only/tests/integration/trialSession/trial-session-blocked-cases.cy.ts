@@ -1,7 +1,7 @@
 import { loginAsPetitionsClerk1 } from '../../../../helpers/authentication/login-as-helpers';
 import { createTestTrialSession as createTrialSession } from '../../../../helpers/trialSession/create-test-trial-session';
 import { createAndServePaperPetition } from '../../../../helpers/fileAPetition/create-and-serve-paper-petition';
-import { createTestPaperCase } from '../../../../helpers/fileAPetition/create-test-paper-case';
+
 import { goToCase } from '../../../../helpers/caseDetail/go-to-case';
 import {
   CASE_TYPES_MAP,
@@ -31,6 +31,7 @@ describe('Trial Session Blocked Cases', () => {
       caseType: 'Other',
       yearReceived: '2019',
       includeApwDocument: true,
+      useUI: true,
     }).then(({ docketNumber }) => {
       goToCase(docketNumber);
 
@@ -44,7 +45,7 @@ describe('Trial Session Blocked Cases', () => {
   });
 
   it('should verify case appears in pending reports when APW is included', () => {
-    createTestPaperCase({
+    createAndServePaperPetition({
       procedureType: PROCEDURE_TYPES_MAP.small,
       trialLocation,
       caseType: CASE_TYPES_MAP.other,

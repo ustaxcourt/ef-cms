@@ -1,19 +1,20 @@
 import { createOrderOnConsolidatedCase } from '../../../../../../helpers/caseDetail/docketRecord/courtIssuedFiling/create-order';
 import { goToCase } from '../../../../../../helpers/caseDetail/go-to-case';
 import { loginAsDocketClerk1 } from '../../../../../../helpers/authentication/login-as-helpers';
-import { createTestCaseGroup } from '../../../../../../helpers/fileAPetition/create-test-case-group';
+import { createAndServeConsolidatedGroup } from '../../../../../../helpers/fileAPetition/create-consolidated-case-group';
 
 describe('Docket clerk creates and edits draft order with selected docket numbers', function () {
   let leadCase: string;
 
   beforeEach(() => {
-    return createTestCaseGroup({ includeApwDocument: false }).then(
-      ({ leadDocketNumber }) => {
-        leadCase = leadDocketNumber;
-        loginAsDocketClerk1();
-        goToCase(leadCase);
-      },
-    );
+    return createAndServeConsolidatedGroup({
+      navigateToCase: false,
+      includeApwDocument: false,
+    }).then(({ leadDocketNumber }) => {
+      leadCase = leadDocketNumber;
+      loginAsDocketClerk1();
+      goToCase(leadCase);
+    });
   });
 
   it('should create an order with ALL cases selected', () => {
