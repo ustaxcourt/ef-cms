@@ -72,6 +72,13 @@ export const docketClerkCreatesATrialSessionOperation = async (
     });
   }
 
+  expect(cerebralTest.getState('form')).toMatchObject({
+    address1: '123 Flavor Ave',
+    city: 'Seattle',
+    postalCode: '98101',
+    state: 'WA',
+  });
+
   await cerebralTest.runSequence('formatAndUpdateDateFromDatePickerSequence', {
     key: 'startDate',
     toFormat: FORMATS.ISO,

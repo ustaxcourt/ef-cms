@@ -1,4 +1,5 @@
 import { CASE_STATUS_TYPES } from '@shared/business/entities/EntityConstants';
+import { INTERNAL_FILING_EVENTS } from '@shared/business/entities/docketEntry/internalFilingEvents';
 import { createAndServeConsolidatedGroup } from '../../../../helpers/fileAPetition/create-consolidated-case-group';
 import { createAndServePaperPetition } from '../../../../helpers/fileAPetition/create-and-serve-paper-petition';
 import { externalUserCreatesElectronicCase } from '../../../../helpers/fileAPetition/petitioner-creates-electronic-case';
@@ -29,6 +30,7 @@ import {
   loginAsReportersOffice,
   loginAsTrialClerk,
 } from '../../../../helpers/authentication/login-as-helpers';
+import { createOrder } from '../../../../helpers/caseDetail/docketRecord/courtIssuedFiling/create-order-and-decision';
 import { petitionsClerkQcsAndServesElectronicCase } from '../../../../helpers/documentQC/petitions-clerk-qcs-and-serves-electronic-case';
 import { petitionerFilesDocumentForDocketClerkQc } from '../../../../helpers/caseDetail/docketRecord/electronicFiling/petitioner-files-and-docket-clerk-completes-document-qc';
 
@@ -127,6 +129,147 @@ describe('Messages', () => {
           fillOutMessageField();
           sendMessage();
           progressIndicatorDoesNotExist();
+        });
+      });
+    });
+
+    describe('Docket clerk creates and attaches a document and sends a message on a "New" case', () => {
+      it('should go to case detail and open the dialog to create a new message with an attachment', () => {
+        cy.intercept('POST', '**/messages').as('createMessage');
+        const motionType = 'Motion to Dismiss';
+        const motionEvent = INTERNAL_FILING_EVENTS['Motion'].find(
+          event => event.documentType === motionType,
+        );
+        if (!motionEvent) {
+          throw new Error(`Unknown motion document type: ${motionType}`);
+        }
+
+        createFreshNewCase().then(docketNumber => {
+          cy.task<{ docketNumber: string; motionDocketEntryId: string }>(
+            'createCypressTestMotionResponseCase',
+            {
+              dateReceived: '01/02/2020',
+              motionType: motionEvent.documentType,
+            },
+          )
+            .then(({ docketNumber: sourceDocketNumber }) =>
+              cy.task<null>('cloneCypressTestDocketEntriesToCaseGroup', {
+                sourceGroup: {
+                  leadDocketNumber: sourceDocketNumber,
+                  memberDocketNumbers: [],
+                },
+                targetGroup: {
+                  leadDocketNumber: docketNumber,
+                  memberDocketNumbers: [],
+                },
+              }),
+            )
+            .then(() =>
+              cy.visit(`/case-detail/${docketNumber}`).then(window => {
+                cy.stub(window, 'open').as('windowOpen');
+              }),
+            )
+            .then(() =>
+              cy.task<{ docketEntryId: string }[]>(
+                'getDocketEntryIdsByDocketNumberAndEventCode',
+                { docketNumber, eventCode: motionEvent.eventCode },
+              ),
+            )
+            .then(motionDocketEntryIds => {
+              const docketEntryId = motionDocketEntryIds[0]?.docketEntryId;
+              if (!docketEntryId) {
+                throw new Error(
+                  `No ${motionType} docket entry found for ${docketNumber}`,
+                );
+              }
+
+              createMessage();
+              selectSection('ADC');
+              selectRecipient('Test ADC');
+              enterSubject();
+              fillOutMessageField();
+
+              cy.get('[data-testid="select-document"]').select(docketEntryId);
+              cy.get(
+                `[data-testid="open-message-attachment-document-${docketEntryId}"]`,
+              ).click();
+              cy.get('@windowOpen').should('have.been.called');
+              sendMessage();
+              cy.wait('@createMessage').then(intercept => {
+                const messageId = intercept.response?.body.messageId;
+                if (!messageId) {
+                  throw new Error(
+                    'Message creation response did not include a message ID',
+                  );
+                }
+
+                loginAsAdc();
+                cy.visit(
+                  `/messages/${docketNumber}/message-detail/${messageId}`,
+                ).then(window => {
+                  cy.stub(window, 'open').as('windowOpen');
+                });
+                cy.get('#button-reply').click();
+                cy.get(
+                  `[data-testid="open-message-attachment-document-${docketEntryId}"]`,
+                ).click();
+                cy.get('@windowOpen').should('have.been.called');
+              });
+            });
+        });
+      });
+
+      it('should not show link for a deleted draft document', () => {
+        cy.intercept('POST', '**/messages').as('createMessage');
+        cy.intercept('POST', '**/sign').as('signDocument');
+
+        createFreshCalendaredCase().then(docketNumber => {
+          createOrder({
+            contents: 'This will be deleted',
+            title: 'Order to Delete',
+          });
+          cy.wait('@signDocument').then(interceptSign => {
+            const docketEntryId =
+              interceptSign.response?.body.signedDocketEntryId;
+            if (!docketEntryId) {
+              throw new Error(
+                'Order signing response did not include a docket entry ID',
+              );
+            }
+
+            createMessage();
+            selectSection('ADC');
+            selectRecipient('Test ADC');
+            enterSubject();
+            fillOutMessageField();
+
+            cy.get('[data-testid="select-document"]').select(docketEntryId);
+
+            sendMessage();
+            cy.wait('@createMessage').then(interceptMessage => {
+              const messageId = interceptMessage.response?.body.messageId;
+              if (!messageId) {
+                throw new Error(
+                  'Message creation response did not include a message ID',
+                );
+              }
+
+              loginAsAdc();
+              cy.visit(`/case-detail/${docketNumber}`);
+              cy.get('[data-testid="tab-drafts"] span.button-text').click();
+              cy.contains(
+                '[data-testid^="docket-entry-description-"]',
+                'Order to Delete',
+              ).click();
+              cy.get('#delete-pdf').click();
+              cy.get('[data-testid="modal-button-confirm"]').click();
+              cy.visit(`/messages/${docketNumber}/message-detail/${messageId}`);
+              cy.get('#button-reply').click();
+              cy.get(
+                `[data-testid="message-attachment-document-${docketEntryId}"]`,
+              ).should('not.match', 'a');
+            });
+          });
         });
       });
     });
