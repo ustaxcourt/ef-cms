@@ -57,6 +57,7 @@ npm run deploy:ci-image:from dev
 ```
 
 </details>
+
 <details><summary>10241 - Motion visibility policy date</summary>
 
 ## Manual Deployment Steps
@@ -92,6 +93,7 @@ npm run deploy:ci-image:from dev
 ```
 
 </details>
+
 <details><summary>Dependency Updates - Week of 2026-11-03</summary>
 
 ## Local
@@ -122,11 +124,13 @@ npm run ecr:check-version
 ```
 
 </details>
+
 <details><summary>Dependency Updates - Week of 2026-10-26</summary>
 
 ## Local
 
 #### Upgrade NodeJS to `24.22.1`
+
 ```bash
 nvm install
 nvm use
