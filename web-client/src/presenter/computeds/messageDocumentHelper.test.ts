@@ -72,16 +72,19 @@ describe('messageDocumentHelper', () => {
     };
   };
 
-  it('should return an empty object when state.messageViewerDocumentToDisplay is not set', () => {
-    const result = runCompute(messageDocumentHelper, {
-      state: {
-        ...getBaseState(docketClerkUser),
-        messageViewerDocumentToDisplay: {},
-      },
-    });
+  it.each([{}, null])(
+    'should return an empty object when state.messageViewerDocumentToDisplay is %p',
+    messageViewerDocumentToDisplay => {
+      const result = runCompute(messageDocumentHelper, {
+        state: {
+          ...getBaseState(docketClerkUser),
+          messageViewerDocumentToDisplay,
+        },
+      });
 
-    expect(result).toEqual({});
-  });
+      expect(result).toEqual({});
+    },
+  );
 
   describe('showAddDocketEntryButton', () => {
     it('return showAddDocketEntryButton true for user role of docketClerk and a document that is not on the docket record', () => {

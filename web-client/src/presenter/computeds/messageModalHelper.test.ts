@@ -177,6 +177,34 @@ describe('messageModalHelper', () => {
       );
     });
 
+    it('should set the title from the documentType when there is no descriptionDisplay or documentTitle, and to an empty string when there is no documentType', () => {
+      applicationContext
+        .getUtilities()
+        .getFormattedCaseDetail.mockReturnValueOnce({
+          correspondence: [],
+          draftDocuments: [],
+          formattedDocketEntries: [
+            {
+              docketEntryId: '456',
+              documentType: 'Answer',
+              isFileAttached: true,
+              isOnDocketRecord: true,
+            },
+            {
+              docketEntryId: '567',
+              isFileAttached: true,
+              isOnDocketRecord: true,
+            },
+          ],
+        });
+
+      const { documents } = runCompute(messageModalHelper, {
+        state: baseState,
+      });
+
+      expect(documents.map(({ title }) => title)).toEqual(['Answer', '']);
+    });
+
     it('should should set isAlreadyAttached to true if the document has already been selected', () => {
       baseState.modal.form.attachments = [
         {
@@ -243,6 +271,32 @@ describe('messageModalHelper', () => {
           isAlreadyAttached: false,
           title: mockDraftDocuments[1].documentType,
         },
+      ]);
+    });
+
+    it('should set the title from the descriptionDisplay when it exists, and to an empty string when there is no title source', () => {
+      applicationContext
+        .getUtilities()
+        .getFormattedCaseDetail.mockReturnValueOnce({
+          correspondence: [],
+          draftDocuments: [
+            {
+              descriptionDisplay: 'Order with additional info',
+              documentTitle: 'Order',
+              isDraft: true,
+            },
+            { isDraft: true },
+          ],
+          formattedDocketEntries: [],
+        });
+
+      const { draftDocuments } = runCompute(messageModalHelper, {
+        state: baseState,
+      });
+
+      expect(draftDocuments.map(({ title }) => title)).toEqual([
+        'Order with additional info',
+        '',
       ]);
     });
   });
