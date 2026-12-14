@@ -41,7 +41,6 @@ describe('open message modal sequences', () => {
           subject: 'New message',
         },
       ]);
-      // Left over from a modal on a previous message
       cerebralTest.setState('validationErrors', {
         message: 'Enter a message',
         subject: 'Enter a subject',

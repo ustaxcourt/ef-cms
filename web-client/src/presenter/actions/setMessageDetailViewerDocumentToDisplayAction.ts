@@ -66,8 +66,6 @@ export const setMessageDetailViewerDocumentToDisplayAction = async ({
     state.messageViewerDocumentToDisplay,
     messageViewerDocumentToDisplay,
   );
-  // Remove the PDF of the previous message or attachment. Otherwise a message
-  // with no attachments (or an archived one) shows the previous PDF.
   store.unset(state.iframeSrc);
 
   if (
