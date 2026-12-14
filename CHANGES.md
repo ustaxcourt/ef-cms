@@ -1,11 +1,28 @@
 <details><summary>Dependency Updates - Week of 2026-12-07</summary>
 
-## Local
+## Manual Deployment Steps
+
+### Before Deployment
 
 #### Deploy Docker container `4.3.108` from dev
 
 ```bash
 npm run deploy:ci-image:from dev
+```
+
+</details>
+<details><summary>10444 - Reporting Trial Sessions</summary>
+
+## Manual Deployment Steps
+
+### After Deployment
+
+`2026-11-04T16_36_54Z-add-reporting-calendars-flag.ts` creates the `reporting-calendars` flag and sets it to `false`. After deployment, set the flag to `true` to enable Reporting Trial Sessions.
+
+Script to add the flag and set it to `true`:
+
+```bash
+./scripts/postgres/featureFlags/setup-reporting-calendars.ts
 ```
 
 </details>
@@ -25,6 +42,10 @@ tfswitch 1.17.3
 tfenv install 1.17.3
 tfenv use 1.17.3
 ```
+
+## Manual Deployment Steps
+
+### Before Deployment
 
 #### Deploy Docker container `4.3.107` from dev
 
@@ -49,6 +70,10 @@ tfswitch 1.17.2
 tfenv install 1.17.2
 tfenv use 1.17.2
 ```
+
+## Manual Deployment Steps
+
+### Before Deployment
 
 #### Deploy Docker container `4.3.106` from dev
 
@@ -85,6 +110,10 @@ A second DOJ practitioner was added to local seed data:
 
 </details>
 <details><summary>Dependency Updates - Week of 2026-11-09</summary>
+
+## Manual Deployment Steps
+
+### Before Deployment
 
 #### Deploy Docker container `4.3.105` from dev
 
