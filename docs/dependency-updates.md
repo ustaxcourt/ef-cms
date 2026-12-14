@@ -132,9 +132,8 @@ Docker image contents can change even when their Dockerfiles remain unchanged.
 For example, updates to `package.json` or `package-lock.json` in
 `web-api/runtimes/puppeteer/` or
 `web-api/terraform/modules/batch/docker-image/` can change the dependencies
-installed in the Puppeteer and Batch images.
-
-This includes dependency updates that modify only the npm lockfiles.
+installed in the Puppeteer and Batch images, even when only the npm lockfiles
+are updated.
 
 Run the local comparison:
 
@@ -156,10 +155,18 @@ This process is informational only. It does not publish Docker images,
 modify CI/CD workflows, or update the repository's Security and Findings
 inventory.
 
+#### 2.4 Publish new ECR docker image if needed
+
 Complete the local Docker vulnerability comparison in Section 2.3 before
 publishing an updated CI image to ECR.
 
-#### 2.4 Publish new ECR docker image if needed
+After publishing the CI image to dev ECR, separately scan the published
+image to verify the exact artifact that will be promoted. Refer to
+[Container Finding Triage](./security/container-findings-triage.md)
+for instructions.
+
+The local comparison supplements, rather than replaces, scanning the
+published ECR artifact.
 
 If the `Dockerfile` has changed, you will need to build a new docker image and publish it to the **dev** environment's ECR first. We always publish CI images to dev before promoting them to other environments so vulnerability scanning can target the exact image tag that CircleCI will run—not a one-off rebuild that may not match what deploys. See [Appendix: CI images, scanning, and dev](#appendix-ci-images-scanning-and-dev).
 
