@@ -958,7 +958,7 @@ export const baseState = {
   minuteSheetForm: cloneDeep(initialMinuteSheetFormState),
   minuteSheetFormSnapshot: '',
   isUnscheduledMinuteSheet: false,
-  messageViewerDocumentToDisplay: undefined as unknown as ViewerDocument,
+  messageViewerDocumentToDisplay: undefined as unknown as ViewerDocument | null,
   modal: {
     calendarNotes: undefined as string | undefined,
     contactSupportMessage: undefined as string | undefined, // the "contact support" message sans email address
