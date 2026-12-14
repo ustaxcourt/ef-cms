@@ -57,7 +57,7 @@ export const setMessageDetailViewerDocumentToDisplayAction = async ({
   get,
   props,
   store,
-}: ActionProps) => {
+}: ActionProps): Promise<void> => {
   const { messageViewerDocumentToDisplay, mostRecentMessage } = props;
   const caseDetail = get(state.caseDetail);
   const { docketNumber } = caseDetail;
