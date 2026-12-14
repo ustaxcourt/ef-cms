@@ -70,6 +70,7 @@ const comparison = (
   branchCount: 1,
   existingFindings: [],
   fixedCount: 0,
+  fixedFindings: [],
   newFindings: [],
   regression: false,
   stagingCount: 1,
@@ -185,6 +186,7 @@ describe('compare-security-findings.helpers', () => {
         branchCount: null,
         existingFindings: [],
         fixedCount: 0,
+        fixedFindings: [],
         newFindings: [],
         note: 'no report produced for this branch',
         regression: false,
@@ -204,6 +206,7 @@ describe('compare-security-findings.helpers', () => {
         branchCount: 1,
         existingFindings: [],
         fixedCount: 0,
+        fixedFindings: [],
         newFindings: [],
         note: 'no staging baseline to compare against',
         regression: false,
@@ -237,6 +240,7 @@ describe('compare-security-findings.helpers', () => {
         newFindings: [added],
         regression: true,
         stagingCount: 1,
+        fixedFindings: [finding()],
         tool: 'trivy-fs',
       });
     });
@@ -281,6 +285,29 @@ describe('compare-security-findings.helpers', () => {
       });
       expect(result.branchCount).toBe(1);
       expect(result.newFindings).toEqual([added]);
+    });
+
+    it('returns resolved findings with their original details', () => {
+      const resolved = finding({
+        packageName: 'openssl',
+        ruleId: 'CVE-RESOLVED',
+      });
+
+      const remaining = finding({
+        packageName: 'curl',
+        ruleId: 'CVE-REMAINING',
+      });
+
+      const result = compareToolFindings({
+        branchFindings: [remaining],
+        stagingFindings: [resolved, remaining],
+        tool: 'trivy-image',
+      });
+
+      expect(result.fixedCount).toBe(1);
+      expect(result.fixedFindings).toEqual([resolved]);
+      expect(result.existingFindings).toEqual([remaining]);
+      expect(result.newFindings).toEqual([]);
     });
   });
 

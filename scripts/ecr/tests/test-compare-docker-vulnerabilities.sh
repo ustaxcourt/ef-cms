@@ -52,10 +52,10 @@ done
 [[ -n "$output" ]] || exit 1
 
 case "$output" in
-  */baseline.json)
+  */baseline.sarif)
     cp "$FIXTURE_BASELINE" "$output"
     ;;
-  */candidate.json)
+  */candidate.sarif)
     cp "$FIXTURE_CANDIDATE" "$output"
     ;;
   *)
@@ -73,23 +73,34 @@ fixture() {
   shift
 
   if (($# == 0)); then
-    printf '{"Results":[{"Target":"Debian 13","Type":"debian","Class":"os-pkgs","Vulnerabilities":[]}]}' > "$file"
+    printf '{"version":"2.1.0","runs":[{"results":[]}]}\n' > "$file"
   else
     printf '%s\n' "$@" | jq -Rn '
-      [inputs | split("|") |
-        {
-          VulnerabilityID: .[0],
-          PkgName: .[1],
-          InstalledVersion: .[2],
-          Severity: "HIGH"
-        }
+      [
+        inputs
+        | split("|")
+        | {
+            ruleId: .[0],
+            message: {
+              text: (
+                "Package: " + .[1] + "\n" +
+                "Installed Version: " + .[2] + "\n" +
+                "Severity: HIGH"
+              )
+            },
+            locations: [{
+              physicalLocation: {
+                artifactLocation: {
+                  uri: "Debian 13"
+                }
+              }
+            }]
+          }
       ]
       | {
-          Results: [{
-            Target: "Debian 13",
-            Type: "debian",
-            Class: "os-pkgs",
-            Vulnerabilities: .
+          version: "2.1.0",
+          runs: [{
+            results: .
           }]
         }
     ' > "$file"
@@ -231,9 +242,9 @@ assert_finding_in_section \
 jq -e '
   .remaining[]
   | select(
-      .candidate.id == "CVE-A" and
-      .candidate.package == "openssl" and
-      .candidate.installed == "1.1"
+      .id == "CVE-A" and
+      .package == "openssl" and
+      .installed == "1.1"
     )
 ' "$TMP/out/comparison.json" >/dev/null || {
   echo "FAIL remaining finding not found in comparison.json"
@@ -277,40 +288,43 @@ assert_counts \
 # Test 5: Same CVE and package reported in two targets.
 jq -n '
   {
-    Results: [
-      {
-        Target: "target-one",
-        Type: "npm",
-        Class: "lang-pkgs",
-        Vulnerabilities: [
-          {
-            VulnerabilityID: "CVE-A",
-            PkgName: "example-package",
-            InstalledVersion: "1.0",
-            Severity: "HIGH"
-          }
-        ]
-      },
-      {
-        Target: "target-two",
-        Type: "npm",
-        Class: "lang-pkgs",
-        Vulnerabilities: [
-          {
-            VulnerabilityID: "CVE-A",
-            PkgName: "example-package",
-            InstalledVersion: "1.0",
-            Severity: "HIGH"
-          }
-        ]
-      }
-    ]
+    version: "2.1.0",
+    runs: [{
+      results: [
+        {
+          ruleId: "CVE-A",
+          message: {
+            text: "Package: example-package\nInstalled Version: 1.0\nSeverity: HIGH"
+          },
+          locations: [{
+            physicalLocation: {
+              artifactLocation: {
+                uri: "target-one"
+              }
+            }
+          }]
+        },
+        {
+          ruleId: "CVE-A",
+          message: {
+            text: "Package: example-package\nInstalled Version: 1.0\nSeverity: HIGH"
+          },
+          locations: [{
+            physicalLocation: {
+              artifactLocation: {
+                uri: "target-two"
+              }
+            }
+          }]
+        }
+      ]
+    }]
   }
 ' > "$TMP/two-targets.json"
 
 assert_counts \
   'same CVE in two targets' \
-  '[1,0,0]' \
+  '[2,0,0]' \
   "$TMP/empty.json" \
   "$TMP/two-targets.json" \
   'RESULT: New vulnerabilities would be introduced compared with the selected baseline.'

@@ -46,63 +46,32 @@ for img in "$BASELINE" "$CANDIDATE"; do
     exit 1
   }
 done
-BASELINE_JSON="$OUTPUT_DIR/baseline.json"
-CANDIDATE_JSON="$OUTPUT_DIR/candidate.json"
 echo "Scanning baseline: $BASELINE"
-trivy image --image-src docker --scanners vuln --format json --output "$BASELINE_JSON" "$BASELINE"
+
+trivy image \
+  --image-src docker \
+  --scanners vuln \
+  --format sarif \
+  --output "$OUTPUT_DIR/baseline.sarif" \
+  "$BASELINE"
+
 echo "Scanning candidate: $CANDIDATE"
-trivy image --image-src docker --scanners vuln --skip-db-update --skip-java-db-update --format json --output "$CANDIDATE_JSON" "$CANDIDATE"
 
-# Normalize by vulnerability + package identity and ecosystem, not installed
-# version. Distinguish package locations using Trivy target. Report the
-# original installed versions for review. Deduplicate identical findings.
-NORMALIZE='def findings:
-  if (.Results | type) != "array" then error("Missing Trivy Results array") else
-    [.Results[] as $result
-      | ($result.Vulnerabilities // [])[]
-      | {
-          id: (.VulnerabilityID // ""),
-          package: (.PkgName // ""),
-          installed: (.InstalledVersion // ""),
-          fixed: (.FixedVersion // ""),
-          severity: (.Severity // "UNKNOWN"),
-          target: ($result.Target // ""),
-          ecosystem: ($result.Type // ""),
-          class: ($result.Class // ""),
-          purl: (.PkgIdentifier.PURL // "")
-        }
-      | . + {
-        key: ([
-          .id,
-          .package,
-          .ecosystem,
-          .class
-        ] | tojson)
-      }
-    ] | unique_by(.key)
-  end;'
+trivy image \
+  --image-src docker \
+  --scanners vuln \
+  --skip-db-update \
+  --skip-java-db-update \
+  --format sarif \
+  --output "$OUTPUT_DIR/candidate.sarif" \
+  "$CANDIDATE"
 
-# jq -e fails on malformed JSON and any missing Results field.
-jq -e "$NORMALIZE findings" "$BASELINE_JSON" > "$OUTPUT_DIR/baseline-normalized.json"
-jq -e "$NORMALIZE findings" "$CANDIDATE_JSON" > "$OUTPUT_DIR/candidate-normalized.json"
-
-jq -n --arg baseline "$BASELINE" --arg candidate "$CANDIDATE" \
-  --slurpfile old "$OUTPUT_DIR/baseline-normalized.json" \
-  --slurpfile new "$OUTPUT_DIR/candidate-normalized.json" '
-  ($old[0] | map({key, value: .}) | from_entries) as $before |
-  ($new[0] | map({key, value: .}) | from_entries) as $after |
-  {
-    baseline: $baseline,
-    candidate: $candidate,
-    introduced: [$new[0][] | select(.key as $k | $before | has($k) | not)],
-    resolved: [$old[0][] | select(.key as $k | $after | has($k) | not)],
-    remaining: [$new[0][] | . as $item | select($before | has($item.key)) |
-      {baseline: $before[$item.key], candidate: $item}]
-  } | . + {counts: {
-    introduced: (.introduced | length),
-    resolved: (.resolved | length),
-    remaining: (.remaining | length)
-  }}' > "$OUTPUT_DIR/comparison.json"
+npm run ecr:compare-sarif -- \
+  --baseline "$OUTPUT_DIR/baseline.sarif" \
+  --candidate "$OUTPUT_DIR/candidate.sarif" \
+  --baseline-image "$BASELINE" \
+  --candidate-image "$CANDIDATE" \
+  --output "$OUTPUT_DIR/comparison.json"
 
 echo
 echo 'DAW-29 Docker vulnerability comparison'
