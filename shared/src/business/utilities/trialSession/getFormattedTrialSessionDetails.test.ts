@@ -589,6 +589,7 @@ describe('formatCaseForTrialSession', () => {
     status: 'New';
     docketNumberSuffix?: string;
     isSealed: boolean;
+    isStjEligible: boolean;
   };
 
   beforeEach(() => {
@@ -596,6 +597,7 @@ describe('formatCaseForTrialSession', () => {
       docketNumber: '101-20',
       entityName: 'Case',
       isSealed: false,
+      isStjEligible: false,
       status: 'New',
     };
   });

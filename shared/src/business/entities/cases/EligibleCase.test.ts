@@ -27,4 +27,19 @@ describe('EligibleCase', () => {
     expect(eligibleCase.getFormattedValidationErrors()).toBe(null);
     expect(eligibleCase.docketNumberWithSuffix).toBe('109-19S');
   });
+
+  it('should retain isStjEligible when present on the raw case', () => {
+    const eligibleCase = new EligibleCase({
+      ...MOCK_CASE_WITH_SECONDARY_OTHERS,
+      isStjEligible: true,
+    });
+
+    expect(eligibleCase.isStjEligible).toBe(true);
+  });
+
+  it('should set isStjEligible to false when it is not on the raw case', () => {
+    const eligibleCase = new EligibleCase(MOCK_CASE_WITH_SECONDARY_OTHERS);
+
+    expect(eligibleCase.isStjEligible).toBe(false);
+  });
 });
