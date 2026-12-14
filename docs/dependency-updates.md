@@ -123,7 +123,43 @@ Check if updates are necessary for the main `Dockerfile`. We base this image on 
   - Check for the latest 2.x version of the [AWS CLI](https://github.com/aws/aws-cli/tags)
   - Change the version of the `awscliv2.zip` that we retrieve in `./DockerFile`
 
-#### 2.3 Publish new ECR docker image if needed
+#### 2.3 Compare Docker Image Vulnerabilities Locally
+
+Before publishing updated Docker images to ECR or merging dependency updates,
+run a local vulnerability comparison against the staging baseline.
+
+Docker image contents can change even when their Dockerfiles remain unchanged.
+For example, updates to `package.json` or `package-lock.json` in
+`web-api/runtimes/puppeteer/` or
+`web-api/terraform/modules/batch/docker-image/` can change the dependencies
+installed in the Puppeteer and Batch images.
+
+This includes dependency updates that modify only the npm lockfiles.
+
+Run the local comparison:
+
+```bash
+npm run docker:scan-vulnerabilities
+```
+
+The script builds and scans the CI, Puppeteer, and Batch Docker images,
+compares them against locally reconstructed staging baselines, and
+summarizes introduced, resolved, and remaining vulnerabilities.
+
+See [Local Docker Image Vulnerability Comparison](./security/docker-vulnerability-comparison.md)
+for instructions on running the scans and reviewing the results.
+
+> **Note:** Reconstructed staging baselines may differ from the exact
+> images deployed to staging. Treat these comparisons as provisional.
+
+This process is informational only. It does not publish Docker images,
+modify CI/CD workflows, or update the repository's Security and Findings
+inventory.
+
+Complete the local Docker vulnerability comparison in Section 2.3 before
+publishing an updated CI image to ECR.
+
+#### 2.4 Publish new ECR docker image if needed
 
 If the `Dockerfile` has changed, you will need to build a new docker image and publish it to the **dev** environment's ECR first. We always publish CI images to dev before promoting them to other environments so vulnerability scanning can target the exact image tag that CircleCI will run—not a one-off rebuild that may not match what deploys. See [Appendix: CI images, scanning, and dev](#appendix-ci-images-scanning-and-dev).
 
@@ -147,17 +183,6 @@ If the `Dockerfile` has changed, you will need to build a new docker image and p
 
 1. Update the `CHANGES.md` file with instructions for promoting this new docker image from **dev** to other environments (for example with `npm run deploy:ci-image:from dev`). See [df83cf3](https://github.com/ustaxcourt/ef-cms/commit/df83cf3db69f2c6149cbef3ae213db488822cc2b) for an example.
 
-
-#### 2.4 Compare Docker Image Vulnerabilities Locally
-
-Before merging dependency updates that affect Docker images, run a local
-vulnerability comparison against the staging baseline.
-
-See [Local Docker Image Vulnerability Comparison](./security/docker-vulnerability-comparison.md)
-for instructions on building images, running scans, and reviewing results.
-
-This process is informational only and does not update the repository's
-Security and Findings inventory.
 
 ### 3. Update Terraform AWS provider
 

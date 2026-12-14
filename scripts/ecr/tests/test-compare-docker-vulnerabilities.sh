@@ -101,19 +101,21 @@ assert_counts() {
   local expected="$2"
   local base="$3"
   local candidate="$4"
+  local expected_result="$5"
 
   export FIXTURE_BASELINE="$base"
   export FIXTURE_CANDIDATE="$candidate"
 
-  bash "$SCRIPT" \
+  if ! bash "$SCRIPT" \
     --baseline baseline:test \
     --candidate candidate:test \
     --output-dir "$TMP/out" \
-    > "$TMP/stdout" 2> "$TMP/stderr" || {
-      echo "FAIL $label: script exited with error"
-      cat "$TMP/stderr"
-      exit 1
-    }
+    > "$TMP/stdout" 2> "$TMP/stderr"; then
+
+    echo "FAIL $label: script exited with error"
+    cat "$TMP/stderr"
+    exit 1
+  fi
 
   local actual
 
@@ -130,7 +132,74 @@ assert_counts() {
     exit 1
   }
 
+  # Verify the result message.
+  grep -Fxq "$expected_result" "$TMP/stdout" || {
+    echo "FAIL $label: incorrect RESULT line"
+    cat "$TMP/stdout"
+    exit 1
+  }
+
+  # Verify all three category headings are displayed.
+  for section in INTRODUCED RESOLVED REMAINING; do
+    grep -Fxq "$section" "$TMP/stdout" || {
+      echo "FAIL $label: missing $section section"
+      exit 1
+    }
+  done
+
+  # Verify the terminal counts match the JSON report.
+  local introduced resolved remaining
+
+  introduced="$(jq -r '.counts.introduced' "$TMP/out/comparison.json")"
+  resolved="$(jq -r '.counts.resolved' "$TMP/out/comparison.json")"
+  remaining="$(jq -r '.counts.remaining' "$TMP/out/comparison.json")"
+
+  grep -Eq "^Introduced:[[:space:]]+$introduced$" "$TMP/stdout" || {
+    echo "FAIL $label: incorrect introduced count"
+    exit 1
+  }
+
+  grep -Eq "^Resolved:[[:space:]]+$resolved$" "$TMP/stdout" || {
+    echo "FAIL $label: incorrect resolved count"
+    exit 1
+  }
+
+  grep -Eq "^Remaining:[[:space:]]+$remaining$" "$TMP/stdout" || {
+    echo "FAIL $label: incorrect remaining count"
+    exit 1
+  }
+
   echo "PASS $label ($actual)"
+}
+
+assert_finding_in_section() {
+  local label="$1"
+  local section="$2"
+  local expected="$3"
+
+  if ! awk -v section="$section" -v expected="$expected" '
+    $0 ~ ("^" section "[[:space:]]*$") {
+      in_section = 1
+      next
+    }
+
+    /^(INTRODUCED|RESOLVED|REMAINING)$/ {
+      in_section = 0
+    }
+
+    in_section && index($0, expected) {
+      found = 1
+    }
+
+    END {
+      exit !found
+    }
+  ' "$TMP/stdout"; then
+    echo "FAIL $label: '$expected' not found in $section"
+    exit 1
+  fi
+
+  echo "PASS $label"
 }
 
 # Test 1: Introduced, resolved, remaining, and version changes.
@@ -146,7 +215,23 @@ assert_counts \
   'introduced, resolved, remaining and version change' \
   '[1,1,1]' \
   "$TMP/base.json" \
-  "$TMP/candidate.json"
+  "$TMP/candidate.json" \
+  'RESULT: New vulnerabilities detected.'
+
+assert_finding_in_section \
+  'introduced finding' \
+  'INTRODUCED' \
+  'HIGH CVE-C git 3.0'
+
+assert_finding_in_section \
+  'resolved finding' \
+  'RESOLVED' \
+  'HIGH CVE-B curl 2.0'
+
+assert_finding_in_section \
+  'remaining finding' \
+  'REMAINING' \
+  'HIGH CVE-A openssl 1.1'
 
 # Test 2: Identical findings.
 fixture "$TMP/same.json" \
@@ -157,7 +242,8 @@ assert_counts \
   'identical findings' \
   '[0,0,2]' \
   "$TMP/same.json" \
-  "$TMP/same.json"
+  "$TMP/same.json" \
+  'RESULT: No new vulnerabilities detected.'
 
 # Test 3: Empty reports.
 fixture "$TMP/empty.json"
@@ -166,7 +252,8 @@ assert_counts \
   'empty reports' \
   '[0,0,0]' \
   "$TMP/empty.json" \
-  "$TMP/empty.json"
+  "$TMP/empty.json" \
+  'RESULT: No new vulnerabilities detected.'
 
 # Test 4: One CVE affecting multiple packages.
 fixture "$TMP/two-packages.json" \
@@ -177,9 +264,51 @@ assert_counts \
   'one CVE in distinct packages' \
   '[2,0,0]' \
   "$TMP/empty.json" \
-  "$TMP/two-packages.json"
+  "$TMP/two-packages.json" \
+  'RESULT: New vulnerabilities detected.'
 
-# Test 5: Invalid JSON must fail.
+# Test 5: Same CVE and package reported in two targets.
+jq -n '
+  {
+    Results: [
+      {
+        Target: "target-one",
+        Type: "npm",
+        Class: "lang-pkgs",
+        Vulnerabilities: [
+          {
+            VulnerabilityID: "CVE-A",
+            PkgName: "example-package",
+            InstalledVersion: "1.0",
+            Severity: "HIGH"
+          }
+        ]
+      },
+      {
+        Target: "target-two",
+        Type: "npm",
+        Class: "lang-pkgs",
+        Vulnerabilities: [
+          {
+            VulnerabilityID: "CVE-A",
+            PkgName: "example-package",
+            InstalledVersion: "1.0",
+            Severity: "HIGH"
+          }
+        ]
+      }
+    ]
+  }
+' > "$TMP/two-targets.json"
+
+assert_counts \
+  'same CVE in two targets' \
+  '[1,0,0]' \
+  "$TMP/empty.json" \
+  "$TMP/two-targets.json" \
+  'RESULT: New vulnerabilities detected.'
+
+# Test 6: Invalid JSON must fail.
 printf '{invalid json' > "$TMP/bad.json"
 
 export FIXTURE_BASELINE="$TMP/bad.json"
