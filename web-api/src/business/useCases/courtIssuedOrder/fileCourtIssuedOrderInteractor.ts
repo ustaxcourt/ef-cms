@@ -18,6 +18,7 @@ import {
 } from '@shared/authorization/authorizationClientService';
 import { ServerApplicationContext } from '@web-api/applicationContext';
 import { NotFoundError, UnauthorizedError } from '@web-api/errors/errors';
+import { verifyUploadedDocumentIdsAreUnused } from '@web-api/business/useCaseHelper/caseAssociation/verifyUploadedDocumentIdsAreUnused';
 import { UnknownAuthUser } from '@shared/business/entities/authUser/AuthUser';
 import { getCaseByDocketNumber } from '@web-api/persistence/postgres/cases/getCaseByDocketNumber';
 import { getMessageThreadByParentId } from '@web-api/persistence/postgres/messages/getMessageThreadByParentId';
@@ -47,6 +48,10 @@ export const fileCourtIssuedOrder = async (
   if (!user) {
     throw new NotFoundError(`Could not find user ${authorizedUser.userId}`);
   }
+
+  await verifyUploadedDocumentIdsAreUnused({
+    documentIds: [primaryDocumentFileId],
+  });
 
   const caseToUpdate = await getCaseByDocketNumber({
     docketNumber,
@@ -107,6 +112,9 @@ export const fileCourtIssuedOrder = async (
         orderType: documentMetadata.orderType,
       },
       docketEntryId: primaryDocumentFileId,
+      documentContentsId,
+      documentIdBeforeSignature: undefined,
+      documentStorageId: primaryDocumentFileId,
       documentType: documentMetadata.documentType,
       filedBy: user.name,
       isDraft: true,
