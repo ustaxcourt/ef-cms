@@ -52,6 +52,9 @@ describe('Petition clerk creates a paper filing', function () {
       startFreshPaperPetition();
       cy.get('[data-testid="icon-petitionFile"]').should('be.visible');
       cy.get('[data-testid="icon-stinFile"]').should('be.visible');
+      cy.get('[data-testid="icon-requestForPlaceOfTrialFile"]').should(
+        'be.visible',
+      );
       cy.get('[data-testid="icon-attachmentToPetitionFile"]').should(
         'be.visible',
       );

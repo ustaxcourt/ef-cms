@@ -117,9 +117,6 @@ export const fillInCreateCaseFromPaperForm = (testData?: {
     selectorToAwaitOnSuccess: '[data-testid="remove-pdf"]',
   });
   cy.get('[data-testid="remove-pdf"]');
-  cy.get('[data-testid="icon-requestForPlaceOfTrialFile"]').should(
-    'be.visible',
-  );
 
   // atp
   cy.get('[data-testid="tabButton-attachmentToPetitionFile"]').click();
