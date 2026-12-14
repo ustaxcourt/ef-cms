@@ -4,8 +4,10 @@ import { getJudgesChambersSequence } from '@web-client/presenter/sequences/getJu
 import { getMostRecentMessageInThreadAction } from '../actions/getMostRecentMessageInThreadAction';
 import { setForwardMessageModalDialogModalStateAction } from '../actions/WorkItem/setForwardMessageModalDialogModalStateAction';
 import { setShowModalFactoryAction } from '../actions/setShowModalFactoryAction';
+import { stopShowValidationAction } from '../actions/stopShowValidationAction';
 
 export const openForwardMessageModalSequence = [
+  stopShowValidationAction,
   clearModalStateAction,
   clearStaleMessageModalStateAction,
   getMostRecentMessageInThreadAction,
