@@ -174,7 +174,7 @@ describe('getPublicTrialSessionDetailsInteractor', () => {
     expect(result.calendaredCases[0]).not.toHaveProperty('isStjEligible');
     expect(result.calendaredCases[0]).toMatchObject({
       docketNumber: MOCK_CASE.docketNumber,
-      entityName: 'PublicCaseDTO',
+      entityName: 'PublicCaseResponse',
     });
   });
 });
