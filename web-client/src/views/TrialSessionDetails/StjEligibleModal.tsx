@@ -8,7 +8,11 @@ export const StjEligibleModal = connect(
   {
     clearModalSequence: sequences.clearModalSequence,
   },
-  function StjEligibleModal({ clearModalSequence }) {
+  function StjEligibleModal({
+    clearModalSequence,
+  }: {
+    clearModalSequence: () => void;
+  }): React.ReactElement {
     return (
       <ConfirmModal
         noCancel
