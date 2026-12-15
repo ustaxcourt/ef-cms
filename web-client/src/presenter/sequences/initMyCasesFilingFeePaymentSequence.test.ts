@@ -47,6 +47,20 @@ describe('initMyCasesFilingFeePaymentSequence', () => {
     expect(cerebralTest.getState('paymentFilingFeeOrigin')).toBeNull();
   });
 
+  it('should reset caseDetail to an empty case when init payment fails', async () => {
+    applicationContext
+      .getUseCases()
+      .initPaymentInteractor.mockRejectedValue(
+        new Error('payment unavailable'),
+      );
+
+    await cerebralTest.runSequence('initMyCasesFilingFeePaymentSequence', {
+      caseDetail: { docketNumber: '101-20' },
+    });
+
+    expect(cerebralTest.getState('caseDetail')).toEqual({});
+  });
+
   it('should set dashboard origin before init and keep overlay on success redirect', async () => {
     applicationContext.getUseCases().initPaymentInteractor.mockResolvedValue({
       paymentRedirect: 'http://localhost:3366/pay',
