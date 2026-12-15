@@ -2,11 +2,49 @@ import {
   SESSION_TYPES,
   TRIAL_SESSION_PROCEEDING_TYPES,
 } from '@shared/business/entities/EntityConstants';
+import { TrialCalendar } from '@shared/business/utilities/pdfGenerator/documentTemplates/TrialCalendar';
+import { STJ_ELIGIBLE_TEXT } from '@web-client/ustc-ui/Icon/CaseIcons';
 import { applicationContext } from '../../test/createTestApplicationContext';
 import { generateAndVerifyPdfDiff } from './generateAndVerifyPdfDiff';
 import { trialCalendar } from './trialCalendar';
+import React from 'react';
+import ReactDOM from 'react-dom/server';
 
 describe('trialCalendar', () => {
+  it('should not render STJ eligibility markup in the case table HTML', () => {
+    const html = ReactDOM.renderToString(
+      React.createElement(TrialCalendar, {
+        cases: [
+          {
+            caseTitle: 'Test Petitioner',
+            docketNumber: '101-26',
+            docketNumberWithSuffix: '101-26',
+            inConsolidatedGroup: false,
+            isLeadCase: false,
+          },
+        ],
+        sessionDetail: {
+          address1: '123 Some Street',
+          courtReporter: 'Reporter Name',
+          courthouseName: 'Test Courthouse',
+          formattedCityStateZip: 'New York, NY 10108',
+          irsCalendarAdministrator: 'IRS Admin',
+          judge: 'Judge Name',
+          notes: undefined,
+          proceedingType: TRIAL_SESSION_PROCEEDING_TYPES.inPerson,
+          sessionType: SESSION_TYPES.regular,
+          startDate: 'May 1, 2020',
+          startTime: '10:00am',
+          trialClerk: 'Clerky McGee',
+          trialLocation: 'New York City, New York',
+        },
+      }),
+    );
+
+    expect(html).toContain('101-26');
+    expect(html).not.toContain('scale-balanced');
+    expect(html).not.toContain(STJ_ELIGIBLE_TEXT);
+  });
   generateAndVerifyPdfDiff({
     fileName: 'Trial_Calendar_In_Person.pdf',
     pageNumber: 1,
