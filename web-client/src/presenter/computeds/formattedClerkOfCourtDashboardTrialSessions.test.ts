@@ -1,4 +1,5 @@
 import {
+  CLERK_OF_COURT_DASHBOARD_LABELS,
   DAYS_IN_WEEK,
   DAYS_TO_WEEK_END,
   SESSION_STATUS_TYPES,
@@ -348,7 +349,7 @@ describe('formattedClerkOfCourtDashboardTrialSessions', () => {
       );
     });
 
-    it('sets isReportingSession only for Reporting sessions', () => {
+    it('sets isReportingSession and the Due Date label only for Reporting sessions', () => {
       const result = runCompute(formattedClerkOfCourtDashboardTrialSessions, {
         state: {
           clerkOfCourtDashboardTrialSessions: {
@@ -375,13 +376,17 @@ describe('formattedClerkOfCourtDashboardTrialSessions', () => {
         ...result.formattedNextWeekSessions,
       ];
       expect(
-        sessions.find(s => s.trialSessionId === 'reporting')
-          ?.isReportingSession,
-      ).toBe(true);
+        sessions.find(s => s.trialSessionId === 'reporting'),
+      ).toMatchObject({
+        isReportingSession: true,
+        startDateLabel: CLERK_OF_COURT_DASHBOARD_LABELS.FIELD_DUE_DATE,
+      });
       expect(
-        sessions.find(s => s.trialSessionId === 'in-person')
-          ?.isReportingSession,
-      ).toBe(false);
+        sessions.find(s => s.trialSessionId === 'in-person'),
+      ).toMatchObject({
+        isReportingSession: false,
+        startDateLabel: CLERK_OF_COURT_DASHBOARD_LABELS.FIELD_START_DATE,
+      });
     });
 
     it('handles sessions without trialClerk', () => {
