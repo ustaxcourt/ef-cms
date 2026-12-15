@@ -1,3 +1,5 @@
+import { CASE_TYPES_MAP, PROCEDURE_TYPES_MAP } from '../EntityConstants';
+import { Case } from './Case';
 import { EligibleCase } from './EligibleCase';
 import { MOCK_CASE_WITH_SECONDARY_OTHERS } from '../../../test/mockCase';
 import { MOCK_COMPLEX_CASE } from '../../../test/mockComplexCase';
@@ -37,8 +39,42 @@ describe('EligibleCase', () => {
     expect(eligibleCase.isStjEligible).toBe(true);
   });
 
-  it('should set isStjEligible to false when it is not on the raw case', () => {
+  it('should retain isStjEligible false when explicitly set on the raw case', () => {
+    const eligibleCase = new EligibleCase({
+      ...MOCK_CASE_WITH_SECONDARY_OTHERS,
+      isStjEligible: false,
+    });
+
+    expect(eligibleCase.isStjEligible).toBe(false);
+  });
+
+  it('should compute isStjEligible when isStjEligible is undefined on the raw case', () => {
     const eligibleCase = new EligibleCase(MOCK_CASE_WITH_SECONDARY_OTHERS);
+
+    expect(eligibleCase.isStjEligible).toBe(
+      Case.isStjEligible(MOCK_CASE_WITH_SECONDARY_OTHERS),
+    );
+  });
+
+  it('should compute isStjEligible when isStjEligible is null on the raw case', () => {
+    const eligibleCase = new EligibleCase({
+      ...MOCK_CASE_WITH_SECONDARY_OTHERS,
+      isStjEligible: null,
+    });
+
+    expect(eligibleCase.isStjEligible).toBe(
+      Case.isStjEligible(MOCK_CASE_WITH_SECONDARY_OTHERS),
+    );
+  });
+
+  it('should compute isStjEligible as false when null on raw case and case does not meet criteria', () => {
+    const rawCase = {
+      ...MOCK_CASE_WITH_SECONDARY_OTHERS,
+      caseType: CASE_TYPES_MAP.innocentSpouse,
+      isStjEligible: null,
+      procedureType: PROCEDURE_TYPES_MAP.regular,
+    };
+    const eligibleCase = new EligibleCase(rawCase);
 
     expect(eligibleCase.isStjEligible).toBe(false);
   });
