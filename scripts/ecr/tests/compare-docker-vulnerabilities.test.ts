@@ -5,11 +5,13 @@ describe('Docker vulnerability comparison', () => {
   it('passes the Bash regression tests', () => {
     const script = resolve(__dirname, 'test-compare-docker-vulnerabilities.sh');
 
-    execFileSync('bash', [script], {
+    const output = execFileSync('bash', [script], {
       cwd: resolve(__dirname, '../../..'),
       encoding: 'utf8',
       stdio: 'pipe',
       timeout: 60000,
     });
+
+    expect(output).toContain('All comparison tests passed.');
   });
 });
