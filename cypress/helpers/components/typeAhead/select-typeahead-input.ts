@@ -41,7 +41,11 @@ export function selectTypeaheadInput(testId: string, value: string): void {
         throw new Error(`Typeahead option "${value}" was not found`);
       }
 
-      cy.wrap(selectedOption).click();
+      const selectedOptionText = selectedOption.textContent;
+      cy.get('.select-react-element__option')
+        .filter((_index, option) => option.textContent === selectedOptionText)
+        .should('have.length', 1)
+        .click();
     });
   });
 }
