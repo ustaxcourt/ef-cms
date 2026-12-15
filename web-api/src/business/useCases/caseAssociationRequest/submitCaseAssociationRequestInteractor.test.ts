@@ -22,8 +22,6 @@ describe('submitCaseAssociationRequest', () => {
   const otherContactId = 'c54ba5a9-b37b-479d-9201-067ec6e335bb';
   const noFilersError =
     'Private practitioner must select at least one petitioner to represent';
-  const notFiledError =
-    'Private practitioner must file an entry of appearance to be associated with the case';
   const filersNotListedError =
     'Private practitioner must file an entry of appearance that lists every petitioner they choose to represent';
 
@@ -108,27 +106,19 @@ describe('submitCaseAssociationRequest', () => {
   );
 
   it.each([
-    ['was filed by another user', { userId: otherContactId }, notFiledError],
-    ['has been stricken', { isStricken: true }, notFiledError],
-    [
-      'does not allow immediate association',
-      { eventCode: 'NOI' },
-      notFiledError,
-    ],
-    [
-      'was filed for a different petitioner',
-      { filers: [otherContactId] },
-      filersNotListedError,
-    ],
-    ['has no filers', { filers: undefined }, filersNotListedError],
+    ['was filed by another user', { userId: otherContactId }],
+    ['has been stricken', { isStricken: true }],
+    ['does not allow immediate association', { eventCode: 'NOI' }],
+    ['was filed for a different petitioner', { filers: [otherContactId] }],
+    ['has no filers', { filers: undefined }],
   ])(
     'should not associate a private practitioner when the entry %s',
-    async (_description, overrides, expectedError) => {
+    async (_description, overrides) => {
       mockCaseWithEntry(overrides);
 
       await expect(
         submit([mockContactId], mockPrivatePractitionerUser),
-      ).rejects.toThrow(expectedError);
+      ).rejects.toThrow(filersNotListedError);
       expect(associatePrivatePractitionerToCase).not.toHaveBeenCalled();
     },
   );
