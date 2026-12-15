@@ -67,7 +67,7 @@ EOF
 chmod +x "$TMP/bin/docker" "$TMP/bin/trivy"
 export PATH="$TMP/bin:$PATH"
 
-# Generate minimal Trivy JSON fixtures.
+# Generate minimal Trivy SARIF fixtures.
 fixture() {
   local file="$1"
   shift
@@ -180,6 +180,23 @@ assert_counts() {
     exit 1
   }
 
+  # Verify the remaining summary count appears exactly once.
+  local remaining_count_lines
+
+  remaining_count_lines="$(
+    grep -Ec "^Remaining:[[:space:]]+$remaining$" "$TMP/stdout"
+  )"
+
+  [[ "$remaining_count_lines" -eq 1 ]] || {
+    echo "FAIL $label: remaining count appears $remaining_count_lines times"
+    exit 1
+  }
+
+  if grep -Eq '^Remaining vulnerabilities:' "$TMP/stdout"; then
+    echo "FAIL $label: duplicate remaining summary detected"
+    exit 1
+  fi
+
   echo "PASS $label ($actual)"
 }
 
@@ -238,6 +255,11 @@ assert_finding_in_section \
   'resolved finding' \
   'RESOLVED' \
   'HIGH CVE-B curl 2.0'
+
+assert_finding_in_section \
+  'remaining finding' \
+  'REMAINING' \
+  'HIGH CVE-A openssl 1.1'
 
 jq -e '
   .remaining[]

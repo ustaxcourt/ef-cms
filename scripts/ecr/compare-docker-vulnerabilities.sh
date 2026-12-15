@@ -87,12 +87,6 @@ for category in introduced resolved remaining; do
   echo
   echo "$category" | tr '[:lower:]' '[:upper:]'
 
-  if [[ "$category" == "remaining" ]]; then
-    echo "Remaining vulnerabilities: $(jq -r '.counts.remaining' "$OUTPUT_DIR/comparison.json")"
-    echo "See $OUTPUT_DIR/comparison.json for the complete list."
-    continue
-  fi
-
   jq -r --arg category "$category" '
     .[$category][] |
     "  \(.severity) \(.id) \(.package) \(.installed) [\(.target)]"
