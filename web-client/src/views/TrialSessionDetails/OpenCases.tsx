@@ -13,7 +13,13 @@ export const OpenCases = connect(
     openCases: state.formattedTrialSessionDetails.openCases,
     openCleanModalSequence: sequences.openCleanModalSequence,
   },
-  function OpenCases({ openCases, openCleanModalSequence }) {
+  function OpenCases({
+    openCases,
+    openCleanModalSequence,
+  }: {
+    openCases: any[];
+    openCleanModalSequence: (args: { showModal: string }) => void;
+  }): React.ReactElement {
     return (
       <React.Fragment>
         <div className="text-right">

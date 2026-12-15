@@ -23,7 +23,22 @@ export const EligibleCases = connect(
     trialSessionId,
     updateQcCompleteForTrialSequence,
     openCleanModalSequence,
-  }) {
+  }: {
+    formattedEligibleCases: any[];
+    trialSessionDetailsHelper: {
+      showSmallAndRegularQcComplete: boolean;
+      eligibleRegularCaseQcTotalCompleteCount: number;
+      eligibleSmallCaseQcTotalCompleteCount: number;
+      showQcComplete: boolean;
+      eligibleTotalCaseQcCompleteCount: number;
+    };
+    trialSessionId: string;
+    updateQcCompleteForTrialSequence: (args: {
+      docketNumber: string;
+      qcCompleteForTrial: boolean;
+    }) => void;
+    openCleanModalSequence: (args: { showModal: string }) => void;
+  }): React.ReactElement {
     return (
       <React.Fragment>
         <div className="grid-row float-right text-semibold margin-bottom-2">
