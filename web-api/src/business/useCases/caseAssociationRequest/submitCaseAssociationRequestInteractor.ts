@@ -79,12 +79,6 @@ const submitCaseAssociationRequest = async (
       );
     }
 
-    if (!entriesOfAppearance.length) {
-      throw new UnauthorizedError(
-        'Private practitioner must file an entry of appearance to be associated with the case',
-      );
-    }
-
     // Private practitioners must have filed a document with allowImmediateAssociation (EA, LEA, or SOC)
     // that lists every petitioner they are claiming to represent.
     const hasFiledForAllFilers = entriesOfAppearance.some(entry =>
