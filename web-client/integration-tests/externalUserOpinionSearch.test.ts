@@ -11,7 +11,6 @@ import { docketClerkServesDocument } from './journey/docketClerkServesDocument';
 import {
   fakeFile,
   loginAs,
-  setOpinionSearchEnabled,
   setupTest,
   uploadPetition,
 } from '../integration-tests/helpers';
@@ -24,9 +23,8 @@ import { userPerformsAdvancedOpinionSearch } from './journey/userPerformsAdvance
 describe('verify opinion search works for external users', () => {
   const cerebralTest = setupTest();
 
-  afterAll(async () => {
+  afterAll(() => {
     cerebralTest.closeSocket();
-    await setOpinionSearchEnabled(true, '');
   });
 
   loginAs(cerebralTest, 'petitioner@example.com');

@@ -78,6 +78,7 @@ export const DocketRecordMobileHeader = ({
             aria-describedby="docket-record-filter-label"
             aria-label="docket record filter"
             bind="sessionMetadata.docketRecordFilter"
+            data-testid="docket-record-filter"
             id="document-filter-by"
             name="docketRecordFilter"
           >
@@ -114,7 +115,10 @@ export const NonMobileHeaderControls = ({
   filterOptions: Record<string, string>;
   docketNumber?: any;
   sessionMetadata?: any;
-  updateSessionMetadataSequence?: (props: { key: string; value: string }) => void;
+  updateSessionMetadataSequence?: (props: {
+    key: string;
+    value: string;
+  }) => void;
 }) => {
   return (
     <>
@@ -130,6 +134,7 @@ export const NonMobileHeaderControls = ({
         aria-label="docket record filter"
         bind="sessionMetadata.docketRecordFilter"
         className="select-left inline-select"
+        data-testid="docket-record-filter"
         id="document-filter-by"
         name="docketRecordFilter"
         style={{ maxWidth: 180 }}

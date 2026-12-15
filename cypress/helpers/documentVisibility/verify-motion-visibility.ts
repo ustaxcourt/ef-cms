@@ -61,18 +61,18 @@ export function verifyMotionViewableOnPublicSite(
 }
 
 export function verifyDocumentCanBeViewed(docketEntryId: string): void {
+  const rowSelector = `[data-testid="${docketEntryId}"]`;
+  const downloadLinkSelector = '[data-testid^="document-download-link-"]';
+
   cy.window().then(win => {
     if (!('restore' in win.open)) {
       cy.stub(win, 'open').as('windowOpen');
     }
   });
-  cy.get(`[data-testid="${docketEntryId}"]`).then(row => {
-    cy.wrap(row)
-      .find('[data-testid^="document-download-link-"]')
-      .should('exist');
-    downloadAndParsePdf({
-      element: cy.wrap(row).find('[data-testid^="document-download-link-"]'),
-    });
+
+  cy.get(`${rowSelector} ${downloadLinkSelector}`).should('exist');
+  downloadAndParsePdf({
+    element: cy.get(`${rowSelector} ${downloadLinkSelector}`),
   });
 }
 
@@ -82,29 +82,26 @@ export function verifyDocumentCannotBeViewed(
 ): void {
   const { privateApiUrl } = getCypressEnv();
 
-  cy.get(`[data-testid="${docketEntryId}"]`).then(row => {
-    cy.wrap(row)
-      .find('[data-testid^="document-download-link-"]')
-      .should('not.exist');
-    cy.wrap(row)
-      .find('[data-testid^="docket-entry-filingsAndProceedings-"]')
-      .should('exist');
+  cy.get(`[data-testid="${docketEntryId}"]`)
+    .find('[data-testid^="document-download-link-"]')
+    .should('not.exist');
+  cy.get(`[data-testid="${docketEntryId}"]`)
+    .find('[data-testid^="docket-entry-filingsAndProceedings-"]')
+    .should('exist');
 
-    cy.reload();
+  cy.intercept('GET', '**/users').as('getUsers');
+  cy.reload();
 
-    cy.intercept('GET', '**/users').as('getUsers');
-
-    cy.wait('@getUsers').then(users => {
-      const bearer = users.request.headers['authorization'];
-      cy.request({
-        auth: {
-          bearer,
-        },
-        url: `${privateApiUrl}/case-documents/${docketNumber}/${docketEntryId}/document-download-url`,
-        failOnStatusCode: false,
-      }).then(response => {
-        expect(response.status).to.eq(403);
-      });
+  cy.wait('@getUsers').then(users => {
+    const bearer = users.request.headers['authorization'];
+    cy.request({
+      auth: {
+        bearer,
+      },
+      url: `${privateApiUrl}/case-documents/${docketNumber}/${docketEntryId}/document-download-url`,
+      failOnStatusCode: false,
+    }).then(response => {
+      expect(response.status).to.eq(403);
     });
   });
 }

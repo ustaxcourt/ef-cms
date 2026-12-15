@@ -39,7 +39,7 @@ export const admissionsClerkEditsPractitionerInfo = cerebralTest => {
 
     expect(cerebralTest.getState('validationErrors')).toEqual({});
 
-    await refreshElasticsearchIndex(5000);
+    await refreshElasticsearchIndex();
 
     expect(cerebralTest.getState('currentPage')).toEqual(
       'PractitionerInformation',

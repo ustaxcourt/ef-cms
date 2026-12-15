@@ -2,15 +2,23 @@ import { attachFile } from '../../../../../../helpers/file/upload-file';
 import { faker } from '@faker-js/faker';
 import { goToCase } from '../../../../../../helpers/caseDetail/go-to-case';
 import { loginAsDocketClerk1 } from '../../../../../../helpers/authentication/login-as-helpers';
+import { createAndServePaperPetition } from '../../../../../../helpers/fileAPetition/create-and-serve-paper-petition';
 
 describe('Docket clerk uploads and edits court-issued docket entries', () => {
+  let docketNumber: string;
+
+  beforeEach(() => {
+    return createAndServePaperPetition().then(
+      ({ docketNumber: createdDocketNumber }) => {
+        docketNumber = createdDocketNumber;
+        loginAsDocketClerk1();
+        goToCase(docketNumber);
+      },
+    );
+  });
+
   describe('uploads and edits a court-issued docket entry from draft documents view', () => {
     it('should let a docket clerk upload a court-issued docket entry and then edit it while it is unsigned', () => {
-      const leadCase = '111-19';
-
-      loginAsDocketClerk1();
-      goToCase(leadCase);
-
       // Arrange: create the docket entry
       cy.get('[data-testid="case-detail-menu-button"]').click();
       cy.get('[data-testid="menu-button-upload-pdf"]').click();
@@ -40,11 +48,6 @@ describe('Docket clerk uploads and edits court-issued docket entries', () => {
     });
 
     it('should let a docket clerk upload a court-issued docket entry and the edit it after it is signed', () => {
-      const leadCase = '111-19';
-
-      loginAsDocketClerk1();
-      goToCase(leadCase);
-
       // Arrange: create the docket entry and sign it
       cy.get('[data-testid="case-detail-menu-button"]').click();
       cy.get('[data-testid="menu-button-upload-pdf"]').click();
@@ -79,11 +82,7 @@ describe('Docket clerk uploads and edits court-issued docket entries', () => {
 
   describe('uploads and edits a court-issued docket entry from message view', () => {
     it('should let a docket clerk upload a court-issued docket entry and the edit it while it is unsigned', () => {
-      const leadCase = '111-19';
       const caseServicesSupervisorId = '35959d1a-0981-40b2-a93d-f65c7977db52';
-
-      loginAsDocketClerk1();
-      goToCase(leadCase);
 
       // Arrange: create the docket entry, sign it, and associate it with a new message
       cy.get('[data-testid="case-detail-menu-button"]').click();
@@ -134,11 +133,7 @@ describe('Docket clerk uploads and edits court-issued docket entries', () => {
     });
 
     it('should let a docket clerk upload a court-issued docket entry and the edit it after it is signed', () => {
-      const leadCase = '111-19';
       const caseServicesSupervisorId = '35959d1a-0981-40b2-a93d-f65c7977db52';
-
-      loginAsDocketClerk1();
-      goToCase(leadCase);
 
       // Arrange: create the docket entry and associate it with a new message
       cy.get('[data-testid="case-detail-menu-button"]').click();

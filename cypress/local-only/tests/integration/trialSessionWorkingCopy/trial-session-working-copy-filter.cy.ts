@@ -3,7 +3,7 @@ import {
   loginAsDocketClerk1,
   loginAsPetitionsClerk1,
 } from 'cypress/helpers/authentication/login-as-helpers';
-import { createTrialSession } from 'cypress/helpers/trialSession/create-trial-session';
+import { createTestTrialSession as createTrialSession } from 'cypress/helpers/trialSession/create-test-trial-session';
 import {
   CASE_STATUS_TYPES,
   SESSION_TYPES,
@@ -58,14 +58,11 @@ describe('trials session working copies filtering', () => {
     trialSessionId: string,
   ): Cypress.Chainable<undefined> => {
     return createAndServePaperPetition({
+      caseStatus: CASE_STATUS_TYPES.generalDocketReadyForTrial,
       procedureType: sessionType,
       trialLocation,
       includeApwDocument: false,
     }).then(({ docketNumber }) => {
-      loginAsDocketClerk1();
-      goToCase(docketNumber);
-      updateCaseStatus(CASE_STATUS_TYPES.generalDocketReadyForTrial);
-
       markCaseQcComplete(docketNumber, trialSessionId);
       scheduleCaseForTrialSession(docketNumber, trialSessionId);
 
@@ -92,18 +89,29 @@ describe('trials session working copies filtering', () => {
   const resetWorkingCopyFiltersAndStatuses = (): void => {
     cy.get('[data-testid^="trial-session-working-copy-filter-"]').each(
       $filterDiv => {
-        cy.wrap($filterDiv)
-          .find('input[type="checkbox"]')
-          .then($checkbox => {
-            if (!$checkbox.prop('checked')) {
-              cy.wrap($filterDiv).find('label').click();
-            }
-          });
+        const filterTestId = $filterDiv.attr('data-testid');
+        const checkbox = $filterDiv.find('input[type="checkbox"]');
+
+        if (!filterTestId) {
+          throw new Error('Expected working-copy filter to have a test id');
+        }
+        if (checkbox.length !== 1) {
+          throw new Error('Expected working-copy filter to have one checkbox');
+        }
+        if (!checkbox.prop('checked')) {
+          cy.get(`[data-testid="${filterTestId}"] label`).click();
+        }
       },
     );
 
     cy.get('[data-testid^="trialSessionWorkingCopy-"]').each($el => {
-      cy.wrap($el).select('statusUnassigned');
+      const selectTestId = $el.attr('data-testid');
+      if (!selectTestId) {
+        throw new Error(
+          'Expected working-copy status select to have a test id',
+        );
+      }
+      cy.get(`[data-testid="${selectTestId}"]`).select('statusUnassigned');
     });
   };
 
@@ -208,14 +216,11 @@ describe('trials session working copies filtering', () => {
       trialLocation: closedDismissedTrialLocation,
     }).then(({ trialSessionId }) => {
       createAndServePaperPetition({
+        caseStatus: CASE_STATUS_TYPES.generalDocketReadyForTrial,
         includeApwDocument: false,
         procedureType: sessionType,
         trialLocation: closedDismissedTrialLocation,
       }).then(({ docketNumber }) => {
-        loginAsDocketClerk1();
-        goToCase(docketNumber);
-        updateCaseStatus(CASE_STATUS_TYPES.generalDocketReadyForTrial);
-
         markCaseQcComplete(docketNumber, trialSessionId);
         scheduleCaseForTrialSession(docketNumber, trialSessionId);
 

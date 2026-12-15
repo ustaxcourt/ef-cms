@@ -1,10 +1,16 @@
-import { docketNumber } from '../../../support/statusReportOrder';
+import { FORMATS, formatNow } from '@shared/business/utilities/DateHandler';
+import { createFreshStatusReportCase } from '../../../support/statusReportOrder';
 import { loginAsColvin } from '../../../../helpers/authentication/login-as-helpers';
 
 describe('validate status report order', () => {
+  let docketNumber = '';
+
   beforeEach(() => {
-    loginAsColvin();
-    cy.visit(`/case-detail/${docketNumber}`);
+    return createFreshStatusReportCase().then(createdDocketNumber => {
+      docketNumber = createdDocketNumber;
+      loginAsColvin();
+      cy.visit(`/case-detail/${docketNumber}`);
+    });
   });
 
   describe('form validation', () => {
@@ -48,6 +54,10 @@ describe('validate status report order', () => {
       cy.get('#tab-document-view').click();
       cy.contains('Status Report').click();
       cy.get('[data-testid="status-report-order-button"]').click();
+      cy.get('#order-type-status-report').check({ force: true });
+      cy.get('#status-report-due-date-picker').type(
+        formatNow(FORMATS.MMDDYYYY),
+      );
       cy.get('#stricken-from-trial-sessions').check({ force: true });
       cy.get('[data-testid="save-draft-button"]').click();
 

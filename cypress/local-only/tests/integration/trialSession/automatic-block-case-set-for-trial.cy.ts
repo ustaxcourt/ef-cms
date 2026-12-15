@@ -9,7 +9,7 @@ import {
   SESSION_TYPES,
 } from '@shared/business/entities/EntityConstants';
 import { updateCaseStatus } from '../../../../helpers/caseDetail/caseInformation/update-case-status';
-import { createTrialSession } from '../../../../helpers/trialSession/create-trial-session';
+import { createTestTrialSession as createTrialSession } from '../../../../helpers/trialSession/create-test-trial-session';
 import { goToCase } from '../../../../helpers/caseDetail/go-to-case';
 import { scheduleTrialSession } from '../../../../helpers/trialSession/schedule-trial-session';
 import { petitionerFilesAndDocketClerkCompletesDocumentQc } from '../../../../helpers/caseDetail/docketRecord/electronicFiling/petitioner-files-and-docket-clerk-completes-document-qc';

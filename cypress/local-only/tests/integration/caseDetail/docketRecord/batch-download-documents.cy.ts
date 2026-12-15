@@ -79,45 +79,47 @@ describe('Batch Download Documents', () => {
   });
 
   it('allows only internal court users to batch download case documents', () => {
-    createAndServePaperPetition().then(({ docketNumber, documentsCreated }) => {
-      // check for all internal roles
-      [
-        loginAsAdc,
-        loginAsAdmissionsClerk,
-        loginAsCaseServicesSupervisor,
-        loginAsClerkOfCourt,
-        loginAsColvinChambers,
-        loginAsDocketClerk,
-        loginAsFloater,
-        loginAsGeneral,
-        loginAsColvin,
-        loginAsPetitionsClerk,
-        loginAsReportersOffice,
-        loginAsTrialClerk,
-      ].forEach(loginFunction => {
-        loginFunction();
-        goToCase(docketNumber);
-        confirmCountOfDocumentsToDownload(documentsCreated.length);
-        includePrintableDocketRecord();
-        cy.get('[data-testid="modal-button-confirm"]').should('exist');
-      });
+    createAndServePaperPetition({ useUI: true }).then(
+      ({ docketNumber, documentsCreated }) => {
+        // check for all internal roles
+        [
+          loginAsAdc,
+          loginAsAdmissionsClerk,
+          loginAsCaseServicesSupervisor,
+          loginAsClerkOfCourt,
+          loginAsColvinChambers,
+          loginAsDocketClerk,
+          loginAsFloater,
+          loginAsGeneral,
+          loginAsColvin,
+          loginAsPetitionsClerk,
+          loginAsReportersOffice,
+          loginAsTrialClerk,
+        ].forEach(loginFunction => {
+          loginFunction();
+          goToCase(docketNumber);
+          confirmCountOfDocumentsToDownload(documentsCreated.length);
+          includePrintableDocketRecord();
+          cy.get('[data-testid="modal-button-confirm"]').should('exist');
+        });
 
-      // check for external roles
-      [
-        loginAsPrivatePractitioner,
-        loginAsPetitioner,
-        loginAsIrsPractitioner,
-      ].forEach(loginFunction => {
-        loginFunction();
-        cy.get('[data-testid="download-docket-records-button"]').should(
-          'not.exist',
-        );
-      });
-    });
+        // check for external roles
+        [
+          loginAsPrivatePractitioner,
+          loginAsPetitioner,
+          loginAsIrsPractitioner,
+        ].forEach(loginFunction => {
+          loginFunction();
+          cy.get('[data-testid="download-docket-records-button"]').should(
+            'not.exist',
+          );
+        });
+      },
+    );
   });
 
   it('should download all eligible documents that are not stricken with the printable docket record, with all files in a flat directory', () => {
-    createAndServePaperPetition().then(
+    createAndServePaperPetition({ useUI: true }).then(
       ({ docketNumber, documentsCreated, name }) => {
         const zipName = `${docketNumber}, ${name}.zip`;
         let expectedFileCount = documentsCreated.length;
@@ -146,7 +148,7 @@ describe('Batch Download Documents', () => {
   });
 
   it('should download all eligible documents with some stricken and some sealed, labeling files and adding sealed docs to sealed directory', () => {
-    createAndServePaperPetition().then(
+    createAndServePaperPetition({ useUI: true }).then(
       ({ docketNumber, documentsCreated, name }) => {
         const zipName = `${docketNumber}, ${name}.zip`;
         const expectedFileCount = documentsCreated.length;
@@ -197,7 +199,7 @@ describe('Batch Download Documents', () => {
   });
 
   it('should download selected documents, labeling stricken documents and putting everything except the printable docket record into the sealed directory when then the case is sealed', () => {
-    createAndServePaperPetition().then(
+    createAndServePaperPetition({ useUI: true }).then(
       ({ docketNumber, documentsCreated, name }) => {
         const zipName = `${docketNumber}, ${name}.zip`;
         let expectedFileCount = documentsCreated.length;
@@ -248,50 +250,57 @@ describe('Batch Download Documents', () => {
   });
 
   it('should download selected documents filtered by document type', () => {
-    createAndServePaperPetition().then(({ docketNumber, name }) => {
-      const zipName = `${docketNumber}, ${name}.zip`;
-      const documentsFilteredByDocumentType = [{ eventCode: 'O' }];
-      const expectedFileCount = 1;
-      const expectedSealedCount = 0;
-      const expectedStrickenCount = 0;
-      const today = createISODateString();
-      loginAsDocketClerk();
-      goToCase(docketNumber);
-      cy.get('[data-testid="tab-drafts"] > .button-text').click();
-      cy.get('button.attachment-viewer-button')
-        .filter((_, el) => {
-          return Cypress.$(el).find('*').text().includes('Order');
-        })
-        .first()
-        .click();
-      cy.get('#apply-signature').click();
-      cy.get('[data-testid="sign-pdf-canvas"]').click();
-      cy.get('[data-testid="save-signature-button"]').click();
-      cy.get('[data-testid="add-court-issued-docket-entry-button"]').click();
-      cy.get('.usa-date-picker__wrapper > [data-testid="date-picker"]').type(
-        today,
-      );
-      cy.get('[data-testid="serve-to-parties-btn"]').click();
-      cy.get('[data-testid="modal-button-confirm"]').click();
-      cy.get('[data-testid="print-paper-service-done-button"]').click();
-      cy.get('#document-filter-by').select('Orders');
-      confirmCountOfDocumentsToDownload(documentsFilteredByDocumentType.length);
+    createAndServePaperPetition({ useUI: true }).then(
+      ({ docketNumber, name }) => {
+        const zipName = `${docketNumber}, ${name}.zip`;
+        const documentsFilteredByDocumentType = [{ eventCode: 'O' }];
+        const expectedFileCount = 1;
+        const expectedSealedCount = 0;
+        const expectedStrickenCount = 0;
+        const today = createISODateString();
+        loginAsDocketClerk();
+        goToCase(docketNumber);
+        cy.get('[data-testid="tab-drafts"] > .button-text').click();
+        cy.get('button.attachment-viewer-button')
+          .filter((_, el) => {
+            return Cypress.$(el).find('*').text().includes('Order');
+          })
+          .first()
+          .click();
+        cy.get('#apply-signature').click();
+        cy.get('[data-testid="sign-pdf-canvas"]').click();
+        cy.get('[data-testid="save-signature-button"]').click();
+        cy.get('[data-testid="add-court-issued-docket-entry-button"]').click();
+        cy.get('.usa-date-picker__wrapper > [data-testid="date-picker"]').type(
+          today,
+        );
+        cy.get('[data-testid="serve-to-parties-btn"]').click();
+        cy.get('[data-testid="modal-button-confirm"]').click();
+        cy.get('[data-testid="print-paper-service-done-button"]').click();
+        cy.get('[data-testid="docket-record-filter"]')
+          .filter(':visible')
+          .first()
+          .select('Orders');
+        confirmCountOfDocumentsToDownload(
+          documentsFilteredByDocumentType.length,
+        );
 
-      cy.get('[data-testid="modal-button-confirm"]').click();
+        cy.get('[data-testid="modal-button-confirm"]').click();
 
-      cy.readFile(`cypress/downloads/${zipName}`);
+        cy.readFile(`cypress/downloads/${zipName}`);
 
-      cy.task<string[]>('unzipFile', {
-        fileName: zipName,
-      }).then(files => {
-        checkFileCounts({
-          expectedFileCount,
-          expectedSealedCount,
-          expectedStrickenCount,
-          files,
+        cy.task<string[]>('unzipFile', {
+          fileName: zipName,
+        }).then(files => {
+          checkFileCounts({
+            expectedFileCount,
+            expectedSealedCount,
+            expectedStrickenCount,
+            files,
+          });
         });
-      });
-    });
+      },
+    );
   });
 
   it('should not show download controls for external users', () => {

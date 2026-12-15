@@ -1,15 +1,14 @@
 import {
   COUNTRY_TYPES,
   PARTY_TYPES,
+  SESSION_STATUS_TYPES,
 } from '../../shared/src/business/entities/EntityConstants';
 import { MOCK_TRIAL_STANDALONE_REMOTE } from '../../shared/src/test/mockTrial';
-import { docketClerkClosesStandaloneRemoteTrialSession } from './journey/docketClerkClosesStandaloneRemoteTrialSession';
-import { docketClerkManuallyAddsCaseToTrialSessionWithoutNote } from './journey/docketClerkManuallyAddsCaseToTrialSessionWithoutNote';
-import { docketClerkRemovesCaseFromTrial } from './journey/docketClerkRemovesCaseFromTrial';
-import { docketClerkVerifiesSessionIsNotClosed } from './journey/docketClerkVerifiesSessionIsNotClosed';
-import { docketClerkViewsStandaloneRemoteTrialSession } from './journey/docketClerkViewsStandaloneRemoteTrialSession';
+import { formattedTrialSessionDetails } from '../src/presenter/computeds/formattedTrialSessionDetails';
+import { runCompute } from '@web-client/presenter/test.cerebral';
+import { withAppContextDecorator } from '../src/withAppContext';
 import {
-  loginAs,
+  loginAsOperation,
   refreshElasticsearchIndex,
   setupTest,
   uploadPetition,
@@ -33,23 +32,37 @@ describe('Docket clerk standalone remote trial session journey', () => {
     cerebralTest.closeSocket();
   });
 
-  loginAs(cerebralTest, 'docketclerk@example.com');
-  it('Create a standalone remote trial session with Small session type', async () => {
-    await axiosInstance.post(
+  it('creates, updates, and closes its own standalone remote trial session', async () => {
+    const trialSession = {
+      ...MOCK_TRIAL_STANDALONE_REMOTE,
+      trialSessionId: cerebralTest.applicationContext.getUniqueId(),
+    };
+    const { data: createdTrialSession } = await axiosInstance.post(
       'http://localhost:4000/trial-sessions',
-      MOCK_TRIAL_STANDALONE_REMOTE,
+      trialSession,
+    );
+    expect(createdTrialSession.trialSessionId).toEqual(
+      trialSession.trialSessionId,
     );
 
-    cerebralTest.lastCreatedTrialSessionId =
-      MOCK_TRIAL_STANDALONE_REMOTE.trialSessionId;
-
+    cerebralTest.lastCreatedTrialSessionId = trialSession.trialSessionId;
     await refreshElasticsearchIndex();
-  });
 
-  docketClerkViewsStandaloneRemoteTrialSession(cerebralTest);
+    await loginAsOperation(cerebralTest, 'docketclerk@example.com');
+    await cerebralTest.runSequence('gotoTrialSessionDetailSequence', {
+      trialSessionId: trialSession.trialSessionId,
+    });
 
-  loginAs(cerebralTest, 'petitioner@example.com');
-  it('login as a petitioner and create a case', async () => {
+    const formattedTrialSession = runCompute(
+      withAppContextDecorator(formattedTrialSessionDetails),
+      {
+        state: cerebralTest.getState(),
+      },
+    );
+    expect(formattedTrialSession.sessionStatus).toEqual('Open');
+    expect(formattedTrialSession.startTime).toEqual('13:00');
+    expect(formattedTrialSession.sessionScope).toEqual('Standalone Remote');
+
     const caseDetail = await uploadPetition(cerebralTest, {
       contactSecondary: {
         address1: '734 Cowley Parkway',
@@ -62,18 +75,90 @@ describe('Docket clerk standalone remote trial session journey', () => {
       },
       partyType: PARTY_TYPES.petitionerSpouse,
     });
-    expect(caseDetail.docketNumber).toBeDefined();
+    if (!caseDetail.docketNumber) {
+      throw new Error('Petition upload did not return a docket number');
+    }
     cerebralTest.docketNumber = caseDetail.docketNumber;
-  });
 
-  loginAs(cerebralTest, 'docketclerk@example.com');
-  docketClerkManuallyAddsCaseToTrialSessionWithoutNote(cerebralTest);
+    await cerebralTest.runSequence('gotoCaseDetailSequence', {
+      docketNumber: caseDetail.docketNumber,
+    });
+    await cerebralTest.runSequence('openAddToTrialModalSequence');
+    await cerebralTest.runSequence('updateModalValueSequence', {
+      key: 'showAllLocations',
+      value: true,
+    });
+    await cerebralTest.runSequence('updateModalValueSequence', {
+      key: 'trialSessionId',
+      value: trialSession.trialSessionId,
+    });
+    await cerebralTest.runSequence('addCaseToTrialSessionSequence');
+    await cerebralTest.runSequence('gotoTrialSessionDetailSequence', {
+      trialSessionId: trialSession.trialSessionId,
+    });
 
-  docketClerkRemovesCaseFromTrial(cerebralTest);
-  docketClerkVerifiesSessionIsNotClosed(cerebralTest);
+    const caseOrder = cerebralTest.getState('trialSession.caseOrder') || [];
+    const caseFromCaseOrder = caseOrder.find(
+      entry => entry.docketNumber === caseDetail.docketNumber,
+    );
+    if (!caseFromCaseOrder) {
+      throw new Error(
+        `Case ${caseDetail.docketNumber} was not added to the trial session`,
+      );
+    }
+    expect(caseFromCaseOrder.calendarNotes).toBeUndefined();
 
-  describe('Close the trial session', () => {
-    docketClerkClosesStandaloneRemoteTrialSession(cerebralTest);
-    docketClerkViewsStandaloneRemoteTrialSession(cerebralTest, 'Closed');
-  });
+    await cerebralTest.runSequence('gotoCaseDetailSequence', {
+      docketNumber: caseDetail.docketNumber,
+    });
+    await cerebralTest.runSequence('openRemoveFromTrialSessionModalSequence');
+    await cerebralTest.runSequence('updateModalValueSequence', {
+      key: 'disposition',
+      value: 'Test disposition',
+    });
+    await cerebralTest.runSequence('removeCaseFromTrialSequence');
+    await cerebralTest.runSequence('gotoTrialSessionsSequence');
+
+    let { trialSessions } = cerebralTest.getState().trialSessionsPage;
+    let listedTrialSession = trialSessions.find(
+      session => session.trialSessionId === trialSession.trialSessionId,
+    );
+    if (!listedTrialSession) {
+      throw new Error(
+        'Created trial session was not in the trial session list',
+      );
+    }
+    expect(listedTrialSession.sessionStatus).not.toEqual(
+      SESSION_STATUS_TYPES.closed,
+    );
+
+    await cerebralTest.runSequence('gotoTrialSessionDetailSequence', {
+      trialSessionId: trialSession.trialSessionId,
+    });
+    expect(cerebralTest.getState('currentPage')).toEqual('TrialSessionDetails');
+    await cerebralTest.runSequence('closeTrialSessionSequence');
+    await cerebralTest.runSequence('gotoTrialSessionsSequence');
+
+    ({ trialSessions } = cerebralTest.getState().trialSessionsPage);
+    listedTrialSession = trialSessions.find(
+      session => session.trialSessionId === trialSession.trialSessionId,
+    );
+    if (!listedTrialSession) {
+      throw new Error('Closed trial session was not in the trial session list');
+    }
+    expect(listedTrialSession.sessionStatus).toEqual(
+      SESSION_STATUS_TYPES.closed,
+    );
+
+    await cerebralTest.runSequence('gotoTrialSessionDetailSequence', {
+      trialSessionId: trialSession.trialSessionId,
+    });
+    const closedTrialSession = runCompute(
+      withAppContextDecorator(formattedTrialSessionDetails),
+      {
+        state: cerebralTest.getState(),
+      },
+    );
+    expect(closedTrialSession.sessionStatus).toEqual('Closed');
+  }, 180000);
 });

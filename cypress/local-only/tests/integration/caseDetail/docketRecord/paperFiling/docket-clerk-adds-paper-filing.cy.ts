@@ -1,10 +1,5 @@
-import { externalUserCreatesElectronicCase } from '../../../../../../helpers/fileAPetition/petitioner-creates-electronic-case';
-import {
-  loginAsDocketClerk1,
-  loginAsPetitioner,
-} from '../../../../../../helpers/authentication/login-as-helpers';
-import { logout } from '../../../../../../helpers/authentication/logout';
-import { petitionsClerkServesPetition } from '../../../../../../helpers/documentQC/petitionsclerk-serves-petition';
+import { loginAsDocketClerk1 } from '../../../../../../helpers/authentication/login-as-helpers';
+import { createAndServePaperPetition } from '../../../../../../helpers/fileAPetition/create-and-serve-paper-petition';
 import { goToCase } from 'cypress/helpers/caseDetail/go-to-case';
 import { attachFile } from 'cypress/helpers/file/upload-file';
 
@@ -15,11 +10,7 @@ import { attachFile } from 'cypress/helpers/file/upload-file';
  */
 describe('Docket clerk adding a paper filing', () => {
   it('should be alerted when the paper filing is not valid when they attempt to serve', () => {
-    loginAsPetitioner();
-    externalUserCreatesElectronicCase().then(docketNumber => {
-      petitionsClerkServesPetition(docketNumber);
-      logout();
-
+    createAndServePaperPetition().then(({ docketNumber }) => {
       loginAsDocketClerk1();
       cy.get('[data-testid="docket-number-search-input"]').type(docketNumber);
     });
@@ -36,11 +27,7 @@ describe('Docket clerk adding a paper filing', () => {
     const title = 'this is a title';
     const additionalInfo1 = 'add1';
     const additionalInfo2 = 'add2';
-    loginAsPetitioner();
-    externalUserCreatesElectronicCase().then(docketNumber => {
-      petitionsClerkServesPetition(docketNumber);
-      logout();
-
+    createAndServePaperPetition().then(({ docketNumber }) => {
       loginAsDocketClerk1();
       goToCase(docketNumber);
       cy.get('[data-testid="case-detail-menu-button"]').click();
@@ -73,6 +60,8 @@ describe('Docket clerk adding a paper filing', () => {
         `Notice ${title}`,
       );
       cy.get('[data-testid="modal-button-confirm"]').click();
+      goToCase(docketNumber);
+      cy.get('[data-testid="tab-docket-sub-record"]').click();
       cy.get('[data-testid="document-viewer-link-NOT"]').contains(
         `Notice ${title} ${additionalInfo1} ${additionalInfo2}`,
       );

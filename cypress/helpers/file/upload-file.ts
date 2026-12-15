@@ -24,7 +24,7 @@ export function attachFile({
 }) {
   cy.get(selector).attachFile({ encoding, filePath });
   if (selectorToAwaitOnSuccess) {
-    cy.get('[data-testid="loading-overlay"]').should('not.exist');
     cy.get(selectorToAwaitOnSuccess).should('exist');
+    cy.get('[data-testid="loading-overlay"]').should('not.exist');
   }
 }

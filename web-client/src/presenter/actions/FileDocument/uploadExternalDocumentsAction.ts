@@ -41,10 +41,20 @@ export const uploadExternalDocumentsAction = async ({
       fileAcrossConsolidatedGroup: documentMetadata.fileAcrossConsolidatedGroup,
     });
   } catch (err) {
+    const errorMessage =
+      err instanceof Error
+        ? `${err.name}: ${err.message}`
+        : typeof err === 'object' &&
+            err !== null &&
+            'message' in err &&
+            typeof err.message === 'string'
+          ? err.message
+          : String(err);
+
     await applicationContext
       .getUseCases()
       .logErrorInteractor(applicationContext, {
-        error: err,
+        error: errorMessage,
       });
     return path.error();
   }

@@ -1,4 +1,4 @@
-import { createTrialSession } from '../../../../helpers/trialSession/create-trial-session';
+import { createTestTrialSession as createTrialSession } from '../../../../helpers/trialSession/create-test-trial-session';
 import { externalUserCreatesElectronicCase } from '../../../../helpers/fileAPetition/petitioner-creates-electronic-case';
 import { goToCase } from '../../../../helpers/caseDetail/go-to-case';
 import {

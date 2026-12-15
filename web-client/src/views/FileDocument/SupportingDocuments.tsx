@@ -32,6 +32,7 @@ export const SupportingDocuments = connect(
           <Button
             secondary
             className="margin-top-205"
+            data-testid="add-supporting-document-button"
             id="add-supporting-document-button"
             onClick={() => {
               addSupportingDocumentToFormSequence({ type: 'primary' });

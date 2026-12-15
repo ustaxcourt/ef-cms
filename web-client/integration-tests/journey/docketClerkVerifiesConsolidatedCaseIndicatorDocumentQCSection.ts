@@ -3,15 +3,12 @@ import { refreshElasticsearchIndex } from '../helpers';
 import { runCompute } from '@web-client/presenter/test.cerebral';
 import { withAppContextDecorator } from '../../src/withAppContext';
 
-export const docketClerkVerifiesConsolidatedCaseIndicatorDocumentQCSection = (
-  cerebralTest,
-  { box, queue },
-) => {
-  const formattedWorkQueue = withAppContextDecorator(
-    formattedWorkQueueComputed,
-  );
+export const docketClerkVerifiesConsolidatedCaseIndicatorDocumentQCSectionOperation =
+  async (cerebralTest, { box, queue }): Promise<void> => {
+    const formattedWorkQueue = withAppContextDecorator(
+      formattedWorkQueueComputed,
+    );
 
-  return it('docket clerk verifies consolidated case indicator Section Document QC inbox', async () => {
     await refreshElasticsearchIndex();
     await cerebralTest.runSequence('gotoWorkQueueSequence');
     await cerebralTest.runSequence('chooseWorkQueueSequence', {
@@ -32,5 +29,15 @@ export const docketClerkVerifiesConsolidatedCaseIndicatorDocumentQCSection = (
       inConsolidatedGroup: true,
       inLeadCase: false,
     });
+  };
+
+export const docketClerkVerifiesConsolidatedCaseIndicatorDocumentQCSection = (
+  cerebralTest,
+  options,
+) =>
+  it('docket clerk verifies consolidated case indicator Section Document QC inbox', async () => {
+    await docketClerkVerifiesConsolidatedCaseIndicatorDocumentQCSectionOperation(
+      cerebralTest,
+      options,
+    );
   });
-};

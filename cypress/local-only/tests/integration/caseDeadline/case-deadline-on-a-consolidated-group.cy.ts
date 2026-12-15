@@ -2,10 +2,8 @@ import { CASE_STATUS_TYPES } from '@shared/business/entities/EntityConstants';
 import { loginAsDocketClerk1 } from 'cypress/helpers/authentication/login-as-helpers';
 import { addCaseToGroup } from 'cypress/helpers/caseDetail/add-case-to-group';
 import { goToCase } from 'cypress/helpers/caseDetail/go-to-case';
-import {
-  createAndServeConsolidatedGroup,
-  GroupInfoType,
-} from 'cypress/helpers/fileAPetition/create-consolidated-case-group';
+import { createAndServeConsolidatedGroup } from 'cypress/helpers/fileAPetition/create-consolidated-case-group';
+import type { CypressTestCaseGroup } from 'cypress/helpers/cypressTasks/postgres/testCaseFixtures';
 
 const JUDGE_NAME = 'Ashford';
 const CASE_STATUS = CASE_STATUS_TYPES.submitted;
@@ -199,13 +197,14 @@ describe('Case Deadline - Consolidated Group', () => {
   });
 });
 
-const setupConsolidatedGroup = (): Cypress.Chainable<GroupInfoType> => {
+const setupConsolidatedGroup = (): Cypress.Chainable<CypressTestCaseGroup> => {
   return createAndServeConsolidatedGroup({
+    navigateToCase: false,
     caseStatus: CASE_STATUS,
     leadCaseJudge: JUDGE_NAME,
     memberCaseJudge: JUDGE_NAME,
     numberOfMemberCases: 2,
-    leadYearReceived: CASE_YEAR,
-    memberYearReceived: CASE_YEAR,
+    includeApwDocument: false,
+    yearReceived: CASE_YEAR,
   });
 };

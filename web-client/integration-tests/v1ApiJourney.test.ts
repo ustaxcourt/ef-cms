@@ -1,5 +1,5 @@
-import { loginAs, setupTest } from './helpers';
-import { petitionsClerkCreatesNewCase } from './journey/petitionsClerkCreatesNewCase';
+import { loginAsOperation, setupTest } from './helpers';
+import { petitionsClerkCreatesNewCaseOperation } from './journey/petitionsClerkCreatesNewCase';
 import { userMap } from '../../shared/src/test/mockUserTokenMap';
 import axios from 'axios';
 import jwt from 'jsonwebtoken';
@@ -9,7 +9,7 @@ describe('View and manage the deadlines of a case', () => {
 
   let userToken;
 
-  beforeAll(() => {
+  beforeAll(async () => {
     const loginUsername = 'irssuperuser@example.com';
     if (!userMap[loginUsername]) {
       throw new Error(`Unable to log into test as ${loginUsername}`);
@@ -20,15 +20,13 @@ describe('View and manage the deadlines of a case', () => {
     };
 
     userToken = jwt.sign(user, 'secret');
-  });
+
+    await loginAsOperation(cerebralTest, 'petitionsclerk1@example.com');
+    await petitionsClerkCreatesNewCaseOperation(cerebralTest);
+  }, 300000);
 
   afterAll(() => {
     cerebralTest.closeSocket();
-  });
-
-  describe('Create a case', () => {
-    loginAs(cerebralTest, 'petitionsclerk1@example.com');
-    petitionsClerkCreatesNewCase(cerebralTest);
   });
 
   it('gets a v1 case', async () => {
@@ -40,10 +38,6 @@ describe('View and manage the deadlines of a case', () => {
         },
       },
     );
-
-    cerebralTest.docketEntryId = response.docketEntries.find(
-      entry => entry.eventCode === 'RQT',
-    ).docketEntryId;
 
     expect(response).toMatchObject({
       caseCaption:
@@ -121,8 +115,24 @@ describe('View and manage the deadlines of a case', () => {
   });
 
   it('gets the document-download-url for a v1 case', async () => {
+    const { data: caseResponse } = await axios.get(
+      `http://localhost:4000/v1/cases/${cerebralTest.docketNumber}`,
+      {
+        headers: {
+          Authorization: `Bearer ${userToken}`,
+        },
+      },
+    );
+    const docketEntry = caseResponse.docketEntries.find(
+      entry => entry.eventCode === 'RQT',
+    );
+    if (!docketEntry) {
+      throw new Error('Request for Place of Trial entry was not returned');
+    }
+    const { docketEntryId } = docketEntry;
+
     const { data: response } = await axios.get(
-      `http://localhost:4000/v1/cases/${cerebralTest.docketNumber}/entries/${cerebralTest.docketEntryId}/document-download-url`,
+      `http://localhost:4000/v1/cases/${cerebralTest.docketNumber}/entries/${docketEntryId}/document-download-url`,
       {
         headers: {
           Authorization: `Bearer ${userToken}`,
@@ -131,7 +141,7 @@ describe('View and manage the deadlines of a case', () => {
     );
 
     expect(response.url).toContain(
-      `http://localhost:9001/noop-documents-local-us-east-1/${cerebralTest.docketEntryId}`,
+      `http://localhost:9001/noop-documents-local-us-east-1/${docketEntryId}`,
     );
   });
 });

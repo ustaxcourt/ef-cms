@@ -3,7 +3,6 @@ import {
   enterSubject,
   fillOutMessageField,
   forwardMessage,
-  goToDocumentNeedingQC,
   openCompleteAndSendMessageDialog,
   selectChambers,
   selectRecipient,
@@ -11,29 +10,25 @@ import {
   sendMessage,
 } from '../../../support/pages/document-qc';
 import { goToCase } from '../../../../helpers/caseDetail/go-to-case';
-import { loginAsDocketClerk } from '../../../../helpers/authentication/login-as-helpers';
+import {
+  loginAsDocketClerk,
+  loginAsPetitioner,
+} from '../../../../helpers/authentication/login-as-helpers';
 import { v4 } from 'uuid';
+import { createAndServePaperPetition } from '../../../../helpers/fileAPetition/create-and-serve-paper-petition';
+import { externalUserCreatesElectronicCase } from '../../../../helpers/fileAPetition/petitioner-creates-electronic-case';
+import { petitionsClerkQcsAndServesElectronicCase } from '../../../../helpers/documentQC/petitions-clerk-qcs-and-serves-electronic-case';
+import { petitionerFilesDocumentForDocketClerkQc } from '../../../../helpers/caseDetail/docketRecord/electronicFiling/petitioner-files-and-docket-clerk-completes-document-qc';
 
 describe('BUG: chambers dropdown should be populated in message modals', () => {
   const chambersSection = 'buchsChambers';
   const recipient = 'Judge Buch';
-  const caseNumber = '103-20';
 
   it('should have nonempty chambers section in create new message modal', () => {
-    loginAsDocketClerk();
-    goToCase(caseNumber);
-    createMessage();
-
-    selectSection('Chambers');
-    selectChambers(chambersSection);
-    selectRecipient(recipient);
-  });
-
-  it('should have nonempty chambers sections in forward message modal', () => {
-    createForwardableMessage(caseNumber).then(messageToForwardSubject => {
+    createAndServePaperPetition().then(({ docketNumber }) => {
       loginAsDocketClerk();
-      goToCase(caseNumber);
-      forwardMessage(messageToForwardSubject);
+      goToCase(docketNumber);
+      createMessage();
 
       selectSection('Chambers');
       selectChambers(chambersSection);
@@ -41,16 +36,36 @@ describe('BUG: chambers dropdown should be populated in message modals', () => {
     });
   });
 
-  it('should have nonempty chambers sections in docket QC complete and send message modal', () => {
-    loginAsDocketClerk();
-    cy.visit('/document-qc/section/inbox');
-    cy.get('.big-blue-header').should('exist');
-    goToDocumentNeedingQC();
-    openCompleteAndSendMessageDialog();
+  it('should have nonempty chambers sections in forward message modal', () => {
+    createAndServePaperPetition().then(({ docketNumber }) => {
+      createForwardableMessage(docketNumber).then(messageToForwardSubject => {
+        loginAsDocketClerk();
+        goToCase(docketNumber);
+        forwardMessage(messageToForwardSubject);
 
-    selectSection('Chambers');
-    selectChambers(chambersSection);
-    selectRecipient(recipient);
+        selectSection('Chambers');
+        selectChambers(chambersSection);
+        selectRecipient(recipient);
+      });
+    });
+  });
+
+  it('should have nonempty chambers sections in docket QC complete and send message modal', () => {
+    const primaryFilerName = 'Chambers Dropdown Petitioner';
+    loginAsPetitioner();
+    externalUserCreatesElectronicCase(primaryFilerName).then(docketNumber => {
+      petitionsClerkQcsAndServesElectronicCase(docketNumber);
+      petitionerFilesDocumentForDocketClerkQc({
+        docketNumber,
+        documentType: 'Motion to Dismiss',
+        primaryFilerName,
+      });
+      openCompleteAndSendMessageDialog();
+
+      selectSection('Chambers');
+      selectChambers(chambersSection);
+      selectRecipient(recipient);
+    });
   });
 });
 

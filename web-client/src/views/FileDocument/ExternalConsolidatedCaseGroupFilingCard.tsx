@@ -42,6 +42,7 @@ export const ExternalConsolidatedCaseGroupFilingCard = connect(
                 aria-describedby="consolidated-case-group-radios-legend"
                 checked={form.fileAcrossConsolidatedGroup === true}
                 className="usa-radio__input"
+                data-testid="consolidated-group-all"
                 id="consolidated-group-all"
                 name="fileAcrossConsolidatedGroup"
                 type="radio"

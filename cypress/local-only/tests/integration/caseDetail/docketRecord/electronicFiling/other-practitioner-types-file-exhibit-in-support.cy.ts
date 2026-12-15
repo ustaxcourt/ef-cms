@@ -104,7 +104,10 @@ describe('Respondent-side practitioners file an Exhibit in Support (EXS)', () =>
         .find('[data-testid="docket-entry-filedBy"]')
         .should('contain', 'Resp.');
 
-      cy.get('#document-filter-by').select('Exhibits');
+      cy.get('[data-testid="docket-record-filter"]')
+        .filter(':visible')
+        .first()
+        .select('Exhibits');
       cy.get('[data-testid="document-download-link-EXS"]').should('exist');
 
       loginAsDocketClerk();
@@ -271,7 +274,10 @@ describe('Respondent-side practitioners file an Exhibit in Support (EXS)', () =>
         .find('[data-testid="docket-entry-filedBy"]')
         .should('contain', 'Resp.');
 
-      cy.get('#document-filter-by').select('Exhibits');
+      cy.get('[data-testid="docket-record-filter"]')
+        .filter(':visible')
+        .first()
+        .select('Exhibits');
       cy.get('[data-testid="document-download-link-EXS"]').should('exist');
 
       loginAsDocketClerk();

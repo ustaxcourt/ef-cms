@@ -105,7 +105,7 @@ describe('appends pro se checklist', () => {
     );
   });
   it('appends pro se checklist for petitioner when petition filed by petitions clerk', () => {
-    createAndServePaperPetition().then(({ docketNumber }) => {
+    createAndServePaperPetition({ useUI: true }).then(({ docketNumber }) => {
       goToCase(docketNumber);
       cy.get(
         `[data-testid="docket-entry-numberOfPages-${docketNumber}"]`,

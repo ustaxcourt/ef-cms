@@ -1,14 +1,12 @@
-import { CASE_STATUS_TYPES } from '@shared/business/entities/EntityConstants';
 import {
   loginAsColvinChambers,
-  loginAsDocketClerk1,
   loginAsPetitionsClerk1,
 } from 'cypress/helpers/authentication/login-as-helpers';
-import { updateCaseStatus } from 'cypress/helpers/caseDetail/caseInformation/update-case-status';
 import { goToCase } from 'cypress/helpers/caseDetail/go-to-case';
+import { CASE_STATUS_TYPES } from '@shared/business/entities/EntityConstants';
 import { createAndServePaperPetition } from 'cypress/helpers/fileAPetition/create-and-serve-paper-petition';
 import { calendarTrialSession } from 'cypress/helpers/trialSession/calendar-trial-session';
-import { createTrialSession } from 'cypress/helpers/trialSession/create-trial-session';
+import { createTestTrialSession as createTrialSession } from 'cypress/helpers/trialSession/create-test-trial-session';
 import { scheduleTrialSession } from 'cypress/helpers/trialSession/schedule-trial-session';
 
 describe('user opens a minute sheet', () => {
@@ -16,11 +14,10 @@ describe('user opens a minute sheet', () => {
     loginAsPetitionsClerk1();
     createTrialSession().then(({ trialSessionId }) => {
       cy.wrap(trialSessionId).as('trialSessionId');
-      createAndServePaperPetition().then(({ docketNumber }) => {
+      createAndServePaperPetition({
+        caseStatus: CASE_STATUS_TYPES.generalDocketReadyForTrial,
+      }).then(({ docketNumber }) => {
         cy.wrap(docketNumber).as('docketNumber');
-        loginAsDocketClerk1();
-        goToCase(docketNumber);
-        updateCaseStatus(CASE_STATUS_TYPES.generalDocketReadyForTrial);
         calendarTrialSession(trialSessionId);
         scheduleTrialSession(docketNumber, trialSessionId);
         loginAsColvinChambers();
@@ -74,10 +71,14 @@ describe('user opens a minute sheet', () => {
   });
 
   it('should add exhibit under the exhibit button clicked', () => {
-    // remove all exhibits that currently exist
-    cy.get('[data-testid^="remove-exhibit-button-"]').each($el => {
-      cy.wrap($el).click();
+    const removeExhibitButtonSelector =
+      '[data-testid^="remove-exhibit-button-"]';
+    cy.get(removeExhibitButtonSelector).then($removeButtons => {
+      for (let index = 0; index < $removeButtons.length; index += 1) {
+        cy.get(removeExhibitButtonSelector).first().click();
+      }
     });
+    cy.get(removeExhibitButtonSelector).should('not.exist');
 
     cy.get('[data-testid="add-exhibit-button-empty"]').click();
 

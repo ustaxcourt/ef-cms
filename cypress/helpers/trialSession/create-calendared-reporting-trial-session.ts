@@ -22,9 +22,10 @@ export function enableReportingCalendars(): Cypress.Chainable<
   const flag = ALLOWLIST_FEATURE_FLAGS.REPORTING_CALENDARS.key;
 
   cy.intercept('GET', '**/system/feature-flag/', req => {
-    req.continue(res => {
+    req.on('before:response', res => {
       res.body[flag] = true;
     });
+    req.continue();
   });
 
   return cy

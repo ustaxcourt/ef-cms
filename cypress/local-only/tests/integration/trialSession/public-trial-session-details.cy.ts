@@ -1,5 +1,5 @@
 import { SESSION_TYPES } from '../../../../../shared/src/business/entities/EntityConstants';
-import { createTrialSession } from '../../../../helpers/trialSession/create-trial-session';
+import { createTestTrialSession as createTrialSession } from '../../../../helpers/trialSession/create-test-trial-session';
 import { goToCase } from '../../../../helpers/caseDetail/go-to-case';
 import {
   loginAsDocketClerk,

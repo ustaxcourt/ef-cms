@@ -4,6 +4,10 @@ import {
   getCurrentDateTimeInMillis,
 } from '@shared/business/utilities/DateHandler';
 import {
+  CASE_STATUS_TYPES,
+  SERVICE_INDICATOR_TYPES,
+} from '@shared/business/entities/EntityConstants';
+import {
   externalUserCreatesElectronicCase,
   petitionerCreatesElectronicCaseWithSpouse,
 } from 'cypress/helpers/fileAPetition/petitioner-creates-electronic-case';
@@ -17,6 +21,7 @@ import { createAndServePaperFiling } from 'cypress/helpers/caseDetail/docketReco
 import { createAndServePaperPetition } from 'cypress/helpers/fileAPetition/create-and-serve-paper-petition';
 import { petitionsClerkServesPetition } from 'cypress/helpers/documentQC/petitionsclerk-serves-petition';
 import { selectTypeaheadInput } from 'cypress/helpers/components/typeAhead/select-typeahead-input';
+import { createAndServeConsolidatedGroup } from 'cypress/helpers/fileAPetition/create-consolidated-case-group';
 
 export type GrantDenyMotionCaseFixture = {
   docketNumber: string;
@@ -48,24 +53,23 @@ export const grantDenyMotionFormattedToday = formatNow(FORMATS.MONTH_DAY_YEAR);
 export const createGrantDenyMotionCase = (
   motionType: string = GRANT_DENY_MOTION_TYPE,
 ): Cypress.Chainable<GrantDenyMotionCaseFixture> => {
-  loginAsCaseServicesSupervisor();
+  return createAndServePaperPetition({
+    includeApwDocument: false,
+    yearReceived: '2025',
+  }).then(({ docketNumber }) => {
+    loginAsCaseServicesSupervisor();
+    cy.visit(`/case-detail/${docketNumber}`);
 
-  return createAndServePaperPetition({ yearReceived: '2025' }).then(
-    ({ docketNumber }) => {
-      loginAsCaseServicesSupervisor();
-      cy.visit(`/case-detail/${docketNumber}`);
-
-      return createAndServePaperFiling({
-        dateReceived: grantDenyMotionToday,
-        documentType: motionType,
-      }).then(({ docketEntryId }) =>
-        cy.wrap({
-          docketNumber,
-          motionDocketEntryId: docketEntryId,
-        }),
-      );
-    },
-  );
+    return createAndServePaperFiling({
+      dateReceived: grantDenyMotionToday,
+      documentType: motionType,
+    }).then(({ docketEntryId }) =>
+      cy.wrap({
+        docketNumber,
+        motionDocketEntryId: docketEntryId,
+      }),
+    );
+  });
 };
 
 export const dismissPaperServiceNotice = (): void => {
@@ -135,22 +139,45 @@ export const createElectronicMotionCase = ({
   motionType = GRANT_DENY_MOTION_TYPE,
   otherFilingParty,
   withSpouse = false,
+  seedElectronicCase = false,
 }: MotionFilingParties & {
   motionType?: string;
+  seedElectronicCase?: boolean;
   withSpouse?: boolean;
 }): Cypress.Chainable<ElectronicMotionCaseFixture> => {
   const uniqueSuffix = getCurrentDateTimeInMillis();
   const name = `Person One ${uniqueSuffix}`;
   const spouseName = `Person One-Spouse ${uniqueSuffix}`;
 
-  loginAsPetitioner();
-
-  const caseCreated = withSpouse
-    ? petitionerCreatesElectronicCaseWithSpouse(name, spouseName)
-    : externalUserCreatesElectronicCase(name);
+  const caseCreated =
+    withSpouse && seedElectronicCase
+      ? createAndServeConsolidatedGroup({
+          navigateToCase: false,
+          additionalPetitionerEmail: null,
+          additionalPetitionerNames: [spouseName],
+          additionalPetitionerServiceIndicator:
+            SERVICE_INDICATOR_TYPES.SI_PAPER,
+          associatePetitionerWithUser: true,
+          caseStatus: CASE_STATUS_TYPES.generalDocket,
+          includeApwDocument: false,
+          isPaper: false,
+          numberOfMemberCases: 0,
+          petitionerEmail: 'petitioner1@example.com',
+          petitionerName: name,
+          petitionerServiceIndicator: SERVICE_INDICATOR_TYPES.SI_ELECTRONIC,
+          petitionServed: true,
+        }).then(({ leadDocketNumber }) => cy.wrap(leadDocketNumber))
+      : (() => {
+          loginAsPetitioner();
+          return withSpouse
+            ? petitionerCreatesElectronicCaseWithSpouse(name, spouseName)
+            : externalUserCreatesElectronicCase(name);
+        })();
 
   return caseCreated.then(docketNumber => {
-    petitionsClerkServesPetition(docketNumber);
+    if (!(withSpouse && seedElectronicCase)) {
+      petitionsClerkServesPetition(docketNumber);
+    }
 
     loginAsCaseServicesSupervisor();
     cy.visit(`/case-detail/${docketNumber}`);

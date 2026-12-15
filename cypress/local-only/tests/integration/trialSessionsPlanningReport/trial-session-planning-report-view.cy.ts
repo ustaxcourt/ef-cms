@@ -94,40 +94,27 @@ describe('Trial Sessions Planning', () => {
       it('should render and export eligible cases for location', () => {
         const trialLocation = 'Birmingham, Alabama';
         const [trialCity, trialState] = trialLocation.split(', ');
-        let tableRowCount: number;
 
         openTrialLocationView(trialLocation);
 
-        cy.get('[data-testid="trial-location-eligible-table"]').should(
-          'be.visible',
-        );
+        assertReportCountMatchesRows(
+          'trial-location-eligible-table',
+          'eligible-cases-count',
+        ).then($table => {
+          const tableRowCount = $table.find('tbody tr').length;
+          cy.get('[data-testid="export-report"]').click();
 
-        cy.get('[data-testid="trial-location-eligible-table"]')
-          .find('tbody tr')
-          .then(rows => {
-            tableRowCount = rows.length;
-          });
-
-        cy.get('[data-testId="eligible-cases-count"]')
-          .invoke('text')
-          .then(text => {
-            const match = text.match(/Count:\s*(\d+)/);
-            const displayedCount = parseInt(match![1], 10);
-            expect(tableRowCount).to.equal(displayedCount);
-          });
-
-        cy.get('[data-testid="export-report"]').click();
-
-        const today = formatNow(FORMATS.YEAR);
-        const fileName = `Eligible Cases - ${trialCity}_${trialState}_${today}.csv`;
-        cy.readFile(`cypress/downloads/${fileName}`, 'utf-8').then(
-          fileContent => {
-            const totalCasesInReport = fileContent
-              .split('\n')
-              .filter((str: string) => !!str).length;
-            expect(totalCasesInReport).to.equal(tableRowCount + 1);
-          },
-        );
+          const today = formatNow(FORMATS.YEAR);
+          const fileName = `Eligible Cases - ${trialCity}_${trialState}_${today}.csv`;
+          cy.readFile(`cypress/downloads/${fileName}`, 'utf-8').should(
+            fileContent => {
+              const totalCasesInReport = fileContent
+                .split('\n')
+                .filter((str: string) => !!str).length;
+              expect(totalCasesInReport).to.equal(tableRowCount + 1);
+            },
+          );
+        });
       });
 
       it('should return to Trial Session Planning Report', () => {
@@ -140,43 +127,47 @@ describe('Trial Sessions Planning', () => {
       it('should render and export blocked cases for location', () => {
         const trialLocation = 'Anchorage, Alaska';
         const [trialCity, trialState] = trialLocation.split(', ');
-        let tableRowCount: number;
 
         openTrialLocationView(trialLocation);
 
         cy.get('[data-testid="blocked-cases-tab"]').click();
 
-        cy.get('[data-testid="trial-location-blocked-table"]').should(
-          'be.visible',
-        );
+        assertReportCountMatchesRows(
+          'trial-location-blocked-table',
+          'blocked-cases-count',
+        ).then($table => {
+          const tableRowCount = $table.find('tbody tr').length;
+          cy.get('[data-testid="export-report"]').click();
 
-        cy.get('[data-testid="trial-location-blocked-table"]')
-          .find('tbody tr')
-          .then(rows => {
-            tableRowCount = rows.length;
-          });
-
-        cy.get('[data-testId="blocked-cases-count"]')
-          .invoke('text')
-          .then(text => {
-            const match = text.match(/Count:\s*(\d+)/);
-            const displayedCount = parseInt(match![1], 10);
-            expect(tableRowCount).to.equal(displayedCount);
-          });
-
-        cy.get('[data-testid="export-report"]').click();
-
-        const today = formatNow(FORMATS.YEAR);
-        const fileName = `Blocked Cases Report - ${trialCity}_${trialState}_${today}.csv`;
-        cy.readFile(`cypress/downloads/${fileName}`, 'utf-8').then(
-          fileContent => {
-            const totalCasesInReport = fileContent
-              .split('\n')
-              .filter((str: string) => !!str).length;
-            expect(totalCasesInReport).to.equal(tableRowCount + 1);
-          },
-        );
+          const today = formatNow(FORMATS.YEAR);
+          const fileName = `Blocked Cases Report - ${trialCity}_${trialState}_${today}.csv`;
+          cy.readFile(`cypress/downloads/${fileName}`, 'utf-8').should(
+            fileContent => {
+              const totalCasesInReport = fileContent
+                .split('\n')
+                .filter((str: string) => !!str).length;
+              expect(totalCasesInReport).to.equal(tableRowCount + 1);
+            },
+          );
+        });
       });
     });
   });
+
+  function assertReportCountMatchesRows(
+    tableTestId: string,
+    countTestId: string,
+  ): Cypress.Chainable<JQuery<HTMLElement>> {
+    return cy.get(`[data-testid="${tableTestId}"]`).should($table => {
+      const countText = Cypress.$(`[data-testid="${countTestId}"]`).text();
+      const match = countText.match(/Count:\s*(\d+)/);
+      if (!match) {
+        throw new Error(`Could not read the displayed ${countTestId}`);
+      }
+
+      const rowCount = $table.find('tbody tr').length;
+      expect(rowCount).to.be.greaterThan(0);
+      expect(rowCount).to.equal(Number(match[1]));
+    });
+  }
 });

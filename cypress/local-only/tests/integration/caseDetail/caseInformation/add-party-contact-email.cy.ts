@@ -3,13 +3,11 @@ import {
   loginAsCaseServicesSupervisor,
   loginAsClerkOfCourt,
   loginAsDocketClerk1,
-  loginAsPetitioner,
-  loginAsPetitionsClerk1,
 } from '../../../../../helpers/authentication/login-as-helpers';
 import { checkA11y } from '../../../../support/generalCommands/checkA11y';
 import { goToCase } from '../../../../../helpers/caseDetail/go-to-case';
-import { petitionsClerkServesPetition } from '../../../../../helpers/documentQC/petitionsclerk-serves-petition';
-import { externalUserCreatesElectronicCase } from '../../../../../helpers/fileAPetition/petitioner-creates-electronic-case';
+import { CASE_STATUS_TYPES } from '@shared/business/entities/EntityConstants';
+import { createAndServeConsolidatedGroup } from '../../../../../helpers/fileAPetition/create-consolidated-case-group';
 
 const goToAddPartyAndFillRequiredFields = (
   docketNumber: string,
@@ -34,11 +32,14 @@ describe('Add Party - Contact Email Address', () => {
   let docketNumber: string;
 
   beforeEach(() => {
-    loginAsPetitioner();
-    externalUserCreatesElectronicCase().then(createdDocketNumber => {
-      docketNumber = createdDocketNumber;
-      loginAsPetitionsClerk1();
-      petitionsClerkServesPetition(docketNumber);
+    return createAndServeConsolidatedGroup({
+      navigateToCase: false,
+      caseStatus: CASE_STATUS_TYPES.generalDocket,
+      includeApwDocument: false,
+      numberOfMemberCases: 0,
+      yearReceived: '2020',
+    }).then(({ leadDocketNumber }) => {
+      docketNumber = leadDocketNumber;
     });
   });
 

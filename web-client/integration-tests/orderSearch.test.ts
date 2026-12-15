@@ -1,19 +1,16 @@
 import { ADVANCED_SEARCH_TABS } from '../../shared/src/business/entities/EntityConstants';
-import { loginAs, setOrderSearchEnabled, setupTest } from './helpers';
+import { loginAsOperation, setupTest } from './helpers';
 
 describe('Order search', () => {
   const cerebralTest = setupTest();
 
-  afterAll(async () => {
+  afterAll(() => {
     cerebralTest.closeSocket();
-    await setOrderSearchEnabled(true, 'internal');
-    await setOrderSearchEnabled(true, 'external');
   });
 
   describe('internal', () => {
-    loginAs(cerebralTest, 'docketclerk1@example.com');
-
     it('should preserve the warning message when the user routes back to search from their dashboard', async () => {
+      await loginAsOperation(cerebralTest, 'docketclerk1@example.com');
       await cerebralTest.runSequence('gotoDashboardSequence');
       await cerebralTest.runSequence('gotoAdvancedSearchSequence');
 
@@ -24,9 +21,8 @@ describe('Order search', () => {
   });
 
   describe('external', () => {
-    loginAs(cerebralTest, 'privatePractitioner1@example.com');
-
     it('should preserve the warning message when the user routes back to search from their dashboard', async () => {
+      await loginAsOperation(cerebralTest, 'privatePractitioner1@example.com');
       await cerebralTest.runSequence('gotoDashboardSequence');
       await cerebralTest.runSequence('gotoAdvancedSearchSequence');
 

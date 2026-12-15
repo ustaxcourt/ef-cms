@@ -25,11 +25,9 @@ describe('Work item assignment', () => {
       loginAsDocketClerk();
       cy.visit('/document-qc/section/inbox');
       cy.get('[data-testid="checkbox-select-all-workitems"]').click();
-      cy.get('[data-testid="select-work-item"]:checked').then(elm => {
-        cy.get('[data-testid="select-work-item"]').should(
-          'have.length',
-          elm.length,
-        );
+      cy.get('[data-testid="select-work-item"]').should($items => {
+        expect($items.length).to.be.greaterThan(0);
+        expect($items.filter(':checked').length).to.equal($items.length);
       });
       cy.get('[data-testid="dropdown-filter-assignee"]').select('Unassigned');
       cy.get('[data-testid="select-work-item"]:checked').should(

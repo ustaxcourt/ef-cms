@@ -1,12 +1,20 @@
-import { docketClerkAddsAnUnservableDocument } from './journey/docketClerkAddsAnUnservableDocument';
-import { docketClerkAddsPaperFiledPendingDocketEntryAndSavesForLater } from './journey/docketClerkAddsPaperFiledPendingDocketEntryAndSavesForLater';
-import { docketClerkAssignWorkItemToSelf } from './journey/docketClerkAssignWorkItemToSelf';
-import { docketClerkQCsDocketEntry } from './journey/docketClerkQCsDocketEntry';
-import { docketClerkUploadsACourtIssuedDocument } from './journey/docketClerkUploadsACourtIssuedDocument';
-import { docketClerkVerifiesConsolidatedCaseIndicatorDocumentQCSection } from './journey/docketClerkVerifiesConsolidatedCaseIndicatorDocumentQCSection';
-import { docketClerkVerifiesConsolidatedGroupInformationForDocumentQC } from './journey/docketClerkVerifiesConsolidatedGroupInformationForDocumentQC';
-import { fakeFile, loginAs, setupTest } from './helpers';
-import { practitionerFilesDocumentForOwnedCase } from './journey/practitionerFilesDocumentForOwnedCase';
+import { CASE_STATUS_TYPES } from '@shared/business/entities/EntityConstants';
+import { docketClerkAddsAnUnservableDocumentOperation } from './journey/docketClerkAddsAnUnservableDocument';
+import { docketClerkAddsPaperFiledPendingDocketEntryAndSavesForLaterOperation } from './journey/docketClerkAddsPaperFiledPendingDocketEntryAndSavesForLater';
+import { docketClerkAssignWorkItemToSelfOperation } from './journey/docketClerkAssignWorkItemToSelf';
+import { docketClerkQCsDocketEntryOperation } from './journey/docketClerkQCsDocketEntry';
+import { docketClerkUploadsACourtIssuedDocumentOperation } from './journey/docketClerkUploadsACourtIssuedDocument';
+import { docketClerkVerifiesConsolidatedCaseIndicatorDocumentQCSectionOperation } from './journey/docketClerkVerifiesConsolidatedCaseIndicatorDocumentQCSection';
+import { docketClerkVerifiesConsolidatedGroupInformationForDocumentQCOperation } from './journey/docketClerkVerifiesConsolidatedGroupInformationForDocumentQC';
+import {
+  fakeFile,
+  loginAsOperation,
+  refreshElasticsearchIndex,
+  setupTest,
+  uploadPetition,
+  waitForCondition,
+} from './helpers';
+import { practitionerFilesDocumentForOwnedCaseOperation } from './journey/practitionerFilesDocumentForOwnedCase';
 
 describe('Docket clerk consolidated case work item journey', () => {
   const cerebralTest = setupTest();
@@ -15,138 +23,195 @@ describe('Docket clerk consolidated case work item journey', () => {
     cerebralTest.closeSocket();
   });
 
-  const leadCaseDocketNumber = '111-19';
-  const consolidatedCaseDocketNumber = '112-19';
+  const createAndServeCase = async (
+    petitionerEmail: string,
+  ): Promise<string> => {
+    const { docketNumber } = await uploadPetition(
+      cerebralTest,
+      {},
+      petitionerEmail,
+    );
+    expect(docketNumber).toBeDefined();
 
-  // Document QC External filed document on Lead Case
+    await loginAsOperation(cerebralTest, 'petitionsclerk@example.com');
+    await cerebralTest.runSequence('gotoPetitionQcSequence', { docketNumber });
+    await cerebralTest.runSequence('saveSavedCaseForLaterSequence');
+    await cerebralTest.runSequence('openConfirmServeToIrsModalSequence');
+    await cerebralTest.runSequence('serveCaseToIrsSequence');
+    await waitForCondition({
+      booleanExpressionCondition: () =>
+        cerebralTest.getState('currentPage') === 'WorkQueue' &&
+        !cerebralTest.getState('progressIndicator.waitingForResponse'),
+      maxWait: 60000,
+    });
 
-  it('sets the docketNumber', () => {
-    cerebralTest.docketNumber = leadCaseDocketNumber;
-  });
+    await cerebralTest.runSequence('gotoCaseDetailSequence', { docketNumber });
+    await cerebralTest.runSequence('openAddPrivatePractitionerModalSequence');
+    await cerebralTest.runSequence('updateFormValueSequence', {
+      key: 'practitionerSearch',
+      value: 'PT1234',
+    });
+    await cerebralTest.runSequence('openAddPrivatePractitionerModalSequence');
+    const contactId = cerebralTest.getState(
+      'caseDetail.petitioners.0.contactId',
+    );
+    await cerebralTest.runSequence('updateModalValueSequence', {
+      key: `representingMap.${contactId}`,
+      value: true,
+    });
+    await cerebralTest.runSequence(
+      'associatePrivatePractitionerWithCaseSequence',
+    );
 
-  loginAs(cerebralTest, 'privatePractitioner@example.com');
+    await loginAsOperation(cerebralTest, 'docketclerk@example.com');
+    await cerebralTest.runSequence('gotoCaseDetailSequence', { docketNumber });
+    await cerebralTest.runSequence('openUpdateCaseModalSequence');
+    await cerebralTest.runSequence('updateModalValueSequence', {
+      key: 'caseStatus',
+      value: CASE_STATUS_TYPES.generalDocketReadyForTrial,
+    });
+    await cerebralTest.runSequence('submitUpdateCaseModalSequence');
+    expect(cerebralTest.getState('caseDetail.status')).toBe(
+      CASE_STATUS_TYPES.generalDocketReadyForTrial,
+    );
+    await refreshElasticsearchIndex();
 
-  practitionerFilesDocumentForOwnedCase(
-    cerebralTest,
-    fakeFile,
-    leadCaseDocketNumber,
-  );
+    return docketNumber;
+  };
 
-  loginAs(cerebralTest, 'docketclerk@example.com');
+  it('shows consolidated work item indicators for lead and member cases', async () => {
+    await loginAsOperation(cerebralTest, 'docketclerk@example.com');
+    const leadCaseDocketNumber = await createAndServeCase(
+      'petitioner@example.com',
+    );
+    cerebralTest.leadDocketNumber = leadCaseDocketNumber;
 
-  docketClerkVerifiesConsolidatedGroupInformationForDocumentQC(cerebralTest, {
-    box: 'inbox',
-    queue: 'section',
-  });
-
-  docketClerkAssignWorkItemToSelf(cerebralTest, leadCaseDocketNumber);
-
-  docketClerkVerifiesConsolidatedGroupInformationForDocumentQC(cerebralTest, {
-    box: 'inbox',
-    queue: 'my',
-  });
-
-  docketClerkQCsDocketEntry(cerebralTest);
-
-  docketClerkVerifiesConsolidatedGroupInformationForDocumentQC(cerebralTest, {
-    box: 'outbox',
-    queue: 'my',
-  });
-
-  docketClerkVerifiesConsolidatedGroupInformationForDocumentQC(cerebralTest, {
-    box: 'outbox',
-    queue: 'section',
-  });
-
-  docketClerkUploadsACourtIssuedDocument(cerebralTest, fakeFile);
-
-  docketClerkAddsAnUnservableDocument(cerebralTest);
-
-  docketClerkVerifiesConsolidatedGroupInformationForDocumentQC(cerebralTest, {
-    box: 'outbox',
-    queue: 'section',
-  });
-
-  loginAs(cerebralTest, 'privatePractitioner@example.com');
-
-  it('sets the docketNumber 1', () => {
+    const consolidatedCaseDocketNumber = await createAndServeCase(
+      'petitioner1@example.com',
+    );
     cerebralTest.docketNumber = consolidatedCaseDocketNumber;
-  });
 
-  practitionerFilesDocumentForOwnedCase(
-    cerebralTest,
-    fakeFile,
-    consolidatedCaseDocketNumber,
-  );
+    await cerebralTest.runSequence('gotoCaseDetailSequence', {
+      docketNumber: consolidatedCaseDocketNumber,
+    });
+    await cerebralTest.runSequence('openCleanModalSequence', {
+      showModal: 'AddConsolidatedCaseModal',
+    });
+    cerebralTest.setState('modal.searchTerm', leadCaseDocketNumber);
+    await cerebralTest.runSequence('submitCaseSearchForConsolidationSequence', {
+      docketNumber: leadCaseDocketNumber,
+    });
+    await waitForCondition({
+      booleanExpressionCondition: () =>
+        cerebralTest.getState('modal.caseDetail.docketNumber') ===
+        leadCaseDocketNumber,
+      maxWait: 30000,
+    });
+    cerebralTest.setState('modal.confirmSelection', true);
+    await cerebralTest.runSequence('submitAddConsolidatedCaseSequence');
+    expect(cerebralTest.getState('caseDetail.consolidatedCases')).toHaveLength(
+      2,
+    );
+    await refreshElasticsearchIndex();
 
-  loginAs(cerebralTest, 'docketclerk@example.com');
-
-  docketClerkVerifiesConsolidatedCaseIndicatorDocumentQCSection(cerebralTest, {
-    box: 'inbox',
-    queue: 'section',
-  });
-  docketClerkAssignWorkItemToSelf(cerebralTest, consolidatedCaseDocketNumber);
-
-  docketClerkVerifiesConsolidatedCaseIndicatorDocumentQCSection(cerebralTest, {
-    box: 'inbox',
-    queue: 'my',
-  });
-
-  docketClerkQCsDocketEntry(cerebralTest);
-
-  docketClerkVerifiesConsolidatedCaseIndicatorDocumentQCSection(cerebralTest, {
-    box: 'outbox',
-    queue: 'my',
-  });
-
-  docketClerkVerifiesConsolidatedCaseIndicatorDocumentQCSection(cerebralTest, {
-    box: 'outbox',
-    queue: 'section',
-  });
-
-  // Document QC Internal filed document on Lead Case
-
-  it('sets the docketNumber 2', () => {
+    await loginAsOperation(cerebralTest, 'privatePractitioner@example.com');
+    await practitionerFilesDocumentForOwnedCaseOperation(
+      cerebralTest,
+      fakeFile,
+      leadCaseDocketNumber,
+    );
+    await loginAsOperation(cerebralTest, 'docketclerk@example.com');
     cerebralTest.docketNumber = leadCaseDocketNumber;
-  });
 
-  loginAs(cerebralTest, 'docketclerk@example.com');
+    await docketClerkVerifiesConsolidatedGroupInformationForDocumentQCOperation(
+      cerebralTest,
+      { box: 'inbox', queue: 'section' },
+    );
+    await docketClerkAssignWorkItemToSelfOperation(
+      cerebralTest,
+      leadCaseDocketNumber,
+    );
+    await docketClerkVerifiesConsolidatedGroupInformationForDocumentQCOperation(
+      cerebralTest,
+      { box: 'inbox', queue: 'my' },
+    );
+    await docketClerkQCsDocketEntryOperation(cerebralTest);
+    await docketClerkVerifiesConsolidatedGroupInformationForDocumentQCOperation(
+      cerebralTest,
+      { box: 'outbox', queue: 'my' },
+    );
+    await docketClerkVerifiesConsolidatedGroupInformationForDocumentQCOperation(
+      cerebralTest,
+      { box: 'outbox', queue: 'section' },
+    );
 
-  docketClerkAddsPaperFiledPendingDocketEntryAndSavesForLater(
-    cerebralTest,
-    leadCaseDocketNumber,
-  );
+    await docketClerkUploadsACourtIssuedDocumentOperation(
+      cerebralTest,
+      fakeFile,
+    );
+    await docketClerkAddsAnUnservableDocumentOperation(cerebralTest);
+    await docketClerkVerifiesConsolidatedGroupInformationForDocumentQCOperation(
+      cerebralTest,
+      { box: 'outbox', queue: 'section' },
+    );
 
-  docketClerkVerifiesConsolidatedGroupInformationForDocumentQC(cerebralTest, {
-    box: 'inProgress',
-    queue: 'section',
-  });
-
-  docketClerkVerifiesConsolidatedGroupInformationForDocumentQC(cerebralTest, {
-    box: 'inProgress',
-    queue: 'my',
-  });
-
-  // Document QC Internal filed document on Non-lead Case
-
-  it('sets the docketNumber 3', () => {
+    await loginAsOperation(cerebralTest, 'privatePractitioner@example.com');
+    await practitionerFilesDocumentForOwnedCaseOperation(
+      cerebralTest,
+      fakeFile,
+      consolidatedCaseDocketNumber,
+    );
+    await loginAsOperation(cerebralTest, 'docketclerk@example.com');
     cerebralTest.docketNumber = consolidatedCaseDocketNumber;
-  });
 
-  loginAs(cerebralTest, 'docketclerk@example.com');
+    await docketClerkVerifiesConsolidatedCaseIndicatorDocumentQCSectionOperation(
+      cerebralTest,
+      { box: 'inbox', queue: 'section' },
+    );
+    await docketClerkAssignWorkItemToSelfOperation(
+      cerebralTest,
+      consolidatedCaseDocketNumber,
+    );
+    await docketClerkVerifiesConsolidatedCaseIndicatorDocumentQCSectionOperation(
+      cerebralTest,
+      { box: 'inbox', queue: 'my' },
+    );
+    await docketClerkQCsDocketEntryOperation(cerebralTest);
+    await docketClerkVerifiesConsolidatedCaseIndicatorDocumentQCSectionOperation(
+      cerebralTest,
+      { box: 'outbox', queue: 'my' },
+    );
+    await docketClerkVerifiesConsolidatedCaseIndicatorDocumentQCSectionOperation(
+      cerebralTest,
+      { box: 'outbox', queue: 'section' },
+    );
 
-  docketClerkAddsPaperFiledPendingDocketEntryAndSavesForLater(
-    cerebralTest,
-    consolidatedCaseDocketNumber,
-  );
+    await docketClerkAddsPaperFiledPendingDocketEntryAndSavesForLaterOperation(
+      cerebralTest,
+      leadCaseDocketNumber,
+    );
+    cerebralTest.docketNumber = leadCaseDocketNumber;
+    await docketClerkVerifiesConsolidatedGroupInformationForDocumentQCOperation(
+      cerebralTest,
+      { box: 'inProgress', queue: 'section' },
+    );
+    await docketClerkVerifiesConsolidatedGroupInformationForDocumentQCOperation(
+      cerebralTest,
+      { box: 'inProgress', queue: 'my' },
+    );
 
-  docketClerkVerifiesConsolidatedCaseIndicatorDocumentQCSection(cerebralTest, {
-    box: 'inProgress',
-    queue: 'section',
-  });
-
-  docketClerkVerifiesConsolidatedCaseIndicatorDocumentQCSection(cerebralTest, {
-    box: 'inProgress',
-    queue: 'my',
-  });
+    await docketClerkAddsPaperFiledPendingDocketEntryAndSavesForLaterOperation(
+      cerebralTest,
+      consolidatedCaseDocketNumber,
+    );
+    cerebralTest.docketNumber = consolidatedCaseDocketNumber;
+    await docketClerkVerifiesConsolidatedCaseIndicatorDocumentQCSectionOperation(
+      cerebralTest,
+      { box: 'inProgress', queue: 'section' },
+    );
+    await docketClerkVerifiesConsolidatedCaseIndicatorDocumentQCSectionOperation(
+      cerebralTest,
+      { box: 'inProgress', queue: 'my' },
+    );
+  }, 300000);
 });

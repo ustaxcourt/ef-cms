@@ -6,7 +6,7 @@ import {
 } from 'cypress/helpers/authentication/login-as-helpers';
 import { createAndServePaperFiling } from 'cypress/helpers/caseDetail/docketRecord/paperFiling/create-and-serve-paper-filing';
 import { createAndServePaperPetition } from 'cypress/helpers/fileAPetition/create-and-serve-paper-petition';
-import { createTrialSession } from 'cypress/helpers/trialSession/create-trial-session';
+import { createTestTrialSession as createTrialSession } from 'cypress/helpers/trialSession/create-test-trial-session';
 import {
   createMessage,
   enterSubject,
@@ -256,8 +256,6 @@ describe('Judge grants/denies a motion (replaces Apply Stamp flow)', () => {
 
   describe('message detail view', () => {
     it('should let a judge grant a motion from a message and return to message detail after signing', () => {
-      const messageDetailUrlPattern = /messages\/\d{3}-\d{2}\/message-detail/;
-
       createMotionCase().then(fixture => {
         loginAsDocketClerk1();
         cy.visit(`/case-detail/${fixture.docketNumber}`);
@@ -306,7 +304,10 @@ describe('Judge grants/denies a motion (replaces Apply Stamp flow)', () => {
         cy.get('[data-testid="sign-pdf-canvas"]').click();
         cy.get('[data-testid="save-signature-button"]').click();
 
-        cy.url().should('match', messageDetailUrlPattern);
+        cy.url().should(
+          'include',
+          `/messages/${fixture.docketNumber}/message-detail`,
+        );
         cy.get('[data-testid="message-attachments"]')
           .children()
           .should('have.length.at.least', 2);
@@ -322,7 +323,7 @@ describe('Judge grants/denies a motion (replaces Apply Stamp flow)', () => {
       loginAsCaseServicesSupervisor();
       createTrialSession().then(({ trialSessionId }) => {
         cy.get('[data-testid="new-trial-sessions-tab"]').click();
-        cy.contains('Anchorage, Alaska').last().click();
+        cy.get(`[data-testid="trial-location-link-${trialSessionId}"]`).click();
         cy.get('[data-testid="set-calendar-button"]').click();
         cy.get('[data-testid="modal-button-confirm"]').click();
 
@@ -373,7 +374,7 @@ describe('Judge grants/denies a motion (replaces Apply Stamp flow)', () => {
       loginAsCaseServicesSupervisor();
       createTrialSession().then(({ trialSessionId }) => {
         cy.get('[data-testid="new-trial-sessions-tab"]').click();
-        cy.contains('Anchorage, Alaska').last().click();
+        cy.get(`[data-testid="trial-location-link-${trialSessionId}"]`).click();
         cy.get('[data-testid="set-calendar-button"]').click();
         cy.get('[data-testid="modal-button-confirm"]').click();
 

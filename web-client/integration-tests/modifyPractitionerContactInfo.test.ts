@@ -1,57 +1,59 @@
 import {
-  loginAs,
+  loginAsOperation,
   refreshElasticsearchIndex,
   setupTest,
   uploadPetition,
 } from './helpers';
-import { petitionsClerkServesPetitionFromDocumentView } from './journey/petitionsClerkServesPetitionFromDocumentView';
-import { practitionerUpdatesAddress } from './journey/practitionerUpdatesAddress';
-import { practitionerViewsCaseDetailNoticeOfChangeOfAddress } from './journey/practitionerViewsCaseDetailNoticeOfChangeOfAddress';
+import { petitionsClerkServesPetitionFromDocumentViewOperation } from './journey/petitionsClerkServesPetitionFromDocumentView';
+import { practitionerUpdatesAddressOperation } from './journey/practitionerUpdatesAddress';
+import { practitionerViewsCaseDetailNoticeOfChangeOfAddressOperation } from './journey/practitionerViewsCaseDetailNoticeOfChangeOfAddress';
 
 describe('Modify Practitioner Contact Information', () => {
   const cerebralTest = setupTest();
-
-  cerebralTest.createdDocketNumbers = [];
-
-  let caseDetail;
 
   afterAll(() => {
     cerebralTest.closeSocket();
   });
 
-  loginAs(cerebralTest, 'privatePractitioner2@example.com');
-  it('login as a practitioner and creates a case that will be served', async () => {
-    caseDetail = await uploadPetition(
+  it('updates practitioner contact information and checks both test-owned cases', async () => {
+    cerebralTest.createdDocketNumbers = [];
+
+    await loginAsOperation(cerebralTest, 'privatePractitioner2@example.com');
+    const caseToServe = await uploadPetition(
       cerebralTest,
       {},
       'privatePractitioner2@example.com',
     );
-    expect(caseDetail.docketNumber).toBeDefined();
-    cerebralTest.docketNumber = caseDetail.docketNumber;
-    cerebralTest.createdDocketNumbers.push(caseDetail.docketNumber);
-  });
-  loginAs(cerebralTest, 'petitionsclerk@example.com');
-  petitionsClerkServesPetitionFromDocumentView(cerebralTest);
+    expect(caseToServe.docketNumber).toBeDefined();
+    cerebralTest.docketNumber = caseToServe.docketNumber;
+    cerebralTest.createdDocketNumbers.push(caseToServe.docketNumber);
 
-  loginAs(cerebralTest, 'privatePractitioner2@example.com');
-  it('login as a practitioner and creates a case that will not be served', async () => {
-    caseDetail = await uploadPetition(
+    await loginAsOperation(cerebralTest, 'petitionsclerk@example.com');
+    await petitionsClerkServesPetitionFromDocumentViewOperation(cerebralTest);
+
+    await loginAsOperation(cerebralTest, 'privatePractitioner2@example.com');
+    const caseNotServed = await uploadPetition(
       cerebralTest,
       {},
       'privatePractitioner2@example.com',
     );
-    expect(caseDetail.docketNumber).toBeDefined();
-    cerebralTest.docketNumber = caseDetail.docketNumber;
-    cerebralTest.createdDocketNumbers.push(caseDetail.docketNumber);
-  });
+    expect(caseNotServed.docketNumber).toBeDefined();
+    cerebralTest.docketNumber = caseNotServed.docketNumber;
+    cerebralTest.createdDocketNumbers.push(caseNotServed.docketNumber);
 
-  it('waits for elasticsearch', async () => {
     await refreshElasticsearchIndex();
-  });
+    await loginAsOperation(cerebralTest, 'privatePractitioner2@example.com');
+    await practitionerUpdatesAddressOperation(cerebralTest);
 
-  loginAs(cerebralTest, 'privatePractitioner2@example.com');
-  practitionerUpdatesAddress(cerebralTest);
-
-  practitionerViewsCaseDetailNoticeOfChangeOfAddress(cerebralTest, 0, true);
-  practitionerViewsCaseDetailNoticeOfChangeOfAddress(cerebralTest, 1, false);
+    await practitionerViewsCaseDetailNoticeOfChangeOfAddressOperation(
+      cerebralTest,
+      0,
+      true,
+    );
+    await practitionerViewsCaseDetailNoticeOfChangeOfAddressOperation(
+      cerebralTest,
+      1,
+      false,
+    );
+  }, 600000);
 });

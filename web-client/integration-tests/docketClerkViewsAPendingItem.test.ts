@@ -1,127 +1,114 @@
-import { docketClerkAddsPaperFiledPendingDocketEntryAndSavesForLater } from './journey/docketClerkAddsPaperFiledPendingDocketEntryAndSavesForLater';
-import { docketClerkAddsPaperFiledPendingDocketEntryAndServes } from './journey/docketClerkAddsPaperFiledPendingDocketEntryAndServes';
+import { docketClerkAddsPaperFiledPendingDocketEntryAndSavesForLaterOperation } from './journey/docketClerkAddsPaperFiledPendingDocketEntryAndSavesForLater';
+import { docketClerkAddsPaperFiledPendingDocketEntryAndServesOperation } from './journey/docketClerkAddsPaperFiledPendingDocketEntryAndServes';
+import {
+  createISODateAtStartOfDayEST,
+  formatDateString,
+  subtractISODates,
+} from '../../shared/src/business/utilities/DateHandler';
 import {
   docketClerkLoadsPendingReportOnChiefJudgeSelection,
-  loginAs,
+  loginAsOperation,
   setupTest,
   uploadPetition,
   uploadProposedStipulatedDecision,
   verifySortedReceivedAtDateOfPendingItems,
   viewCaseDetail,
 } from './helpers';
-import {
-  formatDateString,
-  subtractISODates,
-} from '../../shared/src/business/utilities/DateHandler';
 import { formattedCaseDetail as formattedCaseDetailComputed } from '../src/presenter/computeds/formattedCaseDetail';
-import { petitionsClerkServesElectronicCaseToIrs } from './journey/petitionsClerkServesElectronicCaseToIrs';
+import { performPetitionsClerkServesElectronicCaseToIrs } from './journey/petitionsClerkServesElectronicCaseToIrs';
 import { runCompute } from '@web-client/presenter/test.cerebral';
 import { withAppContextDecorator } from '../src/withAppContext';
 
 describe('docket clerk interacts with pending items', () => {
-  let caseDetail;
-  let pendingItemsCount;
-  let pendingItems;
-
   const formattedCaseDetail = withAppContextDecorator(
     formattedCaseDetailComputed,
   );
-
   const cerebralTest = setupTest();
 
   afterAll(() => {
     cerebralTest.closeSocket();
   });
 
-  loginAs(cerebralTest, 'petitioner@example.com');
-  it('login as a petitioner and create a case', async () => {
-    caseDetail = await uploadPetition(cerebralTest);
+  it("keeps this case's pending items isolated and ordered through filing workflows", async () => {
+    await loginAsOperation(cerebralTest, 'petitioner@example.com');
+    const caseDetail = await uploadPetition(cerebralTest);
 
     expect(caseDetail.docketNumber).toBeDefined();
-
     cerebralTest.docketNumber = caseDetail.docketNumber;
-  });
 
-  loginAs(cerebralTest, 'petitionsclerk@example.com');
-  petitionsClerkServesElectronicCaseToIrs(cerebralTest);
+    await loginAsOperation(cerebralTest, 'petitionsclerk@example.com');
+    await performPetitionsClerkServesElectronicCaseToIrs(cerebralTest);
 
-  loginAs(cerebralTest, 'docketclerk@example.com');
-  it('login as a docket clerk and check pending items count', async () => {
+    await loginAsOperation(cerebralTest, 'docketclerk@example.com');
     await cerebralTest.runSequence('gotoCaseDetailSequence', {
       docketNumber: caseDetail.docketNumber,
     });
 
-    const formatted = runCompute(formattedCaseDetail, {
+    let formatted = runCompute(formattedCaseDetail, {
       state: cerebralTest.getState(),
     });
 
-    await docketClerkLoadsPendingReportOnChiefJudgeSelection({ cerebralTest });
+    await docketClerkLoadsPendingReportOnChiefJudgeSelection({
+      cerebralTest,
+    });
 
-    pendingItemsCount = (
+    let pendingItemsForCase = (
       cerebralTest.getState('pendingReports.pendingItems') || []
-    ).length;
+    ).filter(item => item.docketNumber === caseDetail.docketNumber);
 
-    expect(formatted.pendingItemsDocketEntries.length).toEqual(0);
-  });
+    expect(formatted.pendingItemsDocketEntries).toHaveLength(0);
+    expect(pendingItemsForCase).toHaveLength(0);
 
-  docketClerkAddsPaperFiledPendingDocketEntryAndSavesForLater(cerebralTest);
-  it('docket clerk checks pending items count has not increased for a docket entry saved for later', async () => {
-    const formatted = runCompute(formattedCaseDetail, {
+    await docketClerkAddsPaperFiledPendingDocketEntryAndSavesForLaterOperation(
+      cerebralTest,
+    );
+
+    formatted = runCompute(formattedCaseDetail, {
       state: cerebralTest.getState(),
     });
 
-    expect(formatted.pendingItemsDocketEntries.length).toEqual(0);
-    await docketClerkLoadsPendingReportOnChiefJudgeSelection({ cerebralTest });
+    expect(formatted.pendingItemsDocketEntries).toHaveLength(0);
+    await docketClerkLoadsPendingReportOnChiefJudgeSelection({
+      cerebralTest,
+    });
 
-    const currentPendingItemsCount = (
+    pendingItemsForCase = (
       cerebralTest.getState('pendingReports.pendingItems') || []
-    ).length;
+    ).filter(item => item.docketNumber === caseDetail.docketNumber);
+    expect(pendingItemsForCase).toHaveLength(0);
 
-    expect(currentPendingItemsCount).toEqual(pendingItemsCount);
-  });
-
-  let yearBeforeEarliestPendingItem = '';
-  loginAs(cerebralTest, 'irspractitioner@example.com');
-  it('respondent uploads a proposed stipulated decision', async () => {
-    pendingItems = cerebralTest.getState('pendingReports.pendingItems');
-    const firstPendingItemDate = pendingItems[0].receivedAt;
-
-    yearBeforeEarliestPendingItem = subtractISODates(firstPendingItemDate, {
+    await loginAsOperation(cerebralTest, 'irspractitioner@example.com');
+    const yearBeforeCaseReceivedAt = subtractISODates(caseDetail.receivedAt, {
       years: 1,
     });
 
     await uploadProposedStipulatedDecision(cerebralTest, {
-      receivedAt: yearBeforeEarliestPendingItem,
+      receivedAt: yearBeforeCaseReceivedAt,
     });
-  });
+    expect(cerebralTest.getState('validationErrors')).toEqual({});
 
-  loginAs(cerebralTest, 'docketclerk@example.com');
-  it('docket clerk checks pending items count has increased and views pending document', async () => {
+    await loginAsOperation(cerebralTest, 'docketclerk@example.com');
     await viewCaseDetail({
       cerebralTest,
       docketNumber: caseDetail.docketNumber,
     });
 
-    const formatted = runCompute(formattedCaseDetail, {
+    formatted = runCompute(formattedCaseDetail, {
       state: cerebralTest.getState(),
     });
+    expect(formatted.pendingItemsDocketEntries).toHaveLength(1);
 
-    expect(formatted.pendingItemsDocketEntries.length).toEqual(1);
-
-    await docketClerkLoadsPendingReportOnChiefJudgeSelection({ cerebralTest });
-
-    const currentPendingItemsCount = (
+    await docketClerkLoadsPendingReportOnChiefJudgeSelection({
+      cerebralTest,
+    });
+    pendingItemsForCase = (
       cerebralTest.getState('pendingReports.pendingItems') || []
-    ).length;
+    ).filter(item => item.docketNumber === caseDetail.docketNumber);
 
-    const caseReceivedAtDate = cerebralTest.getState('caseDetail.receivedAt');
-
-    pendingItems = cerebralTest.getState('pendingReports.pendingItems');
-    const firstPendingItemReceivedAtDate = pendingItems[0].receivedAt;
-
-    expect(caseReceivedAtDate).not.toEqual(firstPendingItemReceivedAtDate);
-
-    expect(currentPendingItemsCount).toBeGreaterThan(pendingItemsCount);
+    expect(pendingItemsForCase).toHaveLength(1);
+    expect(pendingItemsForCase[0].receivedAt).toEqual(
+      createISODateAtStartOfDayEST(yearBeforeCaseReceivedAt),
+    );
 
     await cerebralTest.runSequence(
       'changeTabAndSetViewerDocumentToDisplaySequence',
@@ -136,36 +123,28 @@ describe('docket clerk interacts with pending items', () => {
     expect(
       cerebralTest.getState('currentViewMetadata.caseDetail.docketRecordTab'),
     ).toEqual('documentView');
-  });
 
-  it('docket clerk confirms that the proposed decision with the earliest date appears as the first pending item', async () => {
+    await docketClerkAddsPaperFiledPendingDocketEntryAndServesOperation(
+      cerebralTest,
+      'EVID',
+    );
     await docketClerkLoadsPendingReportOnChiefJudgeSelection({
       cerebralTest,
     });
 
-    pendingItems = cerebralTest.getState('pendingReports.pendingItems');
-    const firstPendingItemReceivedAtDate = pendingItems[0].receivedAt;
-
-    expect(firstPendingItemReceivedAtDate).toEqual(
-      yearBeforeEarliestPendingItem,
-    );
-  });
-
-  docketClerkAddsPaperFiledPendingDocketEntryAndServes(cerebralTest, 'EVID');
-
-  it('docket clerk views a pending report item and confirms the correct receivedAt date format', async () => {
-    await docketClerkLoadsPendingReportOnChiefJudgeSelection({ cerebralTest });
-
     const caseReceivedAtDate = cerebralTest.getState('caseDetail.receivedAt');
-    pendingItems = cerebralTest.getState('pendingReports.pendingItems');
-    const pendingItem = pendingItems.find(
-      item => item.docketEntryId === cerebralTest.docketEntryId,
+    const pendingEvidenceItem = (
+      cerebralTest.getState('pendingReports.pendingItems') || []
+    ).find(
+      item =>
+        item.docketNumber === caseDetail.docketNumber &&
+        item.docketEntryId === cerebralTest.docketEntryId,
     );
 
-    expect(pendingItem).toBeDefined();
+    expect(pendingEvidenceItem).toBeDefined();
 
     const answerPendingReceivedAtFormatted = formatDateString(
-      pendingItem.receivedAt,
+      pendingEvidenceItem.receivedAt,
       'MMDDYYYY',
     );
     const caseReceivedAtFormatted = formatDateString(
@@ -177,30 +156,28 @@ describe('docket clerk interacts with pending items', () => {
       caseReceivedAtFormatted,
     );
     expect(answerPendingReceivedAtFormatted).toEqual('04/30/2001');
-  });
 
-  docketClerkAddsPaperFiledPendingDocketEntryAndServes(cerebralTest, 'MOTR');
-
-  it('docket clerk views pending motion to proceed remotely', async () => {
+    await docketClerkAddsPaperFiledPendingDocketEntryAndServesOperation(
+      cerebralTest,
+      'MOTR',
+    );
     await docketClerkLoadsPendingReportOnChiefJudgeSelection({
       cerebralTest,
     });
 
-    pendingItems = cerebralTest.getState('pendingReports.pendingItems');
-    const pendingMOTRItem = pendingItems.find(
-      item => item.docketEntryId === cerebralTest.docketEntryId,
+    const pendingItemsForCaseAfterMotr = (
+      cerebralTest.getState('pendingReports.pendingItems') || []
+    ).filter(item => item.docketNumber === caseDetail.docketNumber);
+    expect(pendingItemsForCaseAfterMotr).toHaveLength(3);
+    expect(
+      pendingItemsForCaseAfterMotr.find(
+        item => item.docketEntryId === cerebralTest.docketEntryId,
+      ),
+    ).toBeDefined();
+
+    const sortedReceivedAtDates = verifySortedReceivedAtDateOfPendingItems(
+      pendingItemsForCaseAfterMotr,
     );
-
-    expect(pendingMOTRItem).toBeDefined();
-  });
-
-  it('docket clerk checks that pendingItems are sorted chronologically by receivedAt dates', async () => {
-    await docketClerkLoadsPendingReportOnChiefJudgeSelection({ cerebralTest });
-
-    pendingItems = cerebralTest.getState('pendingReports.pendingItems');
-    const sortedReceivedAtDates =
-      verifySortedReceivedAtDateOfPendingItems(pendingItems);
-
     expect(sortedReceivedAtDates).toEqual(true);
-  });
+  }, 600000);
 });

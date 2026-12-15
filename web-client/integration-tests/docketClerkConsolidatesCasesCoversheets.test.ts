@@ -1,14 +1,12 @@
-import { createConsolidatedGroup } from './journey/consolidation/createConsolidatedGroup';
-import { docketClerkAddsDocketEntryForHearingExhibitsFromDraftOnLeadCase } from './journey/docketClerkAddsDocketEntryForHearingExhibitsFromDraftOnLeadCase';
-import { docketClerkAddsDocketEntryForTrialExhibit } from './journey/docketClerkAddsDocketEntryForTrialExhibit';
-import { docketClerkUploadsACourtIssuedDocument } from './journey/docketClerkUploadsACourtIssuedDocument';
-import { fakeFile, loginAs, setupTest } from './helpers';
+import { createConsolidatedGroupOperation } from './journey/consolidation/createConsolidatedGroup';
+import { docketClerkAddsDocketEntryForHearingExhibitsFromDraftOnLeadCaseOperation } from './journey/docketClerkAddsDocketEntryForHearingExhibitsFromDraftOnLeadCase';
+import { docketClerkAddsDocketEntryForTrialExhibitOperation } from './journey/docketClerkAddsDocketEntryForTrialExhibit';
+import { docketClerkUploadsACourtIssuedDocumentOperation } from './journey/docketClerkUploadsACourtIssuedDocument';
+import { fakeFile, loginAsOperation, setupTest } from './helpers';
 import { getCurrentDateTimeInMillis } from '@shared/business/utilities/DateHandler';
 
 describe('Case Consolidation Coversheets Journey', () => {
   const cerebralTest = setupTest();
-
-  let firstMemberCaseDocketNumber, secondMemberCaseDocketNumber;
 
   const trialLocation = `Boise, Idaho, ${getCurrentDateTimeInMillis()}`;
   const overrides = {
@@ -22,37 +20,30 @@ describe('Case Consolidation Coversheets Journey', () => {
     });
 
     const { docketEntries } = cerebralTest.getState('caseDetail');
-    const record = docketEntries.find(
+    return docketEntries.find(
       docketEntry => docketEntry.eventCode === eventCode,
     );
-
-    return record;
   };
-
-  beforeAll(() => {
-    cerebralTest.draftOrders = [];
-  });
 
   afterAll(() => {
     cerebralTest.closeSocket();
   });
 
-  describe('Create a consolidated group', () => {
-    createConsolidatedGroup(cerebralTest, overrides, 2);
-  });
+  it('files hearing and trial exhibits for a test-owned consolidated group', async () => {
+    await createConsolidatedGroupOperation(cerebralTest, overrides, 2);
 
-  describe('Create a hearing exhibit, serve and multi-docket', () => {
-    it('test setup', () => {
-      firstMemberCaseDocketNumber =
-        cerebralTest.consolidatedCasesThatShouldReceiveDocketEntries[1];
-      secondMemberCaseDocketNumber =
-        cerebralTest.consolidatedCasesThatShouldReceiveDocketEntries[2];
-      cerebralTest.docketNumber = cerebralTest.leadDocketNumber;
-    });
+    const firstMemberCaseDocketNumber =
+      cerebralTest.consolidatedCasesThatShouldReceiveDocketEntries[1];
+    const secondMemberCaseDocketNumber =
+      cerebralTest.consolidatedCasesThatShouldReceiveDocketEntries[2];
+    cerebralTest.docketNumber = cerebralTest.leadDocketNumber;
 
-    loginAs(cerebralTest, 'docketclerk@example.com');
-    docketClerkUploadsACourtIssuedDocument(cerebralTest, fakeFile);
-    docketClerkAddsDocketEntryForHearingExhibitsFromDraftOnLeadCase(
+    await loginAsOperation(cerebralTest, 'docketclerk@example.com');
+    await docketClerkUploadsACourtIssuedDocumentOperation(
+      cerebralTest,
+      fakeFile,
+    );
+    await docketClerkAddsDocketEntryForHearingExhibitsFromDraftOnLeadCaseOperation(
       cerebralTest,
       {
         draftOrderIndex: 0,
@@ -60,60 +51,52 @@ describe('Case Consolidation Coversheets Journey', () => {
         getLeadCaseDocketNumber: () => cerebralTest.leadDocketNumber,
       },
     );
-    it('verify the HE docket entries exist on both cases docket record', async () => {
-      const leadCaseHERecord = await getRecordByEventCode(
-        cerebralTest.leadDocketNumber,
-        'HE',
-      );
-      expect(leadCaseHERecord).toBeDefined();
 
-      const heRecordCase2 = await getRecordByEventCode(
-        firstMemberCaseDocketNumber,
-        'HE',
-      );
-      expect(heRecordCase2).not.toBeDefined();
+    const leadCaseHERecord = await getRecordByEventCode(
+      cerebralTest.leadDocketNumber,
+      'HE',
+    );
+    expect(leadCaseHERecord).toBeDefined();
 
-      const heRecordCase3 = await getRecordByEventCode(
-        secondMemberCaseDocketNumber,
-        'HE',
-      );
-      expect(heRecordCase3).toBeDefined();
+    const heRecordCase2 = await getRecordByEventCode(
+      firstMemberCaseDocketNumber,
+      'HE',
+    );
+    expect(heRecordCase2).not.toBeDefined();
 
-      expect(heRecordCase3.docketEntryId).toEqual(
-        leadCaseHERecord.docketEntryId,
-      );
-    });
-  });
+    const heRecordCase3 = await getRecordByEventCode(
+      secondMemberCaseDocketNumber,
+      'HE',
+    );
+    expect(heRecordCase3).toBeDefined();
+    expect(heRecordCase3.docketEntryId).toEqual(leadCaseHERecord.docketEntryId);
 
-  describe('Create a trial exhibit, serve and multi-docket', () => {
-    it('test setup', () => {
-      cerebralTest.docketNumber = firstMemberCaseDocketNumber;
-      cerebralTest.draftOrders = [];
-    });
-
-    docketClerkUploadsACourtIssuedDocument(cerebralTest, fakeFile);
-    docketClerkAddsDocketEntryForTrialExhibit(cerebralTest, {
+    cerebralTest.docketNumber = firstMemberCaseDocketNumber;
+    cerebralTest.draftOrders = [];
+    await docketClerkUploadsACourtIssuedDocumentOperation(
+      cerebralTest,
+      fakeFile,
+    );
+    await docketClerkAddsDocketEntryForTrialExhibitOperation(cerebralTest, {
       draftOrderIndex: 0,
     });
 
-    it('verify the TE docket entry does not exist on other cases in the consolidated group', async () => {
-      const case2TERecord = await getRecordByEventCode(
-        cerebralTest.case2DocketNumber,
-        'TE',
-      );
-      expect(case2TERecord).toBeDefined();
+    const case2TERecord = await getRecordByEventCode(
+      cerebralTest.case2DocketNumber,
+      'TE',
+    );
+    expect(case2TERecord).toBeDefined();
 
-      const teRecordLeadCase = await getRecordByEventCode(
-        cerebralTest.leadDocketNumber,
-        'TE',
-      );
-      expect(teRecordLeadCase).not.toBeDefined();
+    const teRecordLeadCase = await getRecordByEventCode(
+      cerebralTest.leadDocketNumber,
+      'TE',
+    );
+    expect(teRecordLeadCase).not.toBeDefined();
 
-      const teRecordCase3 = await getRecordByEventCode(
-        secondMemberCaseDocketNumber,
-        'TE',
-      );
-      expect(teRecordCase3).not.toBeDefined();
-    });
-  });
+    const teRecordCase3 = await getRecordByEventCode(
+      secondMemberCaseDocketNumber,
+      'TE',
+    );
+    expect(teRecordCase3).not.toBeDefined();
+  }, 600000);
 });

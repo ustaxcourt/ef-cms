@@ -5,14 +5,11 @@ import {
 } from '@shared/business/entities/EntityConstants';
 import {
   assignWorkItems,
-  findWorkItemByDocketNumber,
   getCaseMessagesForCase,
   getFormattedDocumentQCMyInbox,
   getFormattedDocumentQCMyOutbox,
   getFormattedDocumentQCSectionInbox,
-  getIndividualInboxCount,
-  getSectionInboxCount,
-  loginAs,
+  loginAsOperation,
   refreshElasticsearchIndex,
   setupTest,
   uploadExternalDecisionDocument,
@@ -20,6 +17,7 @@ import {
   uploadPetition,
   waitForExpectedItem,
   waitForPage,
+  waitForCondition,
 } from './helpers';
 
 describe('Create a work item', () => {
@@ -29,23 +27,9 @@ describe('Create a work item', () => {
     cerebralTest.closeSocket();
   });
 
-  let caseDetail;
-  let qcMyInboxCountBefore;
-  let qcSectionInboxCountBefore;
-  let decisionWorkItem;
-
-  loginAs(cerebralTest, 'docketclerk@example.com');
-  it('login as the docketclerk and cache the initial inbox counts', async () => {
-    await getFormattedDocumentQCMyInbox(cerebralTest);
-    qcMyInboxCountBefore = getIndividualInboxCount(cerebralTest);
-
-    await getFormattedDocumentQCSectionInbox(cerebralTest);
-    qcSectionInboxCountBefore = getSectionInboxCount(cerebralTest);
-  });
-
-  loginAs(cerebralTest, 'petitioner@example.com');
-  it('login as a tax payer and create a case', async () => {
-    caseDetail = await uploadPetition(cerebralTest, {
+  it('creates a case and completes QC for its external documents', async () => {
+    await loginAsOperation(cerebralTest, 'petitioner@example.com');
+    const caseDetail = await uploadPetition(cerebralTest, {
       contactSecondary: {
         address1: '734 Cowley Parkway',
         city: 'Somewhere',
@@ -57,11 +41,11 @@ describe('Create a work item', () => {
       },
       partyType: PARTY_TYPES.petitionerSpouse,
     });
+    if (!caseDetail.docketNumber) {
+      throw new Error('Petition upload did not return a docket number');
+    }
     cerebralTest.docketNumber = caseDetail.docketNumber;
-    expect(caseDetail.docketNumber).toBeDefined();
-  });
 
-  it('petitioner uploads the external documents', async () => {
     await cerebralTest.runSequence('gotoFileDocumentSequence', {
       docketNumber: caseDetail.docketNumber,
     });
@@ -70,18 +54,69 @@ describe('Create a work item', () => {
     await uploadExternalDecisionDocument(cerebralTest);
     await uploadExternalRatificationDocument(cerebralTest);
     await uploadExternalRatificationDocument(cerebralTest);
-  }, 120000);
 
-  loginAs(cerebralTest, 'docketclerk@example.com');
-  it('login as the docketclerk and verify there are 4 document qc section inbox entries', async () => {
-    await refreshElasticsearchIndex();
+    await loginAsOperation(cerebralTest, 'docketclerk@example.com');
+    await waitForCondition({
+      booleanExpressionCondition: async () => {
+        await refreshElasticsearchIndex();
+        const sectionInbox =
+          await getFormattedDocumentQCSectionInbox(cerebralTest);
+        return (
+          sectionInbox.filter(
+            workItem => workItem.docketNumber === caseDetail.docketNumber,
+          ).length === 4
+        );
+      },
+      maxWait: 120000,
+    });
 
-    const documentQCSectionInbox =
-      await getFormattedDocumentQCSectionInbox(cerebralTest);
-
-    decisionWorkItem = documentQCSectionInbox.find(
+    const sectionInbox = await getFormattedDocumentQCSectionInbox(cerebralTest);
+    const ownSectionWorkItems = sectionInbox.filter(
       workItem => workItem.docketNumber === caseDetail.docketNumber,
     );
+    expect(ownSectionWorkItems).toHaveLength(4);
+    const sectionDecisionWorkItem = ownSectionWorkItems.find(
+      workItem =>
+        workItem.docketEntry.documentTitle ===
+        'Agreed Computation for Entry of Decision',
+    );
+    if (!sectionDecisionWorkItem) {
+      throw new Error('Decision work item was not available for assignment');
+    }
+    expect(sectionDecisionWorkItem).toMatchObject({
+      docketEntry: {
+        documentTitle: 'Agreed Computation for Entry of Decision',
+        userId: '7805d1ab-18d0-43ec-bafb-654e83405416',
+      },
+    });
+
+    await assignWorkItems(cerebralTest, 'docketclerk', ownSectionWorkItems);
+    await waitForCondition({
+      booleanExpressionCondition: async () => {
+        await refreshElasticsearchIndex();
+        const myInbox = await getFormattedDocumentQCMyInbox(cerebralTest);
+        return (
+          myInbox.filter(
+            workItem => workItem.docketNumber === caseDetail.docketNumber,
+          ).length === 4
+        );
+      },
+      maxWait: 30000,
+    });
+
+    const myInbox = await getFormattedDocumentQCMyInbox(cerebralTest);
+    const ownMyInboxItems = myInbox.filter(
+      workItem => workItem.docketNumber === caseDetail.docketNumber,
+    );
+    expect(ownMyInboxItems).toHaveLength(4);
+    const decisionWorkItem = ownMyInboxItems.find(
+      workItem =>
+        workItem.docketEntry.documentTitle ===
+        'Agreed Computation for Entry of Decision',
+    );
+    if (!decisionWorkItem) {
+      throw new Error('Assigned decision work item was not available for QC');
+    }
     expect(decisionWorkItem).toMatchObject({
       docketEntry: {
         documentTitle: 'Agreed Computation for Entry of Decision',
@@ -89,37 +124,6 @@ describe('Create a work item', () => {
       },
     });
 
-    const qcSectionInboxCountAfter = getSectionInboxCount(cerebralTest);
-    expect(qcSectionInboxCountAfter).toEqual(qcSectionInboxCountBefore + 4);
-  });
-
-  it('have the docketclerk assign those 4 items to self', async () => {
-    const documentQCSectionInbox =
-      await getFormattedDocumentQCSectionInbox(cerebralTest);
-    const decisionWorkItems = documentQCSectionInbox.filter(
-      workItem => workItem.docketNumber === caseDetail.docketNumber,
-    );
-    await assignWorkItems(cerebralTest, 'docketclerk', decisionWorkItems);
-  });
-
-  it('verify the docketclerk has 4 messages in document qc my inbox', async () => {
-    await refreshElasticsearchIndex();
-    const documentQCMyInbox = await getFormattedDocumentQCMyInbox(cerebralTest);
-    decisionWorkItem = findWorkItemByDocketNumber(
-      documentQCMyInbox,
-      caseDetail.docketNumber,
-    );
-    expect(decisionWorkItem).toMatchObject({
-      docketEntry: {
-        documentTitle: 'Agreed Computation for Entry of Decision',
-        userId: '7805d1ab-18d0-43ec-bafb-654e83405416',
-      },
-    });
-    const qcMyInboxCountAfter = getIndividualInboxCount(cerebralTest);
-    expect(qcMyInboxCountAfter).toEqual(qcMyInboxCountBefore + 4);
-  });
-
-  it('docket clerk QCs a document, updates the document title, and generates a Notice of Docket Change', async () => {
     await cerebralTest.runSequence('gotoDocketEntryQcSequence', {
       docketEntryId: decisionWorkItem.docketEntry.docketEntryId,
       docketNumber: caseDetail.docketNumber,
@@ -143,329 +147,496 @@ describe('Create a work item', () => {
     await cerebralTest.runSequence('completeDocketEntryQCSequence');
 
     expect(cerebralTest.getState('validationErrors')).toEqual({});
+    expect(cerebralTest.getState('modal.showModal')).toEqual(
+      'PaperServiceConfirmModal',
+    );
 
-    await refreshElasticsearchIndex();
+    await cerebralTest.runSequence('navigateToPrintPaperServiceSequence');
+    expect(cerebralTest.getState('pdfPreviewUrl')).toBeDefined();
 
-    const documentQCMyInbox = await getFormattedDocumentQCMyInbox(cerebralTest);
-
-    const foundInMyInbox = documentQCMyInbox.find(workItem => {
-      return workItem.workItemId === decisionWorkItem.workItemId;
-    });
-
-    const documentQCSectionInbox =
-      await getFormattedDocumentQCSectionInbox(cerebralTest);
-
-    const foundInSectionInbox = documentQCSectionInbox.find(workItem => {
-      return workItem.workItemId === decisionWorkItem.workItemId;
+    await waitForCondition({
+      booleanExpressionCondition: async () => {
+        await refreshElasticsearchIndex();
+        const documentQCMyInbox =
+          await getFormattedDocumentQCMyInbox(cerebralTest);
+        const documentQCSectionInbox =
+          await getFormattedDocumentQCSectionInbox(cerebralTest);
+        await cerebralTest.runSequence('gotoCaseDetailSequence', {
+          docketNumber: caseDetail.docketNumber,
+        });
+        const noticeDocketEntry = cerebralTest
+          .getState('caseDetail.docketEntries')
+          .find(doc => doc.documentType === 'Notice of Docket Change');
+        return (
+          !documentQCMyInbox.some(
+            workItem => workItem.workItemId === decisionWorkItem.workItemId,
+          ) &&
+          !documentQCSectionInbox.some(
+            workItem => workItem.workItemId === decisionWorkItem.workItemId,
+          ) &&
+          Boolean(
+            noticeDocketEntry?.servedAt &&
+            noticeDocketEntry.processingStatus ===
+              DOCUMENT_PROCESSING_STATUS_OPTIONS.COMPLETE,
+          )
+        );
+      },
+      maxWait: 120000,
     });
 
     const noticeDocketEntry = cerebralTest
       .getState('caseDetail.docketEntries')
       .find(doc => doc.documentType === 'Notice of Docket Change');
 
-    expect(foundInMyInbox).toBeFalsy();
-    expect(foundInSectionInbox).toBeFalsy();
-
     expect(noticeDocketEntry).toBeTruthy();
     expect(noticeDocketEntry.servedAt).toBeDefined();
     expect(noticeDocketEntry.processingStatus).toEqual(
       DOCUMENT_PROCESSING_STATUS_OPTIONS.COMPLETE,
     );
-    expect(cerebralTest.getState('modal.showModal')).toEqual(
-      'PaperServiceConfirmModal',
-    );
 
-    await cerebralTest.runSequence('navigateToPrintPaperServiceSequence');
-    expect(cerebralTest.getState('pdfPreviewUrl')).toBeDefined();
-  });
-
-  it('docket clerk completes QC of a document and sends a message', async () => {
-    const documentQCSectionInbox =
-      await getFormattedDocumentQCSectionInbox(cerebralTest);
-
-    decisionWorkItem = documentQCSectionInbox.find(
-      workItem => workItem.docketNumber === caseDetail.docketNumber,
-    );
-
-    expect(decisionWorkItem).toMatchObject({
-      docketEntry: {
-        documentTitle: 'Agreed Computation for Entry of Decision',
-        userId: '7805d1ab-18d0-43ec-bafb-654e83405416',
-      },
-    });
-
-    await cerebralTest.runSequence('gotoDocketEntryQcSequence', {
-      docketEntryId: decisionWorkItem.docketEntry.docketEntryId,
-      docketNumber: caseDetail.docketNumber,
-    });
-
-    expect(cerebralTest.getState('currentPage')).toEqual('DocketEntryQc');
-
-    await cerebralTest.runSequence('updateDocketEntryFormValueSequence', {
-      key: 'eventCode',
-      value: 'A',
-    });
-
-    cerebralTest.setState('modal.showModal', '');
-
-    await cerebralTest.runSequence('openCompleteAndSendMessageModalSequence');
-
-    expect(cerebralTest.getState('validationErrors')).toEqual({});
-
-    expect(cerebralTest.getState('modal.showModal')).toEqual(
-      'CreateMessageModalDialog',
-    );
-
-    expect(cerebralTest.getState('modal.form.subject')).toEqual('Answer');
-
-    await cerebralTest.runSequence(
-      'completeDocketEntryQCAndSendMessageSequence',
-    );
-
-    let errors = cerebralTest.getState('validationErrors');
-
-    expect(errors).toEqual({
-      message: 'Enter a message',
-      toSection: 'Select a section',
-      toUserId: 'Select a recipient',
-    });
-
-    const messageBody = 'This is a message in a bottle';
-
-    await cerebralTest.runSequence('updateModalFormValueSequence', {
-      key: 'message',
-      value: messageBody,
-    });
-
-    await cerebralTest.runSequence('updateModalFormValueSequence', {
-      key: 'toSection',
-      value: 'petitions',
-    });
-
-    await cerebralTest.runSequence('updateModalFormValueSequence', {
-      key: 'toUserId',
-      value: '7805d1ab-18d0-43ec-bafb-654e83405416',
-    });
-
-    await cerebralTest.runSequence(
-      'completeDocketEntryQCAndSendMessageSequence',
-    );
-
-    await refreshElasticsearchIndex();
-
-    errors = cerebralTest.getState('validationErrors');
-
-    expect(cerebralTest.getState('modal.form')).toBeDefined();
-
-    expect(errors).toEqual({});
-
-    expect(cerebralTest.getState('alertSuccess')).toMatchObject({
-      message: 'Answer QC completed and message sent.',
-    });
-
-    expect(cerebralTest.getState('currentPage')).toBe('WorkQueue');
-
-    const myOutbox = (
-      await getFormattedDocumentQCMyOutbox(cerebralTest)
-    ).filter(item => item.docketNumber === caseDetail.docketNumber);
-    const qcDocumentTitleMyOutbox = myOutbox[0].docketEntry.documentTitle;
-
-    expect(qcDocumentTitleMyOutbox).toBe('Answer');
-
-    const formattedCaseMessages = await getCaseMessagesForCase(cerebralTest);
-    const qcDocumentMessage =
-      formattedCaseMessages.inProgressMessages[0].message;
-
-    expect(qcDocumentMessage).toBe(messageBody);
-
-    expect(cerebralTest.getState('modal.showModal')).toEqual(
-      'PaperServiceConfirmModal',
-    );
-
-    await cerebralTest.runSequence('navigateToPrintPaperServiceSequence');
-    expect(cerebralTest.getState('pdfPreviewUrl')).toBeDefined();
-  });
-
-  it('docket clerk completes QC of a document, updates freeText, and sends a message', async () => {
-    const documentQCSectionInbox =
-      await getFormattedDocumentQCSectionInbox(cerebralTest);
-
-    const ratificationWorkItem = documentQCSectionInbox.find(
-      workItem => workItem.docketNumber === caseDetail.docketNumber,
-    );
-
-    expect(ratificationWorkItem).toMatchObject({
-      docketEntry: {
-        documentTitle: 'Ratification of do the test',
-        userId: '7805d1ab-18d0-43ec-bafb-654e83405416',
-      },
-    });
-
-    await cerebralTest.runSequence('gotoDocketEntryQcSequence', {
-      docketEntryId: ratificationWorkItem?.docketEntry.docketEntryId,
-      docketNumber: caseDetail.docketNumber,
-    });
-
-    expect(cerebralTest.getState('currentPage')).toEqual('DocketEntryQc');
-
-    await cerebralTest.runSequence('updateDocketEntryFormValueSequence', {
-      key: 'freeText',
-      value: 'break the test',
-    });
-
-    cerebralTest.setState('modal.showModal', '');
-
-    await cerebralTest.runSequence('openCompleteAndSendMessageModalSequence');
-
-    expect(cerebralTest.getState('validationErrors')).toEqual({});
-
-    expect(cerebralTest.getState('modal.showModal')).toEqual(
-      'CreateMessageModalDialog',
-    );
-
-    const updatedDocumentTitle = 'Ratification of break the test';
-
-    expect(cerebralTest.getState('modal.form.subject')).toEqual(
-      updatedDocumentTitle,
-    );
-
-    const messageBody = 'This is a message in a bottle';
-
-    await cerebralTest.runSequence('updateModalFormValueSequence', {
-      key: 'message',
-      value: messageBody,
-    });
-
-    await cerebralTest.runSequence('updateModalFormValueSequence', {
-      key: 'toSection',
-      value: 'petitions',
-    });
-
-    await cerebralTest.runSequence('updateModalFormValueSequence', {
-      key: 'toUserId',
-      value: '7805d1ab-18d0-43ec-bafb-654e83405416',
-    });
-
-    await cerebralTest.runSequence(
-      'completeDocketEntryQCAndSendMessageSequence',
-    );
-
-    expect(cerebralTest.getState('validationErrors')).toEqual({});
-
-    expect(cerebralTest.getState('alertSuccess')).toMatchObject({
-      message: `${updatedDocumentTitle} QC completed and message sent.`,
-    });
-
-    expect(cerebralTest.getState('currentPage')).toBe('WorkQueue');
-
-    const myOutbox = (
-      await getFormattedDocumentQCMyOutbox(cerebralTest)
-    ).filter(item => item.docketNumber === caseDetail.docketNumber);
-    const qcDocumentTitleMyOutbox = myOutbox[0].docketEntry.documentTitle;
-
-    expect(qcDocumentTitleMyOutbox).toBe(updatedDocumentTitle);
-
-    await cerebralTest.runSequence('gotoCaseDetailSequence', {
-      docketNumber: cerebralTest.docketNumber,
-    });
-
-    const docketEntries = cerebralTest.getState('caseDetail.docketEntries');
-
-    const ratificationDocketEntry = docketEntries.find(
-      d => d.docketEntryId === ratificationWorkItem?.docketEntry.docketEntryId,
-    );
-
-    const noticeDocketEntry = docketEntries.find(
-      doc =>
-        doc.documentTitle ===
-        `Notice of Docket Change for Docket Entry No. ${ratificationDocketEntry.index}`,
-    );
-
-    expect(noticeDocketEntry).toBeTruthy();
-    expect(noticeDocketEntry.servedAt).toBeDefined();
-    expect(noticeDocketEntry.processingStatus).toEqual(
-      DOCUMENT_PROCESSING_STATUS_OPTIONS.COMPLETE,
-    );
-  });
-
-  it('docket clerk updates freeText and completes QC', async () => {
-    const documentQCSectionInbox =
-      await getFormattedDocumentQCSectionInbox(cerebralTest);
-
-    const ratificationWorkItem = documentQCSectionInbox.find(
-      workItem => workItem.docketNumber === caseDetail.docketNumber,
-    );
-
-    expect(ratificationWorkItem).toMatchObject({
-      docketEntry: {
-        documentTitle: 'Ratification of do the test',
-        userId: '7805d1ab-18d0-43ec-bafb-654e83405416',
-      },
-    });
-
-    await cerebralTest.runSequence('gotoDocketEntryQcSequence', {
-      docketEntryId: ratificationWorkItem?.docketEntry.docketEntryId,
-      docketNumber: caseDetail.docketNumber,
-    });
-
-    expect(cerebralTest.getState('currentPage')).toEqual('DocketEntryQc');
-
-    await cerebralTest.runSequence('updateDocketEntryFormValueSequence', {
-      key: 'freeText',
-      value: '',
-    });
-
-    await cerebralTest.runSequence('completeDocketEntryQCSequence');
-
-    expect(cerebralTest.getState('validationErrors')).toEqual({
-      freeText: 'Provide an answer',
-    });
-
-    await cerebralTest.runSequence('updateDocketEntryFormValueSequence', {
-      key: 'freeText',
-      value: 'striking realism, neutrality, dynamics and clarity',
-    });
-
-    await cerebralTest.runSequence('completeDocketEntryQCSequence');
-
-    expect(cerebralTest.getState('validationErrors')).toEqual({});
-
-    const updatedDocumentTitle =
-      'Ratification of striking realism, neutrality, dynamics and clarity';
-
-    expect(cerebralTest.getState('alertSuccess')).toMatchObject({
-      message: `${updatedDocumentTitle} has been completed.`,
-    });
-
-    expect(cerebralTest.getState('currentPage')).toBe('WorkQueue');
-
-    const myOutbox = (
-      await getFormattedDocumentQCMyOutbox(cerebralTest)
-    ).filter(item => item.docketNumber === caseDetail.docketNumber);
-    const qcDocumentTitleMyOutbox = myOutbox[0].docketEntry.documentTitle;
-
-    expect(qcDocumentTitleMyOutbox).toBe(updatedDocumentTitle);
-
-    await cerebralTest.runSequence('gotoCaseDetailSequence', {
-      docketNumber: cerebralTest.docketNumber,
-    });
-
-    const docketEntries = cerebralTest.getState('caseDetail.docketEntries');
-
-    const ratificationDocketEntry = docketEntries.find(
-      d => d.docketEntryId === ratificationWorkItem?.docketEntry.docketEntryId,
-    );
-
-    const noticeDocketEntry = docketEntries.find(
-      doc =>
-        doc.documentTitle ===
-        `Notice of Docket Change for Docket Entry No. ${ratificationDocketEntry.index}`,
-    );
-
-    expect(noticeDocketEntry).toBeTruthy();
-    expect(noticeDocketEntry.servedAt).toBeDefined();
-    expect(noticeDocketEntry.processingStatus).toEqual(
-      DOCUMENT_PROCESSING_STATUS_OPTIONS.COMPLETE,
-    );
-  });
+    {
+      await waitForCondition({
+        booleanExpressionCondition: async () => {
+          await refreshElasticsearchIndex();
+          const sectionInbox =
+            await getFormattedDocumentQCSectionInbox(cerebralTest);
+          return sectionInbox.some(
+            workItem =>
+              workItem.docketNumber === caseDetail.docketNumber &&
+              workItem.docketEntry.documentTitle ===
+                'Agreed Computation for Entry of Decision',
+          );
+        },
+        maxWait: 30000,
+      });
+      const documentQCSectionInbox =
+        await getFormattedDocumentQCSectionInbox(cerebralTest);
+      const decisionWorkItem = documentQCSectionInbox.find(
+        workItem =>
+          workItem.docketNumber === caseDetail.docketNumber &&
+          workItem.docketEntry.documentTitle ===
+            'Agreed Computation for Entry of Decision',
+      );
+      if (!decisionWorkItem) {
+        throw new Error('Second decision work item was not available for QC');
+      }
+
+      expect(decisionWorkItem).toMatchObject({
+        docketEntry: {
+          documentTitle: 'Agreed Computation for Entry of Decision',
+          userId: '7805d1ab-18d0-43ec-bafb-654e83405416',
+        },
+      });
+
+      await cerebralTest.runSequence('gotoDocketEntryQcSequence', {
+        docketEntryId: decisionWorkItem.docketEntry.docketEntryId,
+        docketNumber: caseDetail.docketNumber,
+      });
+
+      expect(cerebralTest.getState('currentPage')).toEqual('DocketEntryQc');
+
+      await cerebralTest.runSequence('updateDocketEntryFormValueSequence', {
+        key: 'eventCode',
+        value: 'A',
+      });
+
+      cerebralTest.setState('modal.showModal', '');
+
+      await cerebralTest.runSequence('openCompleteAndSendMessageModalSequence');
+
+      expect(cerebralTest.getState('validationErrors')).toEqual({});
+
+      expect(cerebralTest.getState('modal.showModal')).toEqual(
+        'CreateMessageModalDialog',
+      );
+
+      expect(cerebralTest.getState('modal.form.subject')).toEqual('Answer');
+
+      await cerebralTest.runSequence(
+        'completeDocketEntryQCAndSendMessageSequence',
+      );
+
+      let errors = cerebralTest.getState('validationErrors');
+
+      expect(errors).toEqual({
+        message: 'Enter a message',
+        toSection: 'Select a section',
+        toUserId: 'Select a recipient',
+      });
+
+      const messageBody = 'This is a message in a bottle';
+
+      await cerebralTest.runSequence('updateModalFormValueSequence', {
+        key: 'message',
+        value: messageBody,
+      });
+
+      await cerebralTest.runSequence('updateModalFormValueSequence', {
+        key: 'toSection',
+        value: 'petitions',
+      });
+
+      await cerebralTest.runSequence('updateModalFormValueSequence', {
+        key: 'toUserId',
+        value: '7805d1ab-18d0-43ec-bafb-654e83405416',
+      });
+
+      await cerebralTest.runSequence(
+        'completeDocketEntryQCAndSendMessageSequence',
+      );
+
+      await waitForCondition({
+        booleanExpressionCondition: async () => {
+          await refreshElasticsearchIndex();
+          const outbox = await getFormattedDocumentQCMyOutbox(cerebralTest);
+          return outbox.some(
+            item =>
+              item.docketNumber === caseDetail.docketNumber &&
+              item.docketEntry.documentTitle === 'Answer',
+          );
+        },
+        maxWait: 120000,
+      });
+
+      errors = cerebralTest.getState('validationErrors');
+
+      expect(cerebralTest.getState('modal.form')).toBeDefined();
+
+      expect(errors).toEqual({});
+
+      expect(cerebralTest.getState('alertSuccess')).toMatchObject({
+        message: 'Answer QC completed and message sent.',
+      });
+
+      expect(cerebralTest.getState('currentPage')).toBe('WorkQueue');
+
+      const myOutbox = (
+        await getFormattedDocumentQCMyOutbox(cerebralTest)
+      ).filter(item => item.docketNumber === caseDetail.docketNumber);
+      const qcDocumentTitleMyOutbox = myOutbox.find(
+        item => item.docketEntry.documentTitle === 'Answer',
+      )?.docketEntry.documentTitle;
+
+      expect(qcDocumentTitleMyOutbox).toBe('Answer');
+
+      const formattedCaseMessages = getCaseMessagesForCase(cerebralTest);
+      const qcDocumentMessage =
+        formattedCaseMessages.inProgressMessages[0].message;
+
+      expect(qcDocumentMessage).toBe(messageBody);
+
+      expect(cerebralTest.getState('modal.showModal')).toEqual(
+        'PaperServiceConfirmModal',
+      );
+
+      await cerebralTest.runSequence('navigateToPrintPaperServiceSequence');
+      expect(cerebralTest.getState('pdfPreviewUrl')).toBeDefined();
+    }
+
+    {
+      await waitForCondition({
+        booleanExpressionCondition: async () => {
+          await refreshElasticsearchIndex();
+          const sectionInbox =
+            await getFormattedDocumentQCSectionInbox(cerebralTest);
+          return sectionInbox.some(
+            workItem =>
+              workItem.docketNumber === caseDetail.docketNumber &&
+              workItem.docketEntry.documentTitle ===
+                'Ratification of do the test',
+          );
+        },
+        maxWait: 30000,
+      });
+      const documentQCSectionInbox =
+        await getFormattedDocumentQCSectionInbox(cerebralTest);
+      const ratificationWorkItem = documentQCSectionInbox.find(
+        workItem =>
+          workItem.docketNumber === caseDetail.docketNumber &&
+          workItem.docketEntry.documentTitle === 'Ratification of do the test',
+      );
+      if (!ratificationWorkItem) {
+        throw new Error('Ratification work item was not available for QC');
+      }
+
+      expect(ratificationWorkItem).toMatchObject({
+        docketEntry: {
+          documentTitle: 'Ratification of do the test',
+          userId: '7805d1ab-18d0-43ec-bafb-654e83405416',
+        },
+      });
+
+      await cerebralTest.runSequence('gotoDocketEntryQcSequence', {
+        docketEntryId: ratificationWorkItem.docketEntry.docketEntryId,
+        docketNumber: caseDetail.docketNumber,
+      });
+
+      expect(cerebralTest.getState('currentPage')).toEqual('DocketEntryQc');
+
+      await cerebralTest.runSequence('updateDocketEntryFormValueSequence', {
+        key: 'freeText',
+        value: 'break the test',
+      });
+
+      cerebralTest.setState('modal.showModal', '');
+
+      await cerebralTest.runSequence('openCompleteAndSendMessageModalSequence');
+
+      expect(cerebralTest.getState('validationErrors')).toEqual({});
+
+      expect(cerebralTest.getState('modal.showModal')).toEqual(
+        'CreateMessageModalDialog',
+      );
+
+      const updatedDocumentTitle = 'Ratification of break the test';
+
+      expect(cerebralTest.getState('modal.form.subject')).toEqual(
+        updatedDocumentTitle,
+      );
+
+      const messageBody = 'This is a message in a bottle';
+
+      await cerebralTest.runSequence('updateModalFormValueSequence', {
+        key: 'message',
+        value: messageBody,
+      });
+
+      await cerebralTest.runSequence('updateModalFormValueSequence', {
+        key: 'toSection',
+        value: 'petitions',
+      });
+
+      await cerebralTest.runSequence('updateModalFormValueSequence', {
+        key: 'toUserId',
+        value: '7805d1ab-18d0-43ec-bafb-654e83405416',
+      });
+
+      await cerebralTest.runSequence(
+        'completeDocketEntryQCAndSendMessageSequence',
+      );
+      expect(cerebralTest.getState('currentPage')).toBe('WorkQueue');
+
+      await waitForCondition({
+        booleanExpressionCondition: async () => {
+          await refreshElasticsearchIndex();
+          const outbox = await getFormattedDocumentQCMyOutbox(cerebralTest);
+          const updatedDocumentWasSent = outbox.some(
+            item =>
+              item.docketNumber === caseDetail.docketNumber &&
+              item.docketEntry.documentTitle === updatedDocumentTitle,
+          );
+          await cerebralTest.runSequence('gotoCaseDetailSequence', {
+            docketNumber: caseDetail.docketNumber,
+          });
+          const docketEntries = cerebralTest.getState(
+            'caseDetail.docketEntries',
+          );
+          const ratificationDocketEntry = docketEntries.find(
+            docketEntry =>
+              docketEntry.docketEntryId ===
+              ratificationWorkItem.docketEntry.docketEntryId,
+          );
+          const noticeDocketEntry = ratificationDocketEntry
+            ? docketEntries.find(
+                docketEntry =>
+                  docketEntry.documentTitle ===
+                  `Notice of Docket Change for Docket Entry No. ${ratificationDocketEntry.index}`,
+              )
+            : undefined;
+          return (
+            updatedDocumentWasSent &&
+            Boolean(
+              noticeDocketEntry?.servedAt &&
+              noticeDocketEntry.processingStatus ===
+                DOCUMENT_PROCESSING_STATUS_OPTIONS.COMPLETE,
+            )
+          );
+        },
+        maxWait: 120000,
+      });
+
+      expect(cerebralTest.getState('validationErrors')).toEqual({});
+
+      expect(cerebralTest.getState('alertSuccess')).toMatchObject({
+        message: `${updatedDocumentTitle} QC completed and message sent.`,
+      });
+
+      const myOutbox = (
+        await getFormattedDocumentQCMyOutbox(cerebralTest)
+      ).filter(item => item.docketNumber === caseDetail.docketNumber);
+      const qcDocumentTitleMyOutbox = myOutbox.find(
+        item => item.docketEntry.documentTitle === updatedDocumentTitle,
+      )?.docketEntry.documentTitle;
+
+      expect(qcDocumentTitleMyOutbox).toBe(updatedDocumentTitle);
+
+      await cerebralTest.runSequence('gotoCaseDetailSequence', {
+        docketNumber: cerebralTest.docketNumber,
+      });
+
+      const docketEntries = cerebralTest.getState('caseDetail.docketEntries');
+
+      const ratificationDocketEntry = docketEntries.find(
+        d => d.docketEntryId === ratificationWorkItem.docketEntry.docketEntryId,
+      );
+      if (!ratificationDocketEntry) {
+        throw new Error('Updated ratification docket entry was not found');
+      }
+
+      const noticeDocketEntry = docketEntries.find(
+        doc =>
+          doc.documentTitle ===
+          `Notice of Docket Change for Docket Entry No. ${ratificationDocketEntry.index}`,
+      );
+
+      expect(noticeDocketEntry).toBeTruthy();
+      expect(noticeDocketEntry.servedAt).toBeDefined();
+      expect(noticeDocketEntry.processingStatus).toEqual(
+        DOCUMENT_PROCESSING_STATUS_OPTIONS.COMPLETE,
+      );
+    }
+
+    {
+      await waitForCondition({
+        booleanExpressionCondition: async () => {
+          await refreshElasticsearchIndex();
+          const sectionInbox =
+            await getFormattedDocumentQCSectionInbox(cerebralTest);
+          return sectionInbox.some(
+            workItem =>
+              workItem.docketNumber === caseDetail.docketNumber &&
+              workItem.docketEntry.documentTitle ===
+                'Ratification of do the test',
+          );
+        },
+        maxWait: 30000,
+      });
+      const documentQCSectionInbox =
+        await getFormattedDocumentQCSectionInbox(cerebralTest);
+      const ratificationWorkItem = documentQCSectionInbox.find(
+        workItem =>
+          workItem.docketNumber === caseDetail.docketNumber &&
+          workItem.docketEntry.documentTitle === 'Ratification of do the test',
+      );
+      if (!ratificationWorkItem) {
+        throw new Error(
+          'Remaining ratification work item was not available for QC',
+        );
+      }
+
+      expect(ratificationWorkItem).toMatchObject({
+        docketEntry: {
+          documentTitle: 'Ratification of do the test',
+          userId: '7805d1ab-18d0-43ec-bafb-654e83405416',
+        },
+      });
+
+      await cerebralTest.runSequence('gotoDocketEntryQcSequence', {
+        docketEntryId: ratificationWorkItem.docketEntry.docketEntryId,
+        docketNumber: caseDetail.docketNumber,
+      });
+
+      expect(cerebralTest.getState('currentPage')).toEqual('DocketEntryQc');
+
+      await cerebralTest.runSequence('updateDocketEntryFormValueSequence', {
+        key: 'freeText',
+        value: '',
+      });
+
+      await cerebralTest.runSequence('completeDocketEntryQCSequence');
+      expect(cerebralTest.getState('validationErrors')).toEqual({
+        freeText: 'Provide an answer',
+      });
+
+      await cerebralTest.runSequence('updateDocketEntryFormValueSequence', {
+        key: 'freeText',
+        value: 'striking realism, neutrality, dynamics and clarity',
+      });
+
+      await cerebralTest.runSequence('completeDocketEntryQCSequence');
+      expect(cerebralTest.getState('currentPage')).toBe('WorkQueue');
+
+      expect(cerebralTest.getState('validationErrors')).toEqual({});
+
+      const updatedDocumentTitle =
+        'Ratification of striking realism, neutrality, dynamics and clarity';
+
+      await waitForCondition({
+        booleanExpressionCondition: async () => {
+          await refreshElasticsearchIndex();
+          const outbox = await getFormattedDocumentQCMyOutbox(cerebralTest);
+          const documentWasCompleted = outbox.some(
+            item =>
+              item.docketNumber === caseDetail.docketNumber &&
+              item.docketEntry.documentTitle === updatedDocumentTitle,
+          );
+          await cerebralTest.runSequence('gotoCaseDetailSequence', {
+            docketNumber: caseDetail.docketNumber,
+          });
+          const docketEntries = cerebralTest.getState(
+            'caseDetail.docketEntries',
+          );
+          const ratificationDocketEntry = docketEntries.find(
+            docketEntry =>
+              docketEntry.docketEntryId ===
+              ratificationWorkItem.docketEntry.docketEntryId,
+          );
+          const noticeDocketEntry = ratificationDocketEntry
+            ? docketEntries.find(
+                docketEntry =>
+                  docketEntry.documentTitle ===
+                  `Notice of Docket Change for Docket Entry No. ${ratificationDocketEntry.index}`,
+              )
+            : undefined;
+          return (
+            documentWasCompleted &&
+            Boolean(
+              noticeDocketEntry?.servedAt &&
+              noticeDocketEntry.processingStatus ===
+                DOCUMENT_PROCESSING_STATUS_OPTIONS.COMPLETE,
+            )
+          );
+        },
+        maxWait: 120000,
+      });
+
+      expect(cerebralTest.getState('alertSuccess')).toMatchObject({
+        message: `${updatedDocumentTitle} has been completed.`,
+      });
+
+      const myOutbox = (
+        await getFormattedDocumentQCMyOutbox(cerebralTest)
+      ).filter(item => item.docketNumber === caseDetail.docketNumber);
+      const qcDocumentTitleMyOutbox = myOutbox.find(
+        item => item.docketEntry.documentTitle === updatedDocumentTitle,
+      )?.docketEntry.documentTitle;
+
+      expect(qcDocumentTitleMyOutbox).toBe(updatedDocumentTitle);
+
+      await cerebralTest.runSequence('gotoCaseDetailSequence', {
+        docketNumber: cerebralTest.docketNumber,
+      });
+
+      const docketEntries = cerebralTest.getState('caseDetail.docketEntries');
+
+      const ratificationDocketEntry = docketEntries.find(
+        d => d.docketEntryId === ratificationWorkItem.docketEntry.docketEntryId,
+      );
+      if (!ratificationDocketEntry) {
+        throw new Error('Completed ratification docket entry was not found');
+      }
+
+      const noticeDocketEntry = docketEntries.find(
+        doc =>
+          doc.documentTitle ===
+          `Notice of Docket Change for Docket Entry No. ${ratificationDocketEntry.index}`,
+      );
+
+      expect(noticeDocketEntry).toBeTruthy();
+      expect(noticeDocketEntry.servedAt).toBeDefined();
+      expect(noticeDocketEntry.processingStatus).toEqual(
+        DOCUMENT_PROCESSING_STATUS_OPTIONS.COMPLETE,
+      );
+    }
+  }, 600000);
 });

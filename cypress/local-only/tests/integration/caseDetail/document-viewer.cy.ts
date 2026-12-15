@@ -71,6 +71,34 @@ function setupMockCase(entryCount: number): void {
   loginAsDocketClerk();
 }
 
+const parseIndexNumbers = ($cells: JQuery<HTMLElement>): number[] =>
+  Array.from($cells)
+    .map(el => Number.parseInt(el.textContent?.trim() ?? '', 10))
+    .filter(Number.isFinite);
+
+const expectIndexNumbersToBeSorted = (
+  numbers: number[],
+  direction: 'ascending' | 'descending',
+): void => {
+  expect(numbers.length).to.be.greaterThan(0);
+  for (let i = 1; i < numbers.length; i++) {
+    if (direction === 'ascending') {
+      expect(numbers[i]).to.be.greaterThan(numbers[i - 1]);
+    } else {
+      expect(numbers[i]).to.be.lessThan(numbers[i - 1]);
+    }
+  }
+};
+
+const virtualizedListSelector =
+  '[data-testid="document-viewer-documents-list"] > [role="list"]';
+const virtualizedRowSelector = `${virtualizedListSelector} [data-row-index]`;
+
+const parseRenderedRowIndices = ($rows: JQuery<HTMLElement>): number[] =>
+  Array.from($rows)
+    .map(row => Number.parseInt(row.getAttribute('data-row-index') ?? '', 10))
+    .filter(Number.isFinite);
+
 describe('DocumentViewer - virtualized index nav (>1000 docket entries)', () => {
   const LARGE_ENTRY_COUNT = 1050;
 
@@ -139,6 +167,9 @@ describe('DocumentViewer - virtualized index nav (>1000 docket entries)', () => 
   });
 
   it('should render entries correctly after scrolling the virtualized list', () => {
+    let initialRenderedIndices: number[] = [];
+    let scrollMetrics = '';
+
     cy.get<string>('@docketNumber').then(docketNumber => {
       goToCase(docketNumber);
     });
@@ -147,16 +178,56 @@ describe('DocumentViewer - virtualized index nav (>1000 docket entries)', () => 
     cy.wait('@getDocketEntries');
 
     cy.get('[data-testid="document-view-container"]').should('exist');
+    cy.get('.attachment-viewer-button.virtualized').first().click();
+    cy.get('.attachment-viewer-button.virtualized.active').should('exist');
 
-    cy.get('.document-viewer--documents-list > div').first().scrollTo(0, 5000);
+    cy.get(virtualizedListSelector).first().scrollTo(0, 0);
+    cy.get(virtualizedListSelector)
+      .first()
+      .should($list => {
+        expect($list[0].scrollTop).to.equal(0);
+      });
 
-    cy.get('.attachment-viewer-button.virtualized').should(
-      'have.length.greaterThan',
-      0,
-    );
+    cy.get(virtualizedRowSelector)
+      .should($cells => {
+        expectIndexNumbersToBeSorted(
+          parseRenderedRowIndices($cells),
+          'ascending',
+        );
+      })
+      .then($cells => {
+        initialRenderedIndices = parseRenderedRowIndices($cells);
+      });
+
+    cy.get(virtualizedListSelector).first().scrollTo('bottom');
+    cy.get(virtualizedListSelector)
+      .first()
+      .should($list => {
+        expect($list[0].scrollTop).to.be.greaterThan(0);
+      })
+      .then($list => {
+        const list = $list[0];
+        scrollMetrics = JSON.stringify({
+          clientHeight: list.clientHeight,
+          scrollHeight: list.scrollHeight,
+          scrollTop: list.scrollTop,
+        });
+      });
+
+    cy.get(virtualizedRowSelector).should($rows => {
+      const renderedIndices = parseRenderedRowIndices($rows);
+      expect(renderedIndices[0]).to.be.greaterThan(
+        initialRenderedIndices[0],
+        `rendered rows after scrolling: ${renderedIndices.join(', ')}; ${scrollMetrics}`,
+      );
+      expectIndexNumbersToBeSorted(renderedIndices, 'ascending');
+    });
   });
 
   it('should maintain correct sort order by No. when scrolling through the virtualized list', () => {
+    let initialScrollTop = 0;
+    let initialRenderedIndices: number[] = [];
+
     cy.get<string>('@docketNumber').then(docketNumber => {
       goToCase(docketNumber);
     });
@@ -165,42 +236,48 @@ describe('DocumentViewer - virtualized index nav (>1000 docket entries)', () => 
     cy.wait('@getDocketEntries');
 
     cy.get('[data-testid="document-view-container"]').should('exist');
+    cy.get('.attachment-viewer-button.virtualized').first().click();
+    cy.get('.attachment-viewer-button.virtualized.active').should('exist');
 
-    cy.get('.attachment-viewer-button.virtualized .grid-col-2').then($cols => {
-      const numbers = Array.from($cols)
-        .map(el => parseInt(el.textContent!.trim(), 10))
-        .filter(n => !isNaN(n));
-      for (let i = 1; i < numbers.length; i++) {
-        expect(numbers[i]).to.be.greaterThan(numbers[i - 1]);
-      }
-    });
-
-    cy.get('[data-testid="document-viewer-documents-list"] > div')
+    cy.get(virtualizedListSelector).first().scrollTo(0, 0);
+    cy.get(virtualizedListSelector)
       .first()
-      .scrollTo(0, 5000);
+      .should($list => {
+        expect($list[0].scrollTop).to.equal(0);
+      });
 
-    cy.get('.attachment-viewer-button.virtualized .grid-col-2').then($cols => {
-      const numbers = Array.from($cols)
-        .map(el => parseInt(el.textContent!.trim(), 10))
-        .filter(n => !isNaN(n));
-      expect(numbers.length).to.be.greaterThan(0);
-      for (let i = 1; i < numbers.length; i++) {
-        expect(numbers[i]).to.be.greaterThan(numbers[i - 1]);
-      }
-    });
+    cy.get(virtualizedRowSelector)
+      .should($rows => {
+        expectIndexNumbersToBeSorted(
+          parseRenderedRowIndices($rows),
+          'ascending',
+        );
+      })
+      .then($rows => {
+        initialRenderedIndices = parseRenderedRowIndices($rows);
+      });
 
-    cy.get('[data-testid="document-viewer-documents-list"] > div')
+    cy.get(virtualizedListSelector)
       .first()
-      .scrollTo(0, 15000);
+      .then($list => {
+        initialScrollTop = $list[0].scrollTop;
+      });
 
-    cy.get('.attachment-viewer-button.virtualized .grid-col-2').then($cols => {
-      const numbers = Array.from($cols)
-        .map(el => parseInt(el.textContent!.trim(), 10))
-        .filter(n => !isNaN(n));
-      expect(numbers.length).to.be.greaterThan(0);
-      for (let i = 1; i < numbers.length; i++) {
-        expect(numbers[i]).to.be.greaterThan(numbers[i - 1]);
-      }
+    cy.get(virtualizedListSelector).first().scrollTo('bottom');
+
+    cy.get(virtualizedListSelector)
+      .first()
+      .should($list => {
+        expect($list[0].scrollTop).to.be.greaterThan(initialScrollTop);
+      });
+
+    cy.get(virtualizedRowSelector).should($rows => {
+      const renderedIndices = parseRenderedRowIndices($rows);
+      expect(renderedIndices[0]).to.be.greaterThan(
+        initialRenderedIndices[0],
+        `rendered rows after scrolling: ${renderedIndices.join(', ')}`,
+      );
+      expectIndexNumbersToBeSorted(renderedIndices, 'ascending');
     });
   });
 
@@ -239,26 +316,15 @@ describe('DocumentViewer - virtualized index nav (>1000 docket entries)', () => 
 
     cy.get('[data-testid="docket-entry-index-1050"]').should('exist');
 
-    cy.get('td[data-testid^="docket-entry-index-"]').then($cells => {
-      const indices = Array.from($cells)
-        .map(el => parseInt(el.textContent!.trim(), 10))
-        .filter(n => !isNaN(n));
-      expect(indices.length).to.be.greaterThan(0);
-      for (let i = 1; i < indices.length; i++) {
-        expect(indices[i]).to.be.lessThan(indices[i - 1]);
-      }
+    cy.get('td[data-testid^="docket-entry-index-"]').should($cells => {
+      expectIndexNumbersToBeSorted(parseIndexNumbers($cells), 'descending');
     });
 
     cy.get('[data-testid="paginator-page-2"]').first().click();
 
-    cy.get('td[data-testid^="docket-entry-index-"]').then($cells => {
-      const indices = Array.from($cells)
-        .map(el => parseInt(el.textContent!.trim(), 10))
-        .filter(n => !isNaN(n));
-      expect(indices.length).to.be.greaterThan(0);
-      for (let i = 1; i < indices.length; i++) {
-        expect(indices[i]).to.be.lessThan(indices[i - 1]);
-      }
+    cy.get('[data-testid="docket-entry-index-550"]').should('exist');
+    cy.get('td[data-testid^="docket-entry-index-"]').should($cells => {
+      expectIndexNumbersToBeSorted(parseIndexNumbers($cells), 'descending');
     });
 
     cy.get('[data-testid="index-sortable-button"]').click();
@@ -267,14 +333,8 @@ describe('DocumentViewer - virtualized index nav (>1000 docket entries)', () => 
 
     cy.get('[data-testid="docket-entry-index-1"]').should('exist');
 
-    cy.get('td[data-testid^="docket-entry-index-"]').then($cells => {
-      const indices = Array.from($cells)
-        .map(el => parseInt(el.textContent!.trim(), 10))
-        .filter(n => !isNaN(n));
-      expect(indices.length).to.be.greaterThan(0);
-      for (let i = 1; i < indices.length; i++) {
-        expect(indices[i]).to.be.greaterThan(indices[i - 1]);
-      }
+    cy.get('td[data-testid^="docket-entry-index-"]').should($cells => {
+      expectIndexNumbersToBeSorted(parseIndexNumbers($cells), 'ascending');
     });
   });
 
@@ -286,6 +346,7 @@ describe('DocumentViewer - virtualized index nav (>1000 docket entries)', () => 
     cy.wait('@getDocketEntries');
 
     cy.get('[data-testid="paginator-page-2"]').first().click();
+    cy.get('[data-testid="docket-entry-index-501"]').should('exist');
 
     cy.get('td[data-testid^="docket-entry-index-"]').then($entries => {
       const $selectedEntry = $entries.eq(Math.floor($entries.length / 2));
@@ -373,8 +434,12 @@ describe('DocumentViewer - standard index nav (≤1000 docket entries)', () => {
         'index nav container scrolled away from the top',
       ).to.be.greaterThan(0);
 
-      const buttonTop = activeButton!.offsetTop;
-      const buttonBottom = buttonTop + activeButton!.offsetHeight;
+      if (!activeButton) {
+        throw new Error('Active document viewer button was not rendered');
+      }
+
+      const buttonTop = activeButton.offsetTop;
+      const buttonBottom = buttonTop + activeButton.offsetHeight;
       const visibleTop = container.scrollTop;
       const visibleBottom = visibleTop + container.clientHeight;
 

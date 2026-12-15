@@ -18,7 +18,7 @@ import { goToCase } from 'cypress/helpers/caseDetail/go-to-case';
 import { petitionsClerkServesPetition } from 'cypress/helpers/documentQC/petitionsclerk-serves-petition';
 import { externalUserCreatesElectronicCase } from 'cypress/helpers/fileAPetition/petitioner-creates-electronic-case';
 import { calendarTrialSession } from 'cypress/helpers/trialSession/calendar-trial-session';
-import { createTrialSession } from 'cypress/helpers/trialSession/create-trial-session';
+import { createTestTrialSession as createTrialSession } from 'cypress/helpers/trialSession/create-test-trial-session';
 import { scheduleTrialSession } from 'cypress/helpers/trialSession/schedule-trial-session';
 import { updateTrialSessionStartDate } from 'cypress/helpers/trialSession/update-trial-session-start-date';
 import { faker } from '@faker-js/faker';

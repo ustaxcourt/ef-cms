@@ -61,33 +61,35 @@ describe('login', () => {
     const practitionerUserName = `cypress_test_account+${v4()}`;
     const practitionerEmail = `${practitionerUserName}@example.com`;
 
-    createAndServePaperPetition().then(({ docketNumber }) => {
-      loginAsAdmissionsClerk('admissionsclerk1@example.com');
-      cy.get('[data-testid="messages-banner"]');
-      cy.get('[data-testid="docket-number-search-input"]').type(docketNumber);
-      cy.get('[data-testid="search-docket-number"]').click();
-      cy.get('[data-testid="tab-case-information"]').click();
-      cy.get('[data-testid="tab-parties"]').click();
-      cy.get('[data-testid="edit-petitioner-button"]').click();
-      cy.get('[data-testid="internal-edit-petitioner-email-input"]').type(
-        practitionerEmail,
-      );
-      cy.get('[data-testid="internal-confirm-petitioner-email-input"]').type(
-        practitionerEmail,
-      );
-      cy.get(
-        '[data-testid="submit-edit-petitioner-information-button"]',
-      ).click();
+    createAndServePaperPetition({ petitionerEmail: null }).then(
+      ({ docketNumber }) => {
+        loginAsAdmissionsClerk('admissionsclerk1@example.com');
+        cy.get('[data-testid="messages-banner"]');
+        cy.get('[data-testid="docket-number-search-input"]').type(docketNumber);
+        cy.get('[data-testid="search-docket-number"]').click();
+        cy.get('[data-testid="tab-case-information"]').click();
+        cy.get('[data-testid="tab-parties"]').click();
+        cy.get('[data-testid="edit-petitioner-button"]').click();
+        cy.get('[data-testid="internal-edit-petitioner-email-input"]').type(
+          practitionerEmail,
+        );
+        cy.get('[data-testid="internal-confirm-petitioner-email-input"]').type(
+          practitionerEmail,
+        );
+        cy.get(
+          '[data-testid="submit-edit-petitioner-information-button"]',
+        ).click();
 
-      cy.get('[data-testid="modal-button-confirm"]').click();
+        cy.get('[data-testid="modal-button-confirm"]').click();
 
-      cy.get('[data-testid^="success-alert"]').should(
-        'contain',
-        'Changes saved',
-      );
+        cy.get('[data-testid^="success-alert"]').should(
+          'contain',
+          'Changes saved',
+        );
 
-      logout();
-    });
+        logout();
+      },
+    );
 
     cy.visit('/login');
     cy.get('[data-testid="email-input"]').type(practitionerEmail);

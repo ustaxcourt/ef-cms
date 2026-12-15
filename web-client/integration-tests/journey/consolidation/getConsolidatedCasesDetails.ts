@@ -1,7 +1,13 @@
-export const getConsolidatedCasesDetails = (cerebralTest, docketNumber) => {
+export const getConsolidatedCasesDetails = (
+  cerebralTest,
+  docketNumber: string | (() => string),
+) => {
   return it('should set case detail on state for each case in the consolidated cases group', async () => {
+    const resolvedDocketNumber =
+      typeof docketNumber === 'function' ? docketNumber() : docketNumber;
+
     await cerebralTest.runSequence('gotoCaseDetailSequence', {
-      docketNumber,
+      docketNumber: resolvedDocketNumber,
     });
 
     const consolidatedCases = cerebralTest.getState(
@@ -17,7 +23,7 @@ export const getConsolidatedCasesDetails = (cerebralTest, docketNumber) => {
     }
 
     await cerebralTest.runSequence('gotoCaseDetailSequence', {
-      docketNumber,
+      docketNumber: resolvedDocketNumber,
     });
 
     cerebralTest.consolidatedCaseDetailGroup = consolidatedCaseDetailGroup;

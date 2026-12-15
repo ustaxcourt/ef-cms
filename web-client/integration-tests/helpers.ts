@@ -35,6 +35,7 @@ import riotRoute from 'riot-route';
 import { getDbReader } from '@web-api/persistence/postgres/database';
 import { ModuleDefinition } from 'cerebral';
 import { pgInsertInto } from '@web-api/persistence/postgres/utils/operation/pgInsertInto';
+import { saveDocumentFromLambda } from '@web-api/persistence/s3/saveDocumentFromLambda';
 
 const applicationContext = clientApplicationContext as any;
 
@@ -508,15 +509,20 @@ export const uploadPetition = async (
     hasIrsNotice: false,
     partyType: overrides.partyType || PARTY_TYPES.petitioner,
     petitionFile: {},
-    petitionFileSize: 1,
+    petitionFileSize: fakeFile.length,
     preferredTrialCity: overrides.preferredTrialCity || 'Seattle, Washington',
     procedureType: overrides.procedureType || 'Regular',
     stinFile: {},
-    stinFileSize: 1,
+    stinFileSize: fakeFile.length,
   };
 
-  const petitionFileId = '1f1aa3f7-e2e3-43e6-885d-4ce341588c76';
-  const stinFileId = '2efcd272-da92-4e31-bedc-28cdad2e08b0';
+  const petitionFileId = applicationContext.getUniqueId();
+  const stinFileId = applicationContext.getUniqueId();
+
+  await Promise.all([
+    saveDocumentFromLambda({ document: fakeFile, key: petitionFileId }),
+    saveDocumentFromLambda({ document: fakeFile, key: stinFileId }),
+  ]);
 
   //create token
   const userToken = jwt.sign(user, 'secret');
@@ -543,22 +549,116 @@ export const uploadPetition = async (
   return response.data;
 };
 
-export const loginAs = (cerebralTest, email, password = 'Testing1234$') =>
-  it(`login as ${email}`, async () => {
-    await cerebralTest.runSequence('signOutSequence');
+const INTEGRATION_LOGIN_TIMEOUT_MS = 120000;
 
-    await cerebralTest.runSequence('updateAuthenticationFormValueSequence', {
-      email,
-    });
+export const loginAsOperation = async (
+  cerebralTest,
+  email: string,
+  password = 'Testing1234$',
+): Promise<void> => {
+  const expectedUser = userMap[email.toLowerCase()];
+  if (!expectedUser) {
+    throw new Error(`No seeded user found for ${email}`);
+  }
 
-    await cerebralTest.runSequence('updateAuthenticationFormValueSequence', {
-      password,
-    });
+  await cerebralTest.runSequence('signOutSequence');
 
-    await cerebralTest.runSequence('submitLoginSequence');
-
-    expect(cerebralTest.getState('user.email')).toBeDefined();
+  await cerebralTest.runSequence('updateAuthenticationFormValueSequence', {
+    email,
   });
+
+  await cerebralTest.runSequence('updateAuthenticationFormValueSequence', {
+    password,
+  });
+
+  await cerebralTest.runSequence('submitLoginSequence');
+
+  type CurrentAuthState = {
+    userId: string | undefined;
+    role: string | undefined;
+    email: string | undefined;
+    token: string | undefined;
+  };
+  const getCurrentAuthState = (): CurrentAuthState => ({
+    userId: cerebralTest.getState('user.userId'),
+    role: cerebralTest.getState('user.role'),
+    email: cerebralTest.getState('user.email'),
+    token: cerebralTest.getState('token'),
+  });
+  const isAuthenticated = (authState: CurrentAuthState): boolean =>
+    Boolean(authState.userId && authState.role && authState.token);
+
+  const isAuthenticatedAsExpectedUser = (
+    authState: CurrentAuthState,
+  ): boolean =>
+    Boolean(
+      authState.userId === expectedUser.userId &&
+      authState.role === expectedUser['custom:role'] &&
+      authState.email?.toLowerCase() === email.toLowerCase() &&
+      authState.token,
+    );
+
+  try {
+    await waitForCondition({
+      booleanExpressionCondition: () => {
+        const alertError = cerebralTest.getState('alertError');
+        const authState = getCurrentAuthState();
+        const isAuthenticatedAsDifferentUser =
+          isAuthenticated(authState) &&
+          (authState.userId !== expectedUser.userId ||
+            authState.role !== expectedUser['custom:role'] ||
+            (authState.email &&
+              authState.email.toLowerCase() !== email.toLowerCase()));
+
+        return (
+          isAuthenticatedAsExpectedUser(authState) ||
+          Boolean(alertError) ||
+          isAuthenticatedAsDifferentUser
+        );
+      },
+      maxWait: INTEGRATION_LOGIN_TIMEOUT_MS,
+    });
+  } catch (error) {
+    if (
+      !(error instanceof Error) ||
+      error.message !==
+        `Condition was not met within ${INTEGRATION_LOGIN_TIMEOUT_MS}ms`
+    ) {
+      throw error;
+    }
+
+    const authState = getCurrentAuthState();
+    throw new Error(
+      `Unable to log into ${email} within ${INTEGRATION_LOGIN_TIMEOUT_MS}ms; current user email is ${
+        authState.email || '(none)'
+      }, id is ${authState.userId || '(none)'}, role is ${
+        authState.role || '(none)'
+      }, token present: ${Boolean(authState.token)}; alert: ${JSON.stringify(
+        cerebralTest.getState('alertError'),
+      )}`,
+    );
+  }
+
+  const authState = getCurrentAuthState();
+  if (!isAuthenticatedAsExpectedUser(authState)) {
+    throw new Error(
+      `Unable to log into ${email}; current user email is ${
+        authState.email || '(none)'
+      }, id is ${authState.userId || '(none)'}, role is ${
+        authState.role || '(none)'
+      }: ${JSON.stringify(cerebralTest.getState('alertError'))}`,
+    );
+  }
+};
+
+export const loginAs = (cerebralTest, email, password = 'Testing1234$') =>
+  it(
+    `login as ${email}`,
+    async () => {
+      await loginAsOperation(cerebralTest, email, password);
+    },
+    INTEGRATION_LOGIN_TIMEOUT_MS + 5000,
+  );
 
 export const setupTest = ({ constantsOverrides = {} } = {}) => {
   // eslint-disable-next-line prefer-const
@@ -768,7 +868,7 @@ export const viewCaseDetail = async ({ cerebralTest, docketNumber }) => {
   });
 };
 
-export const wait = time => {
+export const wait = (time: number): Promise<void> => {
   return new Promise(resolve => {
     setTimeout(resolve, time);
   });
@@ -778,12 +878,26 @@ export const waitForCondition = async ({
   booleanExpressionCondition,
   maxWait = 10000,
   refreshInterval = 500,
-}) => {
-  let waitTime = 0;
-  while (!booleanExpressionCondition() && waitTime < maxWait) {
-    waitTime += refreshInterval;
-    await wait(refreshInterval);
+}: {
+  booleanExpressionCondition: () => unknown | Promise<unknown>;
+  maxWait?: number;
+  refreshInterval?: number;
+}): Promise<number> => {
+  if (refreshInterval <= 0) {
+    throw new Error('refreshInterval must be greater than zero');
   }
+
+  let waitTime = 0;
+  while (!(await booleanExpressionCondition())) {
+    if (waitTime >= maxWait) {
+      throw new Error(`Condition was not met within ${maxWait}ms`);
+    }
+
+    const interval = Math.min(refreshInterval, maxWait - waitTime);
+    await wait(interval);
+    waitTime += interval;
+  }
+
   return waitTime;
 };
 
@@ -871,11 +985,10 @@ export const waitUntil = cb => {
   });
 };
 
-export const refreshElasticsearchIndex = async (time = 2000) => {
+export const refreshElasticsearchIndex = async (): Promise<void> => {
   // https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-refresh.html#refresh-api-all-ex
   await axios.post('http://localhost:9200/_refresh');
   await axios.post('http://localhost:9200/_flush');
-  return await wait(time);
 };
 
 export const base64ToUInt8Array = b64 => {

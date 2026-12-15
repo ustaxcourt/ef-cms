@@ -19,10 +19,12 @@ export type MessageRecipient = {
  * Sends a message on the given case as the currently logged-in court user.
  */
 export function sendMessageOnCase({
+  attachmentDocumentIds = [],
   docketNumber,
   subject,
   to,
 }: {
+  attachmentDocumentIds?: string[];
   docketNumber: string;
   subject: string;
   to: MessageRecipient;
@@ -36,6 +38,9 @@ export function sendMessageOnCase({
   selectRecipient(to.recipient);
   enterSubject(subject);
   fillOutMessageField();
+  attachmentDocumentIds.forEach(documentId => {
+    cy.get('[data-testid="select-document"]').select(documentId);
+  });
   cy.intercept('POST', '**/messages').as('createMessage');
   sendMessage();
   cy.wait('@createMessage');

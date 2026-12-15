@@ -64,6 +64,7 @@ export const CaseDetailInternal = connect(
               className="classic-horizontal-header3 tab-border"
             >
               <Tab
+                data-testid="tab-docket-sub-record"
                 id="tab-docket-sub-record"
                 tabName="docketRecord"
                 title="Docket Record"
@@ -71,6 +72,7 @@ export const CaseDetailInternal = connect(
                 <DocketRecord />
               </Tab>
               <Tab
+                data-testid="tab-document-view"
                 id="tab-document-view"
                 tabName="documentView"
                 title="Document View"

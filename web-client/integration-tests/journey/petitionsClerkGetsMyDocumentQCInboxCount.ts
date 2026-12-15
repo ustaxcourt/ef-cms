@@ -12,7 +12,7 @@ export const petitionsClerkGetsMyDocumentQCInboxCount = (
     const helper = await runCompute(workQueueHelper, {
       state: cerebralTest.getState(),
     });
-    if (cerebralTest.petitionsClerkMyDocumentQCInboxCount) {
+    if (cerebralTest.petitionsClerkMyDocumentQCInboxCount !== undefined) {
       expect(helper.individualInboxCount).toEqual(
         cerebralTest.petitionsClerkMyDocumentQCInboxCount +
           adjustExpectedCountBy,

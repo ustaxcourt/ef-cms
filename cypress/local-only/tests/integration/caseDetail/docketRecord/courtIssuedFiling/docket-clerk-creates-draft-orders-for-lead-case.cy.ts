@@ -1,15 +1,25 @@
 import { createOrderOnConsolidatedCase } from '../../../../../../helpers/caseDetail/docketRecord/courtIssuedFiling/create-order';
 import { goToCase } from '../../../../../../helpers/caseDetail/go-to-case';
 import { loginAsDocketClerk1 } from '../../../../../../helpers/authentication/login-as-helpers';
+import { createAndServeConsolidatedGroup } from '../../../../../../helpers/fileAPetition/create-consolidated-case-group';
 
 describe('Docket clerk creates and edits draft order with selected docket numbers', function () {
+  let leadCase: string;
+
+  beforeEach(() => {
+    return createAndServeConsolidatedGroup({
+      navigateToCase: false,
+      includeApwDocument: false,
+    }).then(({ leadDocketNumber }) => {
+      leadCase = leadDocketNumber;
+      loginAsDocketClerk1();
+      goToCase(leadCase);
+    });
+  });
+
   it('should create an order with ALL cases selected', () => {
     let consolidatedCases = '';
     let draftsCount = 0;
-    const leadCase = '111-19';
-
-    loginAsDocketClerk1();
-    goToCase(leadCase);
 
     cy.get('[data-testid^="consolidatedCasesOfLeadCase-"]')
       .invoke('attr', 'data-testid')
@@ -17,11 +27,12 @@ describe('Docket clerk creates and edits draft order with selected docket number
         consolidatedCases = text!.replace(/consolidatedCasesOfLeadCase-/g, '');
       });
 
-    cy.get('[data-testid="icon-tab-unread-messages-count"]')
-      .invoke('text')
-      .then(text => {
-        draftsCount = Number(text) || draftsCount;
-      });
+    cy.get('body').then(($body: JQuery<HTMLElement>) => {
+      draftsCount =
+        Number(
+          $body.find('[data-testid="icon-tab-unread-messages-count"]').text(),
+        ) || draftsCount;
+    });
 
     createOrderOnConsolidatedCase();
 
@@ -41,11 +52,7 @@ describe('Docket clerk creates and edits draft order with selected docket number
 
   it('should edit the draft order with newly selected cases', () => {
     let draftsCount = 0;
-    const leadCase = '111-19';
     const expectedDocketNumberSelected = `${leadCase}L`;
-
-    loginAsDocketClerk1();
-    goToCase(leadCase);
     createOrderOnConsolidatedCase();
 
     cy.get('[data-testid="icon-tab-unread-messages-count"]')

@@ -1,14 +1,13 @@
-import { CASE_STATUS_TYPES } from '@shared/business/entities/EntityConstants';
-import { caseInventoryReportHelper as caseInventoryReportHelperComputed } from '../src/presenter/computeds/caseInventoryReportHelper';
-import { docketClerkCreatesATrialSession } from './journey/docketClerkCreatesATrialSession';
-import { docketClerkViewsTrialSessionList } from './journey/docketClerkViewsTrialSessionList';
 import {
-  loginAs,
-  refreshElasticsearchIndex,
-  setupTest,
-  uploadPetition,
-} from './helpers';
-import { petitionsClerkSetsATrialSessionsSchedule } from './journey/petitionsClerkSetsATrialSessionsSchedule';
+  CASE_INVENTORY_PAGE_SIZE,
+  CASE_STATUS_TYPES,
+  CLOSED_CASE_STATUSES,
+} from '@shared/business/entities/EntityConstants';
+import { caseInventoryReportHelper as caseInventoryReportHelperComputed } from '../src/presenter/computeds/caseInventoryReportHelper';
+import { docketClerkCreatesATrialSessionOperation } from './journey/docketClerkCreatesATrialSession';
+import { getDbReader } from '@web-api/persistence/postgres/database';
+import { loginAsOperation, setupTest, uploadPetition } from './helpers';
+import { petitionsClerkSetsATrialSessionsScheduleOperation } from './journey/petitionsClerkSetsATrialSessionsSchedule';
 import { runCompute } from '@web-client/presenter/test.cerebral';
 import { withAppContextDecorator } from '../src/withAppContext';
 import { getCurrentDateTimeInMillis } from '@shared/business/utilities/DateHandler';
@@ -23,116 +22,93 @@ describe('case inventory report journey', () => {
     cerebralTest.closeSocket();
   });
 
-  const initialCaseInventoryCounts: {
-    calendared: number | undefined;
-    calendaredColvin: number | undefined;
-    colvin: number | undefined;
-    new: number | undefined;
-    newColvin: number | undefined;
-  } = {
-    calendared: undefined,
-    calendaredColvin: undefined,
-    colvin: undefined,
-    new: undefined,
-    newColvin: undefined,
+  const getReportPageContainingDocket = async (
+    docketNumber: string,
+    status: string,
+    associatedJudge: string,
+  ): Promise<string[]> => {
+    const recordsBeforeDocket = await getDbReader(async reader => {
+      const targetCase = await reader
+        .selectFrom('dwCase')
+        .select('sortableDocketNumber')
+        .where('docketNumber', '=', docketNumber)
+        .executeTakeFirstOrThrow();
+
+      let query = reader
+        .selectFrom('dwCase')
+        .where('status', 'not in', CLOSED_CASE_STATUSES);
+      if (associatedJudge) {
+        query = query.where('associatedJudge', 'like', `%${associatedJudge}`);
+      }
+      if (status) {
+        query = query.where('status', '=', status);
+      }
+
+      const result = await query
+        .where('sortableDocketNumber', '<', targetCase.sortableDocketNumber)
+        .select(({ fn }) => fn.count<string>('docketNumber').as('recordCount'))
+        .executeTakeFirstOrThrow();
+      return Number(result.recordCount);
+    });
+
+    await cerebralTest.runSequence('getCaseInventoryReportSequence', {
+      key: 'status',
+      selectedPage: 0,
+      value: status,
+    });
+    await cerebralTest.runSequence('getCaseInventoryReportSequence', {
+      key: 'associatedJudge',
+      selectedPage: 0,
+      value: associatedJudge,
+    });
+
+    const selectedPage = Math.floor(
+      recordsBeforeDocket / CASE_INVENTORY_PAGE_SIZE,
+    );
+    await cerebralTest.runSequence('getCaseInventoryReportSequence', {
+      key: null,
+      selectedPage,
+      value: null,
+    });
+
+    return cerebralTest
+      .getState('caseInventoryReportData.foundCasesForCurrentPage')
+      .map(caseRecord => caseRecord.docketNumber);
   };
 
-  const createdDocketNumbers: string[] = [];
-
-  loginAs(cerebralTest, 'docketclerk@example.com');
-  it('cache the initial case inventory counts', async () => {
-    await refreshElasticsearchIndex();
-    await cerebralTest.runSequence('openCaseInventoryReportModalSequence');
-
-    const helper = runCompute(caseInventoryReportHelper, {
-      state: cerebralTest.getState(),
+  it('reports test-created cases without relying on shared totals', async () => {
+    await loginAsOperation(cerebralTest, 'docketclerk@example.com');
+    await docketClerkCreatesATrialSessionOperation(cerebralTest, {
+      judge: {
+        name: 'Judge Colvin',
+        userId: 'dabbad00-18d0-43ec-bafb-654e83405416',
+      },
+      trialLocation: `Indianapolis, Indiana, ${getCurrentDateTimeInMillis()}`,
     });
-
-    const legacyJudge = helper.judges.find(judge => judge === 'legacyJudge');
-
-    expect(legacyJudge).toBeFalsy();
-
-    // New
-    await cerebralTest.runSequence('updateScreenMetadataSequence', {
-      key: 'status',
-      value: CASE_STATUS_TYPES.new,
-    });
-    await cerebralTest.runSequence('submitCaseInventoryReportModalSequence');
-    initialCaseInventoryCounts.new = cerebralTest.getState(
-      'caseInventoryReportData.foundCasesTotalCount',
+    await cerebralTest.runSequence('gotoTrialSessionsSequence');
+    const trialSessions = cerebralTest.getState(
+      'trialSessionsPage.trialSessions',
     );
+    expect(
+      trialSessions.some(
+        session =>
+          session.trialSessionId === cerebralTest.lastCreatedTrialSessionId,
+      ),
+    ).toBe(true);
 
-    // New, Judge Colvin
-    await cerebralTest.runSequence('updateScreenMetadataSequence', {
-      key: 'associatedJudge',
-      value: 'Colvin',
-    });
-    await cerebralTest.runSequence('submitCaseInventoryReportModalSequence');
-    initialCaseInventoryCounts.newColvin = cerebralTest.getState(
-      'caseInventoryReportData.foundCasesTotalCount',
-    );
+    await loginAsOperation(cerebralTest, 'petitionsclerk@example.com');
+    await petitionsClerkSetsATrialSessionsScheduleOperation(cerebralTest);
 
-    // Calendared, Judge Colvin
-    await cerebralTest.runSequence('updateScreenMetadataSequence', {
-      key: 'status',
-      value: CASE_STATUS_TYPES.calendared,
-    });
-    await cerebralTest.runSequence('submitCaseInventoryReportModalSequence');
-    initialCaseInventoryCounts.calendaredColvin = cerebralTest.getState(
-      'caseInventoryReportData.foundCasesTotalCount',
-    );
+    await loginAsOperation(cerebralTest, 'petitioner@example.com');
+    const firstCase = await uploadPetition(cerebralTest);
+    const secondCase = await uploadPetition(cerebralTest);
+    if (!firstCase.docketNumber || !secondCase.docketNumber) {
+      throw new Error('Petition upload did not return docket numbers');
+    }
 
-    // Calendared
-    await cerebralTest.runSequence('updateScreenMetadataSequence', {
-      key: 'associatedJudge',
-      value: '',
-    });
-    await cerebralTest.runSequence('submitCaseInventoryReportModalSequence');
-    initialCaseInventoryCounts.calendared = cerebralTest.getState(
-      'caseInventoryReportData.foundCasesTotalCount',
-    );
-
-    // Judge Colvin
-    await cerebralTest.runSequence('updateScreenMetadataSequence', {
-      key: 'associatedJudge',
-      value: 'Colvin',
-    });
-    await cerebralTest.runSequence('updateScreenMetadataSequence', {
-      key: 'status',
-      value: '',
-    });
-    await cerebralTest.runSequence('submitCaseInventoryReportModalSequence');
-    initialCaseInventoryCounts.colvin = cerebralTest.getState(
-      'caseInventoryReportData.foundCasesTotalCount',
-    );
-  });
-
-  // Create a trial session and set as calendared
-  loginAs(cerebralTest, 'docketclerk@example.com');
-  docketClerkCreatesATrialSession(cerebralTest, {
-    judge: {
-      name: 'Judge Colvin',
-      userId: 'dabbad00-18d0-43ec-bafb-654e83405416',
-    },
-    trialLocation: `Indianapolis, Indiana, ${getCurrentDateTimeInMillis()}`,
-  });
-  docketClerkViewsTrialSessionList(cerebralTest);
-  loginAs(cerebralTest, 'petitionsclerk@example.com');
-  petitionsClerkSetsATrialSessionsSchedule(cerebralTest);
-
-  loginAs(cerebralTest, 'petitioner@example.com');
-  for (let i = 0; i < 2; i++) {
-    it(`create case ${i + 1}`, async () => {
-      const caseDetail = await uploadPetition(cerebralTest);
-      expect(caseDetail.docketNumber).toBeDefined();
-      createdDocketNumbers.push(caseDetail.docketNumber);
-    });
-  }
-
-  loginAs(cerebralTest, 'docketclerk@example.com');
-  it('manually add first case to the trial session', async () => {
+    await loginAsOperation(cerebralTest, 'docketclerk@example.com');
     await cerebralTest.runSequence('gotoCaseDetailSequence', {
-      docketNumber: createdDocketNumbers[0],
+      docketNumber: firstCase.docketNumber,
     });
     await cerebralTest.runSequence('openAddToTrialModalSequence');
     await cerebralTest.runSequence('updateModalValueSequence', {
@@ -140,71 +116,35 @@ describe('case inventory report journey', () => {
       value: cerebralTest.trialSessionId,
     });
     await cerebralTest.runSequence('addCaseToTrialSessionSequence');
-  });
-
-  it('should navigate to the case inventory report and check for new case', async () => {
-    await refreshElasticsearchIndex();
 
     await cerebralTest.runSequence('openCaseInventoryReportModalSequence');
+    const helper = runCompute(caseInventoryReportHelper, {
+      state: cerebralTest.getState(),
+    });
+    expect(helper.judges).not.toContain('legacyJudge');
     await cerebralTest.runSequence('updateScreenMetadataSequence', {
       key: 'status',
       value: CASE_STATUS_TYPES.new,
     });
     await cerebralTest.runSequence('submitCaseInventoryReportModalSequence');
-    expect(
-      cerebralTest.getState('caseInventoryReportData.foundCasesTotalCount'),
-    ).toEqual(initialCaseInventoryCounts.new! + 1);
-  });
 
-  it('should get the updated new case inventory count for Judge Colvin', async () => {
-    await cerebralTest.runSequence('updateScreenMetadataSequence', {
-      key: 'associatedJudge',
-      value: 'Colvin',
-    });
-    await cerebralTest.runSequence('submitCaseInventoryReportModalSequence');
-    expect(
-      cerebralTest.getState('caseInventoryReportData.foundCasesTotalCount'),
-    ).toEqual(initialCaseInventoryCounts.newColvin);
-  });
+    const calendaredDockets = await getReportPageContainingDocket(
+      firstCase.docketNumber,
+      CASE_STATUS_TYPES.calendared,
+      'Colvin',
+    );
+    expect(calendaredDockets).toContain(firstCase.docketNumber);
 
-  it('should get the updated calendared case inventory count for Judge Colvin', async () => {
-    await cerebralTest.runSequence('updateScreenMetadataSequence', {
-      key: 'status',
-      value: CASE_STATUS_TYPES.calendared,
-    });
-    await cerebralTest.runSequence('submitCaseInventoryReportModalSequence');
-    expect(
-      cerebralTest.getState('caseInventoryReportData.foundCasesTotalCount'),
-    ).toEqual(initialCaseInventoryCounts.calendaredColvin! + 1);
-  });
+    const newDockets = await getReportPageContainingDocket(
+      secondCase.docketNumber,
+      CASE_STATUS_TYPES.new,
+      '',
+    );
+    expect(newDockets).toContain(secondCase.docketNumber);
 
-  it('should get the updated total calendared case inventory count', async () => {
-    await cerebralTest.runSequence('updateScreenMetadataSequence', {
-      key: 'associatedJudge',
-      value: '',
-    });
-    await cerebralTest.runSequence('submitCaseInventoryReportModalSequence');
-    expect(
-      cerebralTest.getState('caseInventoryReportData.foundCasesTotalCount'),
-    ).toEqual(initialCaseInventoryCounts.calendared! + 1);
-  });
-
-  it('should get the updated total case inventory count for Judge Colvin', async () => {
-    await cerebralTest.runSequence('updateScreenMetadataSequence', {
-      key: 'associatedJudge',
-      value: 'Colvin',
-    });
-    await cerebralTest.runSequence('updateScreenMetadataSequence', {
-      key: 'status',
-      value: '',
-    });
-    await cerebralTest.runSequence('submitCaseInventoryReportModalSequence');
-    expect(
-      cerebralTest.getState('caseInventoryReportData.foundCasesTotalCount'),
-    ).toEqual(initialCaseInventoryCounts.colvin! + 1);
-  });
-
-  it('view the printable report', async () => {
     await cerebralTest.runSequence('gotoPrintableCaseInventoryReportSequence');
-  });
+    expect(cerebralTest.getState('currentPage')).toBe(
+      'PrintableCaseInventoryReport',
+    );
+  }, 180000);
 });

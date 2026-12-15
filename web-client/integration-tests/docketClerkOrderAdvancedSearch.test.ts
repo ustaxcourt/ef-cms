@@ -11,14 +11,14 @@ import {
   createISODateString,
   formatDateString,
 } from '../../shared/src/business/utilities/DateHandler';
-import { docketClerkAddsDocketEntryFromOrder } from './journey/docketClerkAddsDocketEntryFromOrder';
-import { docketClerkAddsDocketEntryFromOrderOfDismissal } from './journey/docketClerkAddsDocketEntryFromOrderOfDismissal';
-import { docketClerkCreatesAnOrder } from './journey/docketClerkCreatesAnOrder';
-import { docketClerkSealsCase } from './journey/docketClerkSealsCase';
-import { docketClerkServesDocument } from './journey/docketClerkServesDocument';
-import { docketClerkSignsOrder } from './journey/docketClerkSignsOrder';
+import { docketClerkAddsDocketEntryFromOrderOperation } from './journey/docketClerkAddsDocketEntryFromOrder';
+import { docketClerkAddsDocketEntryFromOrderOfDismissalOperation } from './journey/docketClerkAddsDocketEntryFromOrderOfDismissal';
+import { docketClerkCreatesAnOrderOperation } from './journey/docketClerkCreatesAnOrder';
+import { docketClerkSealsCaseOperation } from './journey/docketClerkSealsCase';
+import { docketClerkServesDocumentOperation } from './journey/docketClerkServesDocument';
+import { docketClerkSignsOrderOperation } from './journey/docketClerkSignsOrder';
 import {
-  loginAs,
+  loginAsOperation,
   refreshElasticsearchIndex,
   setupTest,
   uploadPetition,
@@ -52,59 +52,71 @@ describe('Docket clerk advanced order search', () => {
     signedJudgeName: 'Maurice B. Foley',
   };
 
-  afterAll(() => {
-    cerebralTest.closeSocket();
-    cerebralTest.draftOrders = [];
-  });
+  beforeAll(async () => {
+    await loginAsOperation(cerebralTest, 'petitioner@example.com');
+    caseDetail = await uploadPetition(cerebralTest);
 
-  describe('create orders to search for', () => {
-    loginAs(cerebralTest, 'petitioner@example.com');
+    if (!caseDetail?.docketNumber) {
+      throw new Error('The test petition did not return a docket number');
+    }
+    cerebralTest.docketNumber = caseDetail.docketNumber;
 
-    it('petitioner creates an electronic case', async () => {
-      caseDetail = await uploadPetition(cerebralTest);
-
-      expect(caseDetail).toBeDefined();
-
-      cerebralTest.docketNumber = caseDetail.docketNumber;
-    });
-
-    loginAs(cerebralTest, 'docketclerk@example.com');
-    docketClerkCreatesAnOrder(cerebralTest, {
+    await loginAsOperation(cerebralTest, 'docketclerk@example.com');
+    await docketClerkCreatesAnOrderOperation(cerebralTest, {
       documentTitle: 'Order',
       eventCode: 'O',
       expectedDocumentType: 'Order',
       signedAtFormatted: '01/02/2020',
     });
-    docketClerkSignsOrder(cerebralTest);
-    docketClerkAddsDocketEntryFromOrder(cerebralTest, 0);
-    docketClerkServesDocument(cerebralTest, 0);
+    await docketClerkSignsOrderOperation(cerebralTest);
+    await docketClerkAddsDocketEntryFromOrderOperation(cerebralTest, 0);
+    await docketClerkServesDocumentOperation(cerebralTest, 0);
 
-    docketClerkCreatesAnOrder(cerebralTest, {
+    await docketClerkCreatesAnOrderOperation(cerebralTest, {
       documentTitle: 'Order of Dismissal',
       eventCode: 'OD',
       expectedDocumentType: 'Order of Dismissal',
     });
-    docketClerkSignsOrder(cerebralTest);
-    docketClerkAddsDocketEntryFromOrderOfDismissal(cerebralTest, 1);
+    await docketClerkSignsOrderOperation(cerebralTest);
+    await docketClerkAddsDocketEntryFromOrderOfDismissalOperation(
+      cerebralTest,
+      1,
+    );
 
-    docketClerkCreatesAnOrder(cerebralTest, {
+    await docketClerkCreatesAnOrderOperation(cerebralTest, {
       documentTitle: 'Order of Dismissal',
       eventCode: 'OD',
       expectedDocumentType: 'Order of Dismissal',
     });
-    docketClerkSignsOrder(cerebralTest);
-    docketClerkAddsDocketEntryFromOrderOfDismissal(cerebralTest, 2);
-    docketClerkServesDocument(cerebralTest, 2);
+    await docketClerkSignsOrderOperation(cerebralTest);
+    await docketClerkAddsDocketEntryFromOrderOfDismissalOperation(
+      cerebralTest,
+      2,
+    );
+    await docketClerkServesDocumentOperation(cerebralTest, 2);
 
-    docketClerkCreatesAnOrder(cerebralTest, {
+    await docketClerkCreatesAnOrderOperation(cerebralTest, {
       documentTitle: 'Order of something',
       eventCode: 'O',
       expectedDocumentType: 'Order',
     });
-    docketClerkSignsOrder(cerebralTest);
-    docketClerkAddsDocketEntryFromOrder(cerebralTest, 3);
-    docketClerkServesDocument(cerebralTest, 3);
-    docketClerkSealsCase(cerebralTest);
+    await docketClerkSignsOrderOperation(cerebralTest);
+    await docketClerkAddsDocketEntryFromOrderOperation(cerebralTest, 3);
+    await docketClerkServesDocumentOperation(cerebralTest, 3);
+    await docketClerkSealsCaseOperation(cerebralTest);
+  }, 600000);
+
+  beforeEach(async () => {
+    await cerebralTest.runSequence('gotoAdvancedSearchSequence');
+    cerebralTest.setState('advancedSearchTab', ADVANCED_SEARCH_TABS.ORDER);
+    await cerebralTest.runSequence('clearAdvancedSearchFormSequence', {
+      formType: 'orderSearch',
+    });
+  });
+
+  afterAll(() => {
+    cerebralTest.closeSocket();
+    cerebralTest.draftOrders = [];
   });
 
   it('go to advanced order search tab', async () => {

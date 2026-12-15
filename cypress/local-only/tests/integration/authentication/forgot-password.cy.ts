@@ -217,38 +217,40 @@ describe('Forgot Password', () => {
       Then they should be alerted that they have been sent an email to assist them with confirmation of their account
       */
   it('should alert a user that that they have been sent an email to assist them with the confirmation of their account when they enter an email address that has been granted e-access but has not set a password', () => {
-    createAndServePaperPetition().then(({ docketNumber }) => {
-      const practitionerUserName = `cypress_test_account+${v4()}`;
-      const practitionerEmail = `${practitionerUserName}@example.com`;
-      loginAsAdmissionsClerk('admissionsclerk1@example.com');
-      cy.get('[data-testid="messages-banner"]');
-      cy.get('[data-testid="docket-number-search-input"]').type(docketNumber);
-      cy.get('[data-testid="search-docket-number"]').click();
-      cy.get('[data-testid="tab-case-information"]').click();
-      cy.get('[data-testid="tab-parties"]').click();
-      cy.get('[data-testid="edit-petitioner-button"]').click();
-      cy.get('[data-testid="internal-edit-petitioner-email-input"]').type(
-        practitionerEmail,
-      );
-      cy.get('[data-testid="internal-confirm-petitioner-email-input"]').type(
-        practitionerEmail,
-      );
-      cy.get(
-        '[data-testid="submit-edit-petitioner-information-button"]',
-      ).click();
-      cy.get('[data-testid="modal-button-confirm"]').click();
-      cy.get('[data-testid="success-alert"]').contains('Changes saved');
-      logout();
+    createAndServePaperPetition({ petitionerEmail: null }).then(
+      ({ docketNumber }) => {
+        const practitionerUserName = `cypress_test_account+${v4()}`;
+        const practitionerEmail = `${practitionerUserName}@example.com`;
+        loginAsAdmissionsClerk('admissionsclerk1@example.com');
+        cy.get('[data-testid="messages-banner"]');
+        cy.get('[data-testid="docket-number-search-input"]').type(docketNumber);
+        cy.get('[data-testid="search-docket-number"]').click();
+        cy.get('[data-testid="tab-case-information"]').click();
+        cy.get('[data-testid="tab-parties"]').click();
+        cy.get('[data-testid="edit-petitioner-button"]').click();
+        cy.get('[data-testid="internal-edit-petitioner-email-input"]').type(
+          practitionerEmail,
+        );
+        cy.get('[data-testid="internal-confirm-petitioner-email-input"]').type(
+          practitionerEmail,
+        );
+        cy.get(
+          '[data-testid="submit-edit-petitioner-information-button"]',
+        ).click();
+        cy.get('[data-testid="modal-button-confirm"]').click();
+        cy.get('[data-testid="success-alert"]').contains('Changes saved');
+        logout();
 
-      cy.visit('/login');
-      cy.get('[data-testid="forgot-password-button"]').click();
-      cy.get('[data-testid="email-input"]').clear();
-      cy.get('[data-testid="email-input"]').type(practitionerEmail);
-      cy.get('[data-testid="send-password-reset-button"]').click();
-      cy.get('[data-testid="warning-alert"]').should(
-        'contain',
-        'We’ve sent you an email',
-      );
-    });
+        cy.visit('/login');
+        cy.get('[data-testid="forgot-password-button"]').click();
+        cy.get('[data-testid="email-input"]').clear();
+        cy.get('[data-testid="email-input"]').type(practitionerEmail);
+        cy.get('[data-testid="send-password-reset-button"]').click();
+        cy.get('[data-testid="warning-alert"]').should(
+          'contain',
+          'We’ve sent you an email',
+        );
+      },
+    );
   });
 });

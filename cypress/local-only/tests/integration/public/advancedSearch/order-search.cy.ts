@@ -38,23 +38,21 @@ describe('Order Search', () => {
     searchForDocuments();
 
     cy.get('table.search-results');
-    getColumnTextFields('search-result-filed-date-column').then(
-      columnTextFields => {
-        const sortedColumnsTextFieldsDesc = [...columnTextFields]
-          .sort(sortFiledDateColumnAsc)
-          .reverse();
-        expect(columnTextFields).to.deep.equal(sortedColumnsTextFieldsDesc);
-      },
-    );
+    getColumnTextFields('search-result-filed-date-column').should($cells => {
+      const columnTextFields = $cells.toArray().map(cell => cell.innerText);
+      const sortedColumnsTextFieldsDesc = [...columnTextFields]
+        .sort(sortFiledDateColumnAsc)
+        .reverse();
+      expect(columnTextFields).to.deep.equal(sortedColumnsTextFieldsDesc);
+    });
 
     cy.get('[data-testid="sort-button-filed-date"]').click();
-    getColumnTextFields('search-result-filed-date-column').then(
-      columnTextFields => {
-        const sortedColumnsTextFieldsDesc = [...columnTextFields].sort(
-          sortFiledDateColumnAsc,
-        );
-        expect(columnTextFields).to.deep.equal(sortedColumnsTextFieldsDesc);
-      },
-    );
+    getColumnTextFields('search-result-filed-date-column').should($cells => {
+      const columnTextFields = $cells.toArray().map(cell => cell.innerText);
+      const sortedColumnsTextFieldsDesc = [...columnTextFields].sort(
+        sortFiledDateColumnAsc,
+      );
+      expect(columnTextFields).to.deep.equal(sortedColumnsTextFieldsDesc);
+    });
   });
 });

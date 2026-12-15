@@ -2,40 +2,22 @@ import { FORMATS } from '@shared/business/utilities/DateHandler';
 import {
   contactPrimaryFromState,
   fakeFile,
-  loginAs,
+  loginAsOperation,
   setupTest,
 } from './helpers';
-import { createConsolidatedGroup } from './journey/consolidation/createConsolidatedGroup';
-import { externalUserCasesHelper } from '@web-client/presenter/computeds/Dashboard/externalUserCasesHelper';
-import { runCompute } from '@web-client/presenter/test.cerebral';
-import { withAppContextDecorator } from '@web-client/withAppContext';
+import { createConsolidatedGroupOperation } from './journey/consolidation/createConsolidatedGroup';
 
 describe('Practitioner Dashboard', () => {
   const cerebralTest = setupTest();
-  const externalUserCasesComputed = withAppContextDecorator(
-    externalUserCasesHelper,
-  );
-
-  let openCaseCountBeforeAssociation: number;
 
   afterAll(() => {
     cerebralTest.closeSocket();
   });
 
-  loginAs(cerebralTest, 'privatePractitioner1@example.com');
-  it('get open case count before association', async () => {
-    await cerebralTest.runSequence('gotoDashboardSequence');
+  it('creates a consolidated group and requests access to two member cases', async () => {
+    await createConsolidatedGroupOperation(cerebralTest, {}, 2);
+    await loginAsOperation(cerebralTest, 'privatePractitioner1@example.com');
 
-    openCaseCountBeforeAssociation = runCompute(externalUserCasesComputed, {
-      state: cerebralTest.getState(),
-    }).openCasesCount;
-  });
-
-  createConsolidatedGroup(cerebralTest, {}, 2);
-
-  loginAs(cerebralTest, 'privatePractitioner1@example.com');
-
-  it('Practitioner requests access to 2 cases', async () => {
     for (let i = 0; i < 2; i++) {
       const docketNumberToAssociateWith =
         cerebralTest.consolidatedCasesThatShouldReceiveDocketEntries[i];
@@ -95,20 +77,22 @@ describe('Practitioner Dashboard', () => {
       await cerebralTest.runSequence('reviewCaseAssociationRequestSequence');
       await cerebralTest.runSequence('submitCaseAssociationRequestSequence');
     }
-  });
 
-  it('Private practitioner gets a count of cases that they are directly associated with', async () => {
     await cerebralTest.runSequence('gotoDashboardSequence');
 
-    const openCaseCountAfterAssociation: number = runCompute(
-      externalUserCasesComputed,
-      {
-        state: cerebralTest.getState(),
-      },
-    ).openCasesCount;
+    const associatedDockets = cerebralTest
+      .getState('openCases')
+      .flatMap(openCase => [openCase, ...(openCase.consolidatedCases || [])])
+      .filter(openCase => openCase.isRequestingUserAssociated)
+      .map(openCase => openCase.docketNumber);
 
-    expect(openCaseCountAfterAssociation).toBe(
-      openCaseCountBeforeAssociation + 2,
+    expect(associatedDockets).toEqual(
+      expect.arrayContaining(
+        cerebralTest.consolidatedCasesThatShouldReceiveDocketEntries.slice(
+          0,
+          2,
+        ),
+      ),
     );
-  });
+  }, 300000);
 });

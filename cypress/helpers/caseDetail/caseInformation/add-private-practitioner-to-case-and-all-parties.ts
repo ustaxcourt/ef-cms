@@ -5,16 +5,24 @@ export const addPrivatePractitionerToCaseAndAllParties = (
   barNumber: string,
   representing: number[] = [],
 ) => {
-  cy.intercept('GET', `/cases/${docketNumber}*`).as('caseDetails');
+  cy.intercept({
+    method: 'GET',
+    pathname: `/cases/${docketNumber}`,
+  }).as('caseDetails');
   goToCase(docketNumber);
 
   // defaults to represent all if not specified
   cy.wait('@caseDetails').then(interception => {
     if (representing.length === 0) {
+      const petitioners = interception.response?.body?.petitioners;
+      if (!Array.isArray(petitioners)) {
+        throw new Error(
+          `Expected GET /cases/${docketNumber} to return a petitioners array`,
+        );
+      }
+
       cy.wrap(
-        interception.response?.body.petitioners.map(
-          (_: any, index: number) => index,
-        ),
+        petitioners.map((_petitioner: unknown, index: number) => index),
       ).as('partiesRepresenting');
     }
   });

@@ -1,11 +1,11 @@
 import { applicationContextForClient as applicationContext } from '@web-client/test/createClientTestApplicationContext';
 import {
   contactPrimaryFromState,
-  loginAs,
+  loginAsOperation,
   setupTest,
   uploadPetition,
 } from './helpers';
-import { petitionsClerkServesElectronicCaseToIrs } from './journey/petitionsClerkServesElectronicCaseToIrs';
+import { performPetitionsClerkServesElectronicCaseToIrs } from './journey/petitionsClerkServesElectronicCaseToIrs';
 
 describe('docket clerk edits the petitioner information', () => {
   const cerebralTest = setupTest();
@@ -15,12 +15,9 @@ describe('docket clerk edits the petitioner information', () => {
     cerebralTest.closeSocket();
   });
 
-  let caseDetail;
-
-  loginAs(cerebralTest, 'petitioner@example.com');
-
-  it('login as a tax payer and create a case', async () => {
-    caseDetail = await uploadPetition(cerebralTest, {
+  it('lets a docket clerk edit a petitioner address and generate a notice of change', async () => {
+    await loginAsOperation(cerebralTest, 'petitioner@example.com');
+    const caseDetail = await uploadPetition(cerebralTest, {
       contactSecondary: {
         address1: '734 Cowley Parkway',
         city: 'Somewhere',
@@ -34,15 +31,14 @@ describe('docket clerk edits the petitioner information', () => {
     });
     expect(caseDetail.docketNumber).toBeDefined();
     cerebralTest.docketNumber = caseDetail.docketNumber;
-  });
 
-  loginAs(cerebralTest, 'petitionsclerk@example.com');
+    await loginAsOperation(cerebralTest, 'petitionsclerk@example.com');
+    await performPetitionsClerkServesElectronicCaseToIrs(cerebralTest);
 
-  petitionsClerkServesElectronicCaseToIrs(cerebralTest);
-
-  loginAs(cerebralTest, 'docketclerk@example.com');
-
-  it('login as the docketclerk and edit the case contact information', async () => {
+    await loginAsOperation(cerebralTest, 'docketclerk@example.com');
+    await cerebralTest.runSequence('gotoCaseDetailSequence', {
+      docketNumber: caseDetail.docketNumber,
+    });
     const contactPrimary = contactPrimaryFromState(cerebralTest);
 
     await cerebralTest.runSequence(
@@ -119,23 +115,21 @@ describe('docket clerk edits the petitioner information', () => {
       key: 'contact.address3',
       value: '',
     });
-  });
 
-  it('verify that the paper service modal is displayed after submitting the address, the address was updated, and a Notice of Change of Address was generated and served', async () => {
     await cerebralTest.runSequence('submitEditPetitionerSequence');
 
     expect(cerebralTest.getState('currentPage')).toEqual('CaseDetailInternal');
 
-    const contactPrimary = contactPrimaryFromState(cerebralTest);
+    const updatedContactPrimary = contactPrimaryFromState(cerebralTest);
 
-    expect(contactPrimary.address1).toEqual('123 Some Street');
+    expect(updatedContactPrimary.address1).toEqual('123 Some Street');
 
-    expect(contactPrimary.address2).toBeUndefined();
-    expect(contactPrimary.address3).toBeUndefined();
+    expect(updatedContactPrimary.address2).toBeUndefined();
+    expect(updatedContactPrimary.address3).toBeUndefined();
 
     const noticeDocument = cerebralTest
       .getState('caseDetail.docketEntries')
       .find(d => d.documentTitle === 'Notice of Change of Address');
     expect(noticeDocument.servedAt).toBeDefined();
-  });
+  }, 600000);
 });

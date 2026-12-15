@@ -57,8 +57,10 @@ export const progressIndicatorDoesNotExist = () => {
   cy.get('.progress-indicator').should('not.exist');
 };
 
-export const uploadCourtIssuedDocumentAndEditViaDocumentQC = () => {
-  cy.visit('case-detail/104-20/upload-court-issued');
+export const uploadCourtIssuedDocumentAndEditViaDocumentQC = (
+  docketNumber: string,
+) => {
+  cy.visit(`case-detail/${docketNumber}/upload-court-issued`);
   const freeText = `court document ${Math.random()}`;
   cy.get('#upload-description').clear();
   cy.get('#upload-description').type(freeText);

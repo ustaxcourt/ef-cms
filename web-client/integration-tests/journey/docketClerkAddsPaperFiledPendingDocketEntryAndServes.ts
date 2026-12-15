@@ -8,12 +8,13 @@ import {
   fakeFile,
   waitForCondition,
 } from '../helpers';
+import type { setupTest } from '../helpers';
 
-export const docketClerkAddsPaperFiledPendingDocketEntryAndServes = (
-  cerebralTest,
-  eventCode,
-) => {
-  return it('docket clerk adds paper filed docket entry and serves', async () => {
+export const docketClerkAddsPaperFiledPendingDocketEntryAndServesOperation =
+  async (
+    cerebralTest: ReturnType<typeof setupTest>,
+    eventCode: string,
+  ): Promise<void> => {
     await cerebralTest.runSequence('gotoCaseDetailSequence', {
       docketNumber: cerebralTest.docketNumber,
     });
@@ -93,5 +94,16 @@ export const docketClerkAddsPaperFiledPendingDocketEntryAndServes = (
     cerebralTest.docketEntryId = cerebralTest
       .getState('caseDetail.docketEntries')
       .find(doc => doc.eventCode === eventCode).docketEntryId;
+  };
+
+export const docketClerkAddsPaperFiledPendingDocketEntryAndServes = (
+  cerebralTest: ReturnType<typeof setupTest>,
+  eventCode: string,
+): void => {
+  it('docket clerk adds paper filed docket entry and serves', async () => {
+    await docketClerkAddsPaperFiledPendingDocketEntryAndServesOperation(
+      cerebralTest,
+      eventCode,
+    );
   });
 };

@@ -1,6 +1,6 @@
 import { formattedTrialSessionDetails as formattedTrialSessionDetailsComputed } from '../../src/presenter/computeds/formattedTrialSessionDetails';
 import { runCompute } from '@web-client/presenter/test.cerebral';
-import { waitForExpectedItem, waitForLoadingComponentToHide } from '../helpers';
+import { waitForCondition } from '../helpers';
 import { withAppContextDecorator } from '../../src/withAppContext';
 
 const formattedTrialSessionDetails = withAppContextDecorator(
@@ -30,11 +30,13 @@ export const docketClerkEditsTrialSession = (
 
     expect(cerebralTest.getState('validationErrors')).toEqual({});
 
-    await waitForLoadingComponentToHide({ cerebralTest });
-    await waitForExpectedItem({
-      cerebralTest,
-      currentItem: 'currentPage',
-      expectedItem: 'PrintPaperTrialNotices',
+    await waitForCondition({
+      booleanExpressionCondition: () =>
+        cerebralTest.getState('currentPage') === 'TrialSessionDetails' &&
+        cerebralTest.getState('alertSuccess.message') ===
+          'Trial session updated.' &&
+        !cerebralTest.getState('progressIndicator.waitingForResponse'),
+      maxWait: 60000,
     });
     expect(cerebralTest.getState('currentPage')).toEqual('TrialSessionDetails');
 
@@ -48,5 +50,5 @@ export const docketClerkEditsTrialSession = (
     const expectedUpdatedValue = overrides.valueToUpdate || mockNote;
 
     expect(receivedUpdatedValue).toEqual(expectedUpdatedValue);
-  });
+  }, 90000);
 };

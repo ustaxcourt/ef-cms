@@ -13,7 +13,7 @@ import {
   loginAsPetitionsClerk1,
 } from '../../../../helpers/authentication/login-as-helpers';
 
-// createAndServePaperPetition defaults to a Regular "CDP (Lien/Levy)" case,
+// createTestPaperCase defaults to a Regular "CDP (Lien/Levy)" case,
 // which getDocketNumberSuffix maps to the "L" suffix.
 const EXPECTED_SUFFIX = 'L';
 

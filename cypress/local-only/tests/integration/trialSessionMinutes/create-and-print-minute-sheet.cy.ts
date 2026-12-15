@@ -1,16 +1,8 @@
-import {
-  loginAsTrialClerk,
-  loginAsIrsPractitioner,
-  loginAsCaseServicesSupervisor,
-} from 'cypress/helpers/authentication/login-as-helpers';
-import { createAndServePaperPetition } from 'cypress/helpers/fileAPetition/create-and-serve-paper-petition';
-import { createTrialSession } from 'cypress/helpers/trialSession/create-trial-session';
-import { updateCaseStatus } from 'cypress/helpers/caseDetail/caseInformation/update-case-status';
-import { getCaseDetailTab } from '../../../support/pages/case-detail';
-import { selectTypeaheadInput } from 'cypress/helpers/components/typeAhead/select-typeahead-input';
-import { attachFile } from 'cypress/helpers/file/upload-file';
-import { goToCase } from 'cypress/helpers/caseDetail/go-to-case';
 import { CASE_STATUS_TYPES } from '@shared/business/entities/EntityConstants';
+import { loginAsTrialClerk } from 'cypress/helpers/authentication/login-as-helpers';
+import { selectTypeaheadInput } from 'cypress/helpers/components/typeAhead/select-typeahead-input';
+import { createTestTrialSession as createTrialSession } from 'cypress/helpers/trialSession/create-test-trial-session';
+import { createAndServePaperPetition } from 'cypress/helpers/fileAPetition/create-and-serve-paper-petition';
 
 type MinuteSheetFixture = {
   docketNumber: string;
@@ -21,58 +13,25 @@ const trialLocation = 'Birmingham, Alabama';
 
 const createCalendaredMinuteSheetFixture =
   (): Cypress.Chainable<MinuteSheetFixture> => {
-    return createAndServePaperPetition({ trialLocation }).then(
-      ({ docketNumber }) => {
-        loginAsIrsPractitioner();
-        cy.visit(`case-detail/${docketNumber}`);
-        getCaseDetailTab('case-information').click();
-        cy.get('[data-testid="button-first-irs-document"]').click();
-        selectTypeaheadInput('complete-doc-document-type-search', 'Answer');
-        cy.get('button#submit-document').click();
+    return createAndServePaperPetition({
+      caseStatus: CASE_STATUS_TYPES.generalDocketReadyForTrial,
+      includeApwDocument: false,
+      trialLocation,
+    }).then(({ docketNumber }) => {
+      return createTrialSession({ trialLocation }).then(
+        ({ trialSessionId }) => {
+          cy.visit(`/trial-session-detail/${trialSessionId}`);
+          cy.get(`[data-testid=qc-complete-${docketNumber}]`).click({
+            force: true,
+          });
+          cy.get('[data-testid=set-calendar-button]').click();
+          cy.get('[data-testid=modal-button-confirm]').click();
+          cy.get('[data-testid=printing-complete]').click();
 
-        cy.get('label#primary-document-label').scrollIntoView();
-        cy.get('label#primary-document-label').should(
-          'not.have.class',
-          'validated',
-        );
-        attachFile({
-          filePath: 'sample.pdf',
-          selector: '#primary-document',
-          selectorToAwaitOnSuccess: '[data-testid^="upload-file-success"]',
-        });
-        cy.get('label#primary-document-label').should(
-          'have.class',
-          'validated',
-        );
-        cy.get('button#submit-document').click();
-        cy.get('label#redaction-acknowledgement-label').click();
-        cy.get('button#submit-document').click();
-        cy.showsSuccessMessage(true);
-
-        loginAsCaseServicesSupervisor();
-        goToCase(docketNumber);
-        updateCaseStatus(CASE_STATUS_TYPES.generalDocketReadyForTrial);
-        cy.get('#tab-tracked-items').click();
-        cy.get('#tab-pending-report').click();
-        cy.get('[data-testid^=remove-pending-item-button]').click();
-        cy.get('[data-testid=modal-confirm]').click();
-        cy.visit('/messages/my/inbox');
-
-        return createTrialSession({ trialLocation }).then(
-          ({ trialSessionId }) => {
-            cy.visit(`/trial-session-detail/${trialSessionId}`);
-            cy.get(`[data-testid=qc-complete-${docketNumber}]`).click({
-              force: true,
-            });
-            cy.get('[data-testid=set-calendar-button]').click();
-            cy.get('[data-testid=modal-button-confirm]').click();
-            cy.get('[data-testid=printing-complete]').click();
-
-            return cy.wrap({ docketNumber, trialSessionId });
-          },
-        );
-      },
-    );
+          return cy.wrap({ docketNumber, trialSessionId });
+        },
+      );
+    });
   };
 
 const openMinuteSheet = ({

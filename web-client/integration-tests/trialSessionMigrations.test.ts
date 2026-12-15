@@ -2,38 +2,86 @@ import {
   COUNTRY_TYPES,
   PARTY_TYPES,
 } from '../../shared/src/business/entities/EntityConstants';
-import { docketClerkSetsCaseReadyForTrial } from './journey/docketClerkSetsCaseReadyForTrial';
+import { docketClerkSetsCaseReadyForTrialOperation } from './journey/docketClerkSetsCaseReadyForTrial';
 import {
-  loginAs,
+  loginAsOperation,
   refreshElasticsearchIndex,
   setupTest,
   uploadPetition,
 } from './helpers';
-import { petitionsClerkManuallyAddsCaseToCalendaredTrialSession } from './journey/petitionsClerkManuallyAddsCaseToCalendaredTrialSession';
-import { petitionsClerkSubmitsCaseToIrs } from './journey/petitionsClerkSubmitsCaseToIrs';
+import { petitionsClerkManuallyAddsCaseToCalendaredTrialSessionOperation } from './journey/petitionsClerkManuallyAddsCaseToCalendaredTrialSession';
+import { petitionsClerkSubmitsCaseToIrsOperation } from './journey/petitionsClerkSubmitsCaseToIrs';
+import { applicationContextForClient as applicationContext } from '@web-client/test/createClientTestApplicationContext';
+import { createTrialSession } from '@web-api/persistence/postgres/trialSessions/createTrialSession';
+import { deleteTrialSession } from '@web-api/persistence/postgres/trialSessions/deleteTrialSession';
+import { getTrialSessionById } from '@web-api/persistence/postgres/trialSessions/getTrialSessionById';
 
 describe('Trial session migration journey', () => {
   const cerebralTest = setupTest();
 
   const trialLocation = 'Memphis, Tennessee';
-
-  let caseDetail;
+  let testTrialSessionId: string | undefined;
+  let testDocketNumber: string | undefined;
 
   beforeEach(async () => {
     await refreshElasticsearchIndex();
   });
 
-  afterAll(() => {
-    cerebralTest.closeSocket();
+  afterAll(async () => {
+    try {
+      if (testDocketNumber && testTrialSessionId) {
+        await loginAsOperation(cerebralTest, 'docketclerk@example.com');
+        await cerebralTest.runSequence('gotoCaseDetailSequence', {
+          docketNumber: testDocketNumber,
+        });
+
+        if (
+          cerebralTest.getState('caseDetail.trialSessionId') ===
+          testTrialSessionId
+        ) {
+          await cerebralTest.runSequence(
+            'openRemoveFromTrialSessionModalSequence',
+          );
+          await cerebralTest.runSequence('updateModalValueSequence', {
+            key: 'disposition',
+            value: 'Test cleanup',
+          });
+          await cerebralTest.runSequence('removeCaseFromTrialSequence');
+        }
+      }
+    } finally {
+      cerebralTest.closeSocket();
+      if (testTrialSessionId) {
+        await deleteTrialSession({ trialSessionId: testTrialSessionId });
+      }
+    }
   });
 
-  it('should use migrated trial session from seed data', () => {
-    // from web-api/storage/fixtures/seed/integration-test-data/migrated-trial-session.json
-    cerebralTest.trialSessionId = '959c4338-0fac-42eb-b0eb-d53b8d0195fb';
-  });
+  it('calendars a test-owned case in the migrated trial session', async () => {
+    const migratedTrialSessionId = '959c4338-0fac-42eb-b0eb-d53b8d0195fb';
+    const migratedTrialSession = await getTrialSessionById({
+      trialSessionId: migratedTrialSessionId,
+    });
 
-  it('should create a new case and calendar it', async () => {
-    caseDetail = await uploadPetition(cerebralTest, {
+    if (!migratedTrialSession) {
+      throw new Error('Migrated trial session fixture was not found');
+    }
+
+    expect(migratedTrialSession.trialLocation).toEqual(trialLocation);
+    const createdTrialSessionId = applicationContext.getUniqueId();
+    testTrialSessionId = createdTrialSessionId;
+    await createTrialSession({
+      trialSession: {
+        ...migratedTrialSession,
+        caseOrder: [],
+        paperServicePdfs: [],
+        trialSessionId: createdTrialSessionId,
+      },
+    });
+    cerebralTest.trialSessionId = createdTrialSessionId;
+
+    await loginAsOperation(cerebralTest, 'petitioner@example.com');
+    const caseDetail = await uploadPetition(cerebralTest, {
       contactSecondary: {
         address1: '734 Cowley Parkway',
         city: 'Amazing',
@@ -44,30 +92,35 @@ describe('Trial session migration journey', () => {
         state: 'AZ',
       },
       partyType: PARTY_TYPES.petitionerSpouse,
-      preferredTrialCity: 'Memphis, Tennessee',
+      preferredTrialCity: trialLocation,
     });
     expect(caseDetail.docketNumber).toBeDefined();
+    testDocketNumber = caseDetail.docketNumber;
     cerebralTest.docketNumber = caseDetail.docketNumber;
-    cerebralTest.createdCases = [cerebralTest.docketNumber];
-  });
 
-  loginAs(cerebralTest, 'petitionsclerk@example.com');
-  petitionsClerkSubmitsCaseToIrs(cerebralTest);
+    await loginAsOperation(cerebralTest, 'petitionsclerk@example.com');
+    await petitionsClerkSubmitsCaseToIrsOperation(cerebralTest);
 
-  loginAs(cerebralTest, 'docketclerk@example.com');
-  docketClerkSetsCaseReadyForTrial(cerebralTest);
+    await loginAsOperation(cerebralTest, 'docketclerk@example.com');
+    await docketClerkSetsCaseReadyForTrialOperation(cerebralTest);
 
-  loginAs(cerebralTest, 'petitionsclerk@example.com');
-  petitionsClerkManuallyAddsCaseToCalendaredTrialSession(cerebralTest, 0);
+    await loginAsOperation(cerebralTest, 'petitionsclerk@example.com');
+    await petitionsClerkManuallyAddsCaseToCalendaredTrialSessionOperation(
+      cerebralTest,
+      caseDetail.docketNumber,
+      cerebralTest.trialSessionId,
+    );
 
-  it('Docketclerk views migrated, calendared case with migrated trial session', async () => {
+    await loginAsOperation(cerebralTest, 'docketclerk@example.com');
     await cerebralTest.runSequence('gotoCaseDetailSequence', {
       docketNumber: caseDetail.docketNumber,
     });
-    caseDetail = cerebralTest.getState('caseDetail');
-    expect(cerebralTest.getState('caseDetail.trialSessionId')).toBeDefined();
+
+    expect(cerebralTest.getState('caseDetail.trialSessionId')).toEqual(
+      createdTrialSessionId,
+    );
     expect(cerebralTest.getState('caseDetail.trialLocation')).toEqual(
       trialLocation,
     );
-  });
+  }, 600000);
 });
