@@ -90,29 +90,22 @@ echo "Provisional baseline commit: $(git -C "$STAGING_DIR" rev-parse HEAD)"
 echo "Candidate commit: $(git rev-parse HEAD)"
 echo 'WARNING: staging images are rebuilt locally, not downloaded deployed artifacts.'
 
-# 1. Build staging baselines. Each image is tagged separately from candidates.
-echo 'Building CI staging baseline...'
-docker build --platform linux/amd64 --no-cache \
-  -t ef-cms-us-east-1:staging-baseline \
-  -f "$STAGING_DIR/Dockerfile" "$STAGING_DIR"
 
-echo 'Building Puppeteer staging baseline...'
-docker build --platform linux/amd64 --no-cache \
-  -t dawson-puppeteer:staging-baseline \
-  -f "$STAGING_DIR/web-api/runtimes/puppeteer/Dockerfile" \
-  "$STAGING_DIR/web-api/runtimes/puppeteer"
+# 1. Build staging baselines using the shared Docker build script.
+echo 'Building all staging baseline images...'
 
-echo 'Building Batch staging baseline...'
-docker build --platform linux/amd64 --no-cache \
-  --build-arg "AWS_REGION=${AWS_REGION:-us-east-1}" \
-  --build-arg "WEBSOCKET_API_GATEWAY_ID=${WEBSOCKET_API_GATEWAY_ID:-}" \
-  -t docket-entry-zipper:staging-baseline \
-  -f "$STAGING_DIR/web-api/terraform/modules/batch/docker-image/Dockerfile" \
-  "$STAGING_DIR/web-api/terraform/modules/batch/docker-image"
+bash "$SCRIPT_DIR/build-docker-image.sh" \
+  --image all \
+  --context "$STAGING_DIR" \
+  --tag staging-baseline
 
-# 2. Reuse existing local build script for all three candidates.
+# 2. Build candidate images using the same build script.
 echo 'Building all candidate images...'
-bash "$SCRIPT_DIR/build-docker-image.sh" --image all
+
+bash "$SCRIPT_DIR/build-docker-image.sh" \
+  --image all \
+  --context "$REPO_ROOT" \
+  --tag local
 
 # 3. Compare all pairs and collect their JSON counts.
 mkdir -p "$REPORT_DIR"
