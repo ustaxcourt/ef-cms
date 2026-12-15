@@ -4,15 +4,16 @@ import { CaseIcons } from '@web-client/ustc-ui/Icon/CaseIcons';
 import { CaseLink } from '../../ustc-ui/CaseLink/CaseLink';
 import { PreformattedText } from '@web-client/ustc-ui/PreformatedText/PreformattedText';
 import { connect } from '@web-client/presenter/shared.cerebral';
-import { state } from '@web-client/presenter/app.cerebral';
+import { sequences, state } from '@web-client/presenter/app.cerebral';
 import React from 'react';
 import classNames from 'classnames';
 
 export const OpenCases = connect(
   {
     openCases: state.formattedTrialSessionDetails.openCases,
+    openCleanModalSequence: sequences.openCleanModalSequence,
   },
-  function OpenCases({ openCases }) {
+  function OpenCases({ openCases, openCleanModalSequence }) {
     return (
       <React.Fragment>
         <div className="text-right">
@@ -45,7 +46,14 @@ export const OpenCases = connect(
               <tbody key={item.docketNumber}>
                 <tr className="eligible-cases-row">
                   <td>
-                    <CaseIcons formattedCase={item} />
+                    <CaseIcons
+                      formattedCase={item}
+                      onStjEligibleIconClick={() =>
+                        openCleanModalSequence({
+                          showModal: 'StjEligibleModal',
+                        })
+                      }
+                    />
                   </td>
                   <td>
                     <span
