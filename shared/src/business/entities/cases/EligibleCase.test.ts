@@ -37,9 +37,27 @@ describe('EligibleCase', () => {
     expect(eligibleCase.isStjEligible).toBe(true);
   });
 
-  it('should set isStjEligible to false when it is not on the raw case', () => {
-    const eligibleCase = new EligibleCase(MOCK_CASE_WITH_SECONDARY_OTHERS);
+  it('should retain isStjEligible false when explicitly set on the raw case', () => {
+    const eligibleCase = new EligibleCase({
+      ...MOCK_CASE_WITH_SECONDARY_OTHERS,
+      isStjEligible: false,
+    });
 
     expect(eligibleCase.isStjEligible).toBe(false);
+  });
+
+  it('should compute isStjEligible when isStjEligible is undefined on the raw case', () => {
+    const eligibleCase = new EligibleCase(MOCK_CASE_WITH_SECONDARY_OTHERS);
+
+    expect(eligibleCase.isStjEligible).toBe(true);
+  });
+
+  it('should compute isStjEligible when isStjEligible is null on the raw case', () => {
+    const eligibleCase = new EligibleCase({
+      ...MOCK_CASE_WITH_SECONDARY_OTHERS,
+      isStjEligible: null,
+    });
+
+    expect(eligibleCase.isStjEligible).toBe(true);
   });
 });
