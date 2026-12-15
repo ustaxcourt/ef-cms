@@ -43,7 +43,7 @@ export class EligibleCase extends JoiValidationEntity {
     this.qcCompleteForTrial = rawProps.qcCompleteForTrial || {};
     this.isSealed = isSealedCase(rawProps);
     this.isAgedCase = !!rawProps.isAgedCase;
-    this.isStjEligible = !!rawProps.isStjEligible;
+    this.isStjEligible = rawProps.isStjEligible ?? Case.isStjEligible(rawProps);
     this.inConsolidatedGroup = !!rawProps.leadDocketNumber;
     this.remoteTrialGranted = !!rawProps.remoteTrialGranted;
 
