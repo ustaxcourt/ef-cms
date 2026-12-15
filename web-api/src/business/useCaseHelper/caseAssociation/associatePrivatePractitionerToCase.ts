@@ -7,6 +7,7 @@ import { getCaseByDocketNumber } from '@web-api/persistence/postgres/cases/getCa
 import { getDawsonLogger } from '@web-api/utilities/logger/getDawsonLogger';
 import { updateCaseAndAssociations } from '@web-api/business/useCaseHelper/caseAssociation/updateCaseAndAssociations';
 import { verifyCaseForUser } from '@web-api/persistence/postgres/cases/userOnCase/verifyCaseForUser';
+import { UnauthorizedError } from '@web-api/errors/errors';
 
 export const associatePrivatePractitionerToCase = async ({
   authorizedUser,
@@ -21,14 +22,22 @@ export const associatePrivatePractitionerToCase = async ({
   user: RawPractitioner;
   representing: string[];
 }): Promise<void> => {
+  const caseToUpdate = await getCaseByDocketNumber({
+    docketNumber,
+  });
+
+  const petitionerIds = caseToUpdate.petitioners.map(p => p.contactId);
+  if (!representing.every(id => petitionerIds.includes(id))) {
+    throw new UnauthorizedError(
+      'Private Practitioner must be associated with a petitioner on the case',
+    );
+  }
+
   const isAssociated = await verifyCaseForUser({
     docketNumber,
     userId: user.userId,
   });
 
-  const caseToUpdate = await getCaseByDocketNumber({
-    docketNumber,
-  });
   const caseEntity = new Case(caseToUpdate, {
     authorizedUser,
   });
