@@ -130,4 +130,31 @@ describe('getPublicTrialSessionDetailsInteractor', () => {
       user: undefined,
     });
   });
+
+  it('should omit isStjEligible from calendared cases when persistence returns it', async () => {
+    jest.restoreAllMocks();
+
+    getCalendaredCasesForTrialSession.mockResolvedValueOnce([
+      {
+        ...MOCK_CASE,
+        docketEntries: [MOCK_DOCUMENTS[0]],
+        addedToSessionAt: '2018-03-01T21:40:46.415Z',
+        isHearing: false,
+        isManuallyAdded: false,
+        removedFromTrial: false,
+        isStjEligible: true,
+      },
+    ]);
+
+    const result = await getPublicTrialSessionDetailsInteractor({
+      trialSessionId: '6805d1ab-18d0-43ec-bafb-654e83405416',
+    });
+
+    expect(result.calendaredCases).toHaveLength(1);
+    expect(result.calendaredCases[0]).not.toHaveProperty('isStjEligible');
+    expect(result.calendaredCases[0]).toMatchObject({
+      docketNumber: MOCK_CASE.docketNumber,
+      entityName: 'PublicCaseDTO',
+    });
+  });
 });
