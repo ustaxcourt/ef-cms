@@ -71,10 +71,14 @@ describe('user opens a minute sheet', () => {
   });
 
   it('should add exhibit under the exhibit button clicked', () => {
-    // remove all exhibits that currently exist
-    cy.get('[data-testid^="remove-exhibit-button-"]').each($el => {
-      cy.wrap($el).click();
+    const removeExhibitButtonSelector =
+      '[data-testid^="remove-exhibit-button-"]';
+    cy.get(removeExhibitButtonSelector).then($removeButtons => {
+      for (let index = 0; index < $removeButtons.length; index += 1) {
+        cy.get(removeExhibitButtonSelector).first().click();
+      }
     });
+    cy.get(removeExhibitButtonSelector).should('not.exist');
 
     cy.get('[data-testid="add-exhibit-button-empty"]').click();
 

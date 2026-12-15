@@ -221,9 +221,9 @@ describe('Advanced Search', () => {
         'court-issued-document-type-search',
         'Summary Opinion',
       );
-      cy.get('body')
-        .find('[data-testid="judge-select"]')
-        .then($el => $el.length && cy.wrap($el.first()).select('Ashford'));
+      cy.get('[data-testid="judge-select"]')
+        .should('be.visible')
+        .select('Ashford');
       cy.get('[data-testid="serve-to-parties-btn"]').click();
       cy.get('[data-testid="modal-button-confirm"]').click();
       cy.get('[data-testid="print-paper-service-done-button"]').click();
