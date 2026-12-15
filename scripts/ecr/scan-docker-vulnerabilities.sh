@@ -37,17 +37,55 @@ done
   echo 'Missing build or comparison script in scripts/ecr/' >&2; exit 1;
 }
 
+CREATED_WORKTREE=false
+
+cleanup() {
+  if [[ "$CREATED_WORKTREE" == true ]]; then
+    echo "Removing temporary staging worktree..."
+
+    if ! git worktree remove "$STAGING_DIR"; then
+      echo "WARNING: Could not remove staging worktree: $STAGING_DIR" >&2
+    fi
+  fi
+}
+
+trap cleanup EXIT
+
 # Never silently compare against an arbitrary or stale staging checkout.
 if [[ ! -d "$STAGING_DIR" ]]; then
   echo "Creating staging worktree at $STAGING_DIR"
   git fetch origin staging
   git worktree add --detach "$STAGING_DIR" origin/staging
+  CREATED_WORKTREE=true
 else
-  [[ -f "$STAGING_DIR/Dockerfile" ]] || { echo "Invalid staging checkout: $STAGING_DIR" >&2; exit 1; }
+  [[ -f "$STAGING_DIR/Dockerfile" ]] || {
+    echo "Invalid staging checkout: $STAGING_DIR" >&2
+    exit 1
+  }
+
   echo "Using existing staging checkout: $STAGING_DIR"
   echo 'Confirm it matches the intended staging commit before relying on results.'
 fi
 STAGING_DIR="$(cd "$STAGING_DIR" && pwd)"
+if [[ -n "$(git -C "$STAGING_DIR" status --porcelain)" ]]; then
+  echo "ERROR: Staging worktree contains uncommitted changes." >&2
+  echo "Please clean the worktree before scanning." >&2
+  exit 1
+fi
+if [[ "$CREATED_WORKTREE" == false ]]; then
+  git fetch origin staging
+
+  STAGING_COMMIT="$(git -C "$STAGING_DIR" rev-parse HEAD)"
+  LATEST_STAGING_COMMIT="$(git rev-parse origin/staging)"
+
+  if [[ "$STAGING_COMMIT" != "$LATEST_STAGING_COMMIT" ]]; then
+    echo "ERROR: Existing staging worktree is outdated." >&2
+    echo "Worktree commit: $STAGING_COMMIT" >&2
+    echo "Latest staging:  $LATEST_STAGING_COMMIT" >&2
+    echo "Please update the worktree before scanning." >&2
+    exit 1
+  fi
+fi
 echo "Provisional baseline commit: $(git -C "$STAGING_DIR" rev-parse HEAD)"
 echo "Candidate commit: $(git rev-parse HEAD)"
 echo 'WARNING: staging images are rebuilt locally, not downloaded deployed artifacts.'
@@ -97,7 +135,9 @@ compare_one() {
       return
     fi
     IFS="$(printf '\t')" read -r introduced resolved remaining <<< "$counts"
-    (( introduced > 0 )) && NEW_FINDINGS=1
+    if (( introduced > 0 )); then
+      NEW_FINDINGS=1
+    fi
     printf '%s\t%s\t%s\t%s\tOK\n' "$name" "$introduced" "$resolved" "$remaining" >> "$SUMMARY"
   else
     printf '%s\t-\t-\t-\tERROR\n' "$name" >> "$SUMMARY"
