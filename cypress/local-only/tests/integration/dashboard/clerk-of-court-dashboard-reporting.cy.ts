@@ -16,7 +16,7 @@ import {
 } from 'cypress/helpers/authentication/login-as-helpers';
 import { logout } from '../../../../helpers/authentication/logout';
 
-/** A due date in the current or next week, so the dashboard lists the session. */
+// A due date in the current or next week, so the dashboard lists the session
 const getDueDateInDashboardRange = (): string => {
   const today = createISODateString();
   const todayDateTime = prepareDateFromString(today);
