@@ -11,13 +11,7 @@ export const InactiveCases = connect(
     inactiveCases: state.formattedTrialSessionDetails.inactiveCases,
     openCleanModalSequence: sequences.openCleanModalSequence,
   },
-  function InactiveCases({
-    inactiveCases,
-    openCleanModalSequence,
-  }: {
-    inactiveCases: any[];
-    openCleanModalSequence: (args: { showModal: string }) => void;
-  }): React.ReactElement {
+  function InactiveCases({ inactiveCases, openCleanModalSequence }) {
     return (
       <React.Fragment>
         <div className="text-right">
