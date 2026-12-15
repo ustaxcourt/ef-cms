@@ -22,6 +22,7 @@ export class CalendaredCase extends JoiValidationEntity {
   public privatePractitioners?: PrivatePractitioner[];
   public status: CaseStatus;
   public isSealed: boolean;
+  public isStjEligible: boolean;
 
   constructor(rawProps) {
     super('CalendaredCase');
@@ -36,6 +37,7 @@ export class CalendaredCase extends JoiValidationEntity {
     });
     this.status = rawProps.status;
     this.isSealed = isSealedCase(rawProps);
+    this.isStjEligible = !!rawProps.isStjEligible;
 
     // instead of sending EVERY docket entry over, the front end only cares about the filingPartiesCode on PMT documents not stricken
     this.PMTServedPartiesCode = setPretrialMemorandumFiler({

@@ -345,6 +345,30 @@ button {
   }
 }
 
+.stj-eligible-modal {
+  .modal-dialog {
+    padding-top: 1.5625rem;
+  }
+
+  .modal-header__title {
+    margin-bottom: 0;
+    font-size: 1rem;
+    line-height: 1.25rem;
+  }
+
+  .margin-top-5 {
+    margin-top: 1.6875rem;
+  }
+
+  .usa-button {
+    width: 100%;
+    padding: 0.3438rem 1.25rem;
+    border-radius: 0.5rem;
+    font-size: 1rem;
+    line-height: 1.25rem;
+  }
+}
+
 #confirm-modal-delete-btn {
   svg {
     margin-right: 5px;
