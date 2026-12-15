@@ -117,6 +117,7 @@ NEW_FINDINGS=0
 compare_one() {
   local name="$1" baseline="$2" candidate="$3" dir="$REPORT_DIR/$1"
   mkdir -p "$dir"
+  rm -f "$dir/comparison.json"
   echo "Comparing $name..."
   if bash "$SCRIPT_DIR/compare-docker-vulnerabilities.sh" \
       --baseline "$baseline" --candidate "$candidate" --output-dir "$dir" \
@@ -145,12 +146,41 @@ compare_one batch docket-entry-zipper:staging-baseline docket-entry-zipper:local
 # 4. Show one combined summary. Findings remain informational.
 echo
 echo 'DAW-29 Docker Vulnerability Summary (provisional staging rebuild)'
+
 if command -v column >/dev/null; then
   column -s "$(printf '\t')" -t "$SUMMARY" || cat "$SUMMARY"
 else
   cat "$SUMMARY"
 fi
+
+echo
+echo 'INTRODUCED vulnerabilities by image'
+
+for name in ci puppeteer batch; do
+  report="$REPORT_DIR/$name/comparison.json"
+
+  echo
+  echo "[$name]"
+
+  if [[ ! -f "$report" ]] ||
+    ! jq -e '.introduced | type == "array"' "$report" >/dev/null 2>&1; then
+    echo "  Comparison unavailable. See $REPORT_DIR/$name/run.log"
+    continue
+  fi
+
+  jq -r '
+    if (.introduced | length) == 0 then
+      "  No introduced vulnerabilities."
+    else
+      .introduced[] |
+      "  \(.severity) \(.id) \(.package) \(.installed) [\(.target)]"
+    end
+  ' "$report"
+done
+
+echo
 echo "Detailed reports: $REPORT_DIR"
+
 if (( FAILED )); then
   echo 'RESULT: INCOMPLETE - one or more comparisons failed.' >&2
   exit 1
@@ -159,4 +189,5 @@ elif (( NEW_FINDINGS )); then
 else
   echo 'RESULT: No new vulnerabilities detected against reconstructed staging baselines.'
 fi
+
 echo 'NOTE: This does not verify the exact images deployed to staging.'
