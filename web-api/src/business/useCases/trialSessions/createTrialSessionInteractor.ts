@@ -9,7 +9,10 @@ import {
 import { ServerApplicationContext } from '@web-api/applicationContext';
 import { InvalidRequest, UnauthorizedError } from '@web-api/errors/errors';
 import { UnknownAuthUser } from '@shared/business/entities/authUser/AuthUser';
-import { ALLOWLIST_FEATURE_FLAGS } from '@shared/business/entities/EntityConstants';
+import {
+  ALLOWLIST_FEATURE_FLAGS,
+  ROLES,
+} from '@shared/business/entities/EntityConstants';
 import { getFeatureFlagValue } from '@web-api/persistence/postgres/featureFlag/getFeatureFlagValue';
 import { withTransaction } from '@web-api/persistence/postgres/utils/transactions';
 
@@ -23,6 +26,15 @@ export const createTrialSessionInteractor = async (
   }
 
   const trialSessionToAdd = new TrialSession(trialSession);
+
+  if (
+    trialSessionToAdd.isReporting() &&
+    authorizedUser.role === ROLES.docketClerk
+  ) {
+    throw new UnauthorizedError(
+      'Docket clerks cannot create Reporting sessions.',
+    );
+  }
 
   if (trialSessionToAdd.isReporting() && trialSessionToAdd.isCalendared) {
     throw new InvalidRequest(

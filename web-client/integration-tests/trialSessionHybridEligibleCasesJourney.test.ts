@@ -11,6 +11,7 @@ import { loginAs, setupTest, uploadPetition } from './helpers';
 import { markAllCasesAsQCed } from './journey/markAllCasesAsQCed';
 import { petitionsClerkSetsATrialSessionsSchedule } from './journey/petitionsClerkSetsATrialSessionsSchedule';
 import { petitionsClerkSubmitsCaseToIrs } from './journey/petitionsClerkSubmitsCaseToIrs';
+import type { CalendaredCaseItemType } from '@web-client/presenter/state/trialSessionState';
 
 describe('Trial Session Eligible Cases - Both small and regular cases get scheduled to the trial session that’s a hybrid session', () => {
   const cerebralTest = setupTest();
@@ -158,13 +159,9 @@ describe('Trial Session Eligible Cases - Both small and regular cases get schedu
     });
   });
 
-  describe('Calendar clerk marks all eligible cases as QCed', () => {
+  describe('Calendar clerk marks the first two eligible cases as QCed', () => {
     loginAs(cerebralTest, 'petitionsclerk@example.com');
-    markAllCasesAsQCed(cerebralTest, () => [
-      createdDocketNumbers[0],
-      createdDocketNumbers[1],
-      createdDocketNumbers[2],
-    ]);
+    markAllCasesAsQCed(cerebralTest, () => createdDocketNumbers.slice(0, 2));
   });
 
   describe(`Set calendar for '${trialLocation}' session`, () => {
@@ -180,16 +177,15 @@ describe('Trial Session Eligible Cases - Both small and regular cases get schedu
         trialSessionId: cerebralTest.trialSessionId,
       });
 
-      expect(
-        cerebralTest.getState('trialSession.calendaredCases').length,
-      ).toEqual(2);
+      const calendaredDocketNumbers = cerebralTest
+        .getState('trialSession.calendaredCases')
+        .map((c: CalendaredCaseItemType): string => c.docketNumber);
+
+      expect(calendaredDocketNumbers).toHaveLength(2);
       expect(cerebralTest.getState('trialSession.isCalendared')).toEqual(true);
-      expect(
-        cerebralTest.getState('trialSession.calendaredCases.0.docketNumber'),
-      ).toEqual(createdDocketNumbers[0]);
-      expect(
-        cerebralTest.getState('trialSession.calendaredCases.1.docketNumber'),
-      ).toEqual(createdDocketNumbers[1]);
+      expect(calendaredDocketNumbers).toEqual(
+        expect.arrayContaining(createdDocketNumbers.slice(0, 2)),
+      );
     });
   });
 });

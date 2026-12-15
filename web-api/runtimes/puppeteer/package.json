@@ -20,7 +20,8 @@
     "Layers"
   ],
   "overrides": {
-    "immutable": "5.1.9"
+    "immutable": "5.1.9",
+    "zod": "4.6.7"
   },
   "allowScripts": {
     "@parcel/watcher": false
