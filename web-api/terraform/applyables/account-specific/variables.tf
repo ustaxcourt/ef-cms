@@ -56,6 +56,11 @@ variable "lower_env_restore_roles" {
   type = set(string)
 }
 
+variable "deployment_environment" {
+  description = "The canonical GitHub Environment name for the DAWSON environment in this AWS account."
+  type        = string
+}
+
 variable "number_of_days_to_keep_info_logs" {
   type = number
 }

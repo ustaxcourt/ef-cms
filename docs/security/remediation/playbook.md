@@ -166,8 +166,8 @@ Never deployed, and holds no deploy credentials.
 
 - **`efcms-local`** (`Dockerfile-local`, `FROM ef-cms-us-east-1`). Not scanned.
 - **The Puppeteer `Dockerfile`** (`FROM node:24.21.0-slim`). It is used only by `build-local.sh`,
-  which `web-api/terraform/bin/deploy-app-color.sh` runs only when `CIRCLE_BRANCH` is empty, that
-  is, for deploys from a developer machine. The deployed layer is built by `build.sh` instead.
+  which `web-api/terraform/bin/deploy-app-color.sh` runs only when `CI` is empty, that is, for
+  deploys from a developer machine. The deployed layer is built by `build.sh` instead.
 - **devDependencies** of the root project, and Cypress.
 - **ZAP findings that only exist locally**, such as the local stack accepting unsigned JWTs
   (see [DAST Scanning](../dast-scanning.md)).

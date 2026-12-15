@@ -28,10 +28,14 @@ git checkout "$SOURCE"
 git pull
 
 if [[ -n "$2" ]] && [[ "$2" == "--trigger" ]]; then
-  [[ -z "$CIRCLE_PROJECT_SLUG" ]] && echo "You must have CIRCLE_PROJECT_SLUG set in your environment to trigger a deployment" && exit 1
-  [[ -z "$CIRCLE_PERSONAL_TOKEN" ]] && echo "You must have CIRCLE_PERSONAL_TOKEN set in your environment to trigger a deployment" && exit 1
-  curl --request POST --url "https://circleci.com/api/v2/project/${CIRCLE_PROJECT_SLUG}/pipeline" \
-    --header "Circle-Token: ${CIRCLE_PERSONAL_TOKEN}" \
-    --header "content-type: application/json" \
-    --data "{\"branch\":\"${TARGET}\"}"
+    case "$TARGET" in
+      develop|experimental[1-9]|irs|migration|staging|test)
+        ;;
+      *)
+        echo "Branch ${TARGET} is not a supported lower deployment target"
+        exit 1
+        ;;
+    esac
+
+    gh workflow run build-and-deploy.yml --repo ustaxcourt/ef-cms --ref "$TARGET"
 fi

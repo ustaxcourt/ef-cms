@@ -185,7 +185,7 @@ jobs:
               exit 0
             fi
             if [ "${CIRCLE_BRANCH}" != "test" ]; then
-              npx ts-node --transpile-only ./scripts/circleci/judge/bulkImportJudgeUsers.ts | tee bulk-import-log.txt
+              npx ts-node --transpile-only ./scripts/judge/bulkImportJudgeUsers.ts | tee bulk-import-log.txt
             fi
       - run:
           name: 'Deploy - Web Client - S3'
@@ -756,9 +756,6 @@ jobs:
           name: Setup Env
           command: |
             ./scripts/env/env-for-circle.sh
-            VCS=<< pipeline.project.type >>
-            CIRCLE_PROJECT_SLUG="${VCS}/${CIRCLE_PROJECT_USERNAME}/${CIRCLE_PROJECT_REPONAME}"
-            echo "export CIRCLE_PROJECT_SLUG=${CIRCLE_PROJECT_SLUG}" >> $BASH_ENV
       - run:
           name: Cleanup Deploy Table
           command: |
@@ -770,11 +767,11 @@ jobs:
       - run:
           name: Kick off a deployment
           command: |
-            CIRCLE_PIPELINE_ID=$(curl --request POST \
-              --url "https://circleci.com/api/v2/project/${CIRCLE_PROJECT_SLUG}/pipeline" \
-              --header "Circle-Token: ${CIRCLE_MACHINE_USER_TOKEN}" \
-              --header "content-type: application/json" \
-              --data "{\"branch\":\"${CIRCLE_BRANCH}\"}" | jq -r '.id')
+            if [[ -z "$GITHUB_ACTIONS_DEPLOY_TOKEN" ]]; then
+              echo "Error: no GitHub Actions deploy token was provided"
+              exit 1
+            fi
+            ./scripts/github-actions/dispatch-deployment-workflow.ts "$CIRCLE_BRANCH"
 
   sync-s3-buckets-with-timeout:
     docker:

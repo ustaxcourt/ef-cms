@@ -50,6 +50,15 @@ resource "aws_iam_role_policy" "switch_colors_lambda_policy" {
                 "*"
             ],
             "Effect": "Allow"
+        },
+        {
+            "Effect": "Allow",
+            "Action": [
+                "secretsmanager:GetSecretValue"
+            ],
+            "Resource": [
+                "arn:aws:secretsmanager:${var.aws_region}:${data.aws_caller_identity.current.account_id}:secret:${var.github_deployment_review_secret_id}-*"
+            ]
         }
     ]
 }
@@ -63,11 +72,13 @@ module "switch_colors_status_lambda" {
   lambda_name    = "switch_colors_status_lambda_${var.environment}"
   role           = aws_iam_role.switch_colors_lambda_role.arn
   environment = {
-    STAGE                     = var.environment
-    NODE_ENV                  = "production"
-    ACCOUNT_ID                = data.aws_caller_identity.current.account_id
-    CIRCLE_MACHINE_USER_TOKEN = var.circle_machine_user_token
-    CIRCLE_WORKFLOW_ID        = var.circle_workflow_id
+    STAGE                              = var.environment
+    NODE_ENV                           = "production"
+    ACCOUNT_ID                         = data.aws_caller_identity.current.account_id
+    GITHUB_DEPLOYMENT_REVIEW_SECRET_ID = var.github_deployment_review_secret_id
+    GITHUB_ENVIRONMENT                 = var.github_environment
+    GITHUB_REPOSITORY                  = var.github_repository
+    GITHUB_WORKFLOW_FILE               = var.github_workflow_file
   }
   timeout = "900"
 }
