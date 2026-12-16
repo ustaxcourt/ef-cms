@@ -125,7 +125,7 @@ Code and packages that run in a deployed DAWSON environment.
   through CloudFront (`web-api/terraform/modules/ui/frontend.tf` and `frontend-public.tf`). Client
   libraries such as `react` and `quill` run in every user's browser, so they are production
   runtime even though no server runs them.
-- **The Puppeteer Lambda layer.** CircleCI builds it by running
+- **The Puppeteer Lambda layer.** CI/CD builds it by running
   `web-api/runtimes/puppeteer/build.sh`, which runs `npm ci --production` and zips the result.
   Its contents are the production dependencies in `web-api/runtimes/puppeteer/package.json`
   (`@sparticuz/chromium`, `pug`, `puppeteer-core`, `sass`).
@@ -149,14 +149,14 @@ reached from inside AWS, record that as evidence when deciding whether DAWSON is
 
 Anything that runs with access to AWS credentials or repository secrets.
 
-- **`ef-cms-us-east-1`**, the CircleCI image. It is built from the root `Dockerfile`
+- **`ef-cms-us-east-1`**, the CI/CD image. It is built from the root `Dockerfile`
   (`FROM cypress/browsers:...`) and pinned by tag in `.circleci/config.yml`
   (`efcms-docker-image`). It builds, tests and deploys DAWSON; it is not a Lambda base image.
   The container scans build a fresh image from `Dockerfile`, so a scan result can differ from the
   pinned tag CI actually runs. Check the tag before acting on a finding.
-- **`cimg/node:24.21.0`**, the image the `docker-image-zipper` CircleCI job runs on to build and
-  push the batch image with AWS credentials (`.circleci/config.yml`). No scan covers it, so
-  findings in it only come from outside reports. Keep its tag current.
+- **`cimg/node:24.21.0`**, the image the `docker-image-zipper` CI/CD job runs on to build and
+  push the batch image with AWS credentials. No scan covers it, so findings in it only come from
+  outside reports. Keep its tag current.
 - **GitHub Actions workflows** in `.github/workflows` and `.github/actions`.
 - **Secrets** of any kind.
 
@@ -166,8 +166,8 @@ Never deployed, and holds no deploy credentials.
 
 - **`efcms-local`** (`Dockerfile-local`, `FROM ef-cms-us-east-1`). Not scanned.
 - **The Puppeteer `Dockerfile`** (`FROM node:24.21.0-slim`). It is used only by `build-local.sh`,
-  which `web-api/terraform/bin/deploy-app-color.sh` runs only when `CIRCLE_BRANCH` is empty, that
-  is, for deploys from a developer machine. The deployed layer is built by `build.sh` instead.
+  which `web-api/terraform/bin/deploy-app-color.sh` runs only when `CI` is empty, that is, for
+  deploys from a developer machine. The deployed layer is built by `build.sh` instead.
 - **devDependencies** of the root project, and Cypress.
 - **ZAP findings that only exist locally**, such as the local stack accepting unsigned JWTs
   (see [DAST Scanning](../dast-scanning.md)).
@@ -776,7 +776,7 @@ that used the exposed value.
 | Secret | Where DAWSON keeps it | How to rotate |
 | --- | --- | --- |
 | `USTC_ADMIN_PASS`, `USTC_ZENDESK_PASS`, `DEFAULT_ACCOUNT_PASS` | `[env]_deploy` in AWS Secrets Manager | `CI=true npm run secrets:rotate-environment`, once per environment. Without `CI` set, the script prints all three new passwords. It sets new passwords on the admin and Zendesk Cognito users and saves all three in `[env]_deploy`. It also updates `[env]/ZendeskDawson`, and the password copy in the Vault account when `VAULT_ACCOUNT_ID` is set. In development environments `DEFAULT_ACCOUNT_PASS` is a fixed test value that the script does not change. |
-| CircleCI's AWS access key | IAM user `CircleCI`, and each environment's CircleCI context (`efcms-<branch>`) | `npm run secrets:rotate-circleci`, once per environment with `ENV` set. It deletes the old keys before creating the new one, so CircleCI jobs fail until the context is updated; the script does that last. |
+| `GITHUB_ACTIONS_DISPATCH_SECRET_ID` | `[env]_deploy` in AWS Secrets Manager | `npm run secrets:rotate-github-actions-dispatch`, once per environment.|
 | Any other value in `[env]_deploy`, such as a third-party API credential | `[env]_deploy` in AWS Secrets Manager | Issue a new credential with the provider and revoke the old one, then store it with `update-secret.ts`, as shown below this table. |
 | A GitHub Actions secret | Repository or organization settings | Issue a new value with the provider, revoke the old one, then `gh secret set <NAME>`. Needs a repository admin. |
 | A personal credential, such as a developer's AWS key or token | The developer's account | The owner revokes it in the provider's console straight away. |

@@ -27,7 +27,7 @@ fi
 [ -z "${ES_ENGINE_VERSION}" ] && echo "You must have ES_ENGINE_VERSION set in your environment" && exit 1
 
 echo "Running terraform with the following environment configs:"
-echo "  - CIRCLE_BRANCH=${CIRCLE_BRANCH}"
+echo "  - CI=${CI:-}"
 echo "  - COGNITO_SUFFIX=${COGNITO_SUFFIX}"
 echo "  - EFCMS_DOMAIN=${EFCMS_DOMAIN}"
 echo "  - EMAIL_DMARC_POLICY=${EMAIL_DMARC_POLICY}"

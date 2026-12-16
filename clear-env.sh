@@ -90,4 +90,4 @@ echo "setting up test users"
 # shellcheck disable=SC1091
 ./scripts/user/setup-test-users.ts "${ENV}"
 echo "importing judge users"
-npx ts-node --transpile-only ./scripts/circleci/judge/bulkImportJudgeUsers.ts
+npx ts-node --transpile-only ./scripts/judge/bulkImportJudgeUsers.ts
