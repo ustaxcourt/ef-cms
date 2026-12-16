@@ -15,7 +15,7 @@ current_gid=$(id -g)
 export CURRENT_UID="$current_uid"
 export CURRENT_GID="$current_gid"
 
-DESTINATION_TAG=$(grep 'docker-image:' .circleci/config.yml | awk -F':' '{print $3}')
+DESTINATION_TAG=$(cat .container-version)
 LOCAL_NAME="ef-cms-us-east-1"
 LOCAL_IMAGE_NAME="${LOCAL_NAME}:${DESTINATION_TAG}"
 

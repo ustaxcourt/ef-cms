@@ -99,19 +99,15 @@ const readSourceAccountId = ({
     .split("'")[1];
 };
 
-const readDockerContainerVersion = ({
-  circleCiConfigFile,
+const readContainerVersion = ({
+  containerVersionFile,
 }: {
-  circleCiConfigFile: string;
+  containerVersionFile: string;
 }): string | undefined => {
-  if (!fs.existsSync(circleCiConfigFile)) {
+  if (!fs.existsSync(containerVersionFile)) {
     return;
   }
-  const circleCiConfig = fs.readFileSync(circleCiConfigFile, 'utf8');
-  return circleCiConfig
-    .split('\n')
-    .filter(line => line.includes('efcms-docker-image: &'))[0]
-    .split(':')[2];
+  return fs.readFileSync(containerVersionFile, 'utf8').trim() || undefined;
 };
 
 async function app() {
@@ -134,12 +130,11 @@ async function app() {
     );
   }
 
-  const circleCiConfigFile = `${efCmsRoot}/.circleci/config.yml`;
-  const tag =
-    destinationTag || readDockerContainerVersion({ circleCiConfigFile });
+  const containerVersionFile = `${efCmsRoot}/.container-version`;
+  const tag = destinationTag || readContainerVersion({ containerVersionFile });
   if (!tag) {
     throw new Error(
-      `Unable to determine the docker image version from ${circleCiConfigFile}`,
+      `Unable to determine the docker image version from ${containerVersionFile}`,
     );
   }
 

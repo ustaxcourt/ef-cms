@@ -225,6 +225,31 @@ jobs:
           category: trivy-baseline-batch
 
   # ─────────────────────────────────────────────────────────────────────────────
+  # The images each environment actually runs, read from its ECR.
+  # ─────────────────────────────────────────────────────────────────────────────
+  trivy-deployed:
+    name: Trivy Deployed (${{ matrix.environment }})
+    # TODO: Remove the staging-only gate (refs/heads/staging) once the other environment(s)'s scan role is set up.
+    if: >-
+      github.event_name == 'schedule' ||
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/staging')
+    strategy:
+      fail-fast: false
+      matrix:
+        # TODO: Add "test" or future env to the scheduled list once the repo has a test branch and its scan role.
+        environment: >-
+          ${{ fromJSON(github.event_name == 'schedule' && '["staging"]' ||
+          format('["{0}"]', github.ref_name)) }}
+
+    uses: ./.github/workflows/security-deployed-images.yml
+    permissions:
+      contents: read
+      id-token: write
+      security-events: write
+    with:
+      environment: ${{ matrix.environment }}
+
+  # ─────────────────────────────────────────────────────────────────────────────
   # Aggregate gate. Today every scan is warn-only (exit-code 0), so this only trips
   # on infrastructure failures (build error, action crash). When a scan is flipped
   # to blocking, this is the single check to require in branch protection.
