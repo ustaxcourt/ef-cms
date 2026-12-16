@@ -32,7 +32,38 @@ describe('CaseDeadline', () => {
     expect(errors).toEqual(null);
   });
 
+  it('should keep the trial session that created the deadline', () => {
+    const caseDeadline = new CaseDeadline({
+      associatedJudge: 'Judge Buch',
+      associatedJudgeId: 'dabbad02-18d0-43ec-bafb-654e83405416',
+      deadlineDate: '2019-03-01T21:42:29.073Z',
+      description: 'PTMs Due',
+      docketNumber: DOCKET_NUMBER,
+      trialSessionId: '6805d1ab-18d0-43ec-bafb-654e83405416',
+    });
+
+    expect(caseDeadline.trialSessionId).toEqual(
+      '6805d1ab-18d0-43ec-bafb-654e83405416',
+    );
+    expect(caseDeadline.getFormattedValidationErrors()).toEqual(null);
+  });
+
   describe('validation', () => {
+    it('should be invalid when the trial session ID is not a UUID', () => {
+      const caseDeadline = new CaseDeadline({
+        associatedJudge: 'Judge Buch',
+        associatedJudgeId: 'dabbad02-18d0-43ec-bafb-654e83405416',
+        deadlineDate: '2019-03-01T21:42:29.073Z',
+        description: 'PTMs Due',
+        docketNumber: DOCKET_NUMBER,
+        trialSessionId: 'not-a-uuid',
+      });
+
+      expect(caseDeadline.getFormattedValidationErrors()).toEqual({
+        trialSessionId: expect.any(String),
+      });
+    });
+
     it('should be invalid when required fields that are not defaulted in the constructor are not provided', () => {
       const caseDeadline = new CaseDeadline({});
 

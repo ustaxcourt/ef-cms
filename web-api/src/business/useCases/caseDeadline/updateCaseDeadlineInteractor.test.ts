@@ -54,6 +54,22 @@ describe('updateCaseDeadlineInteractor', () => {
     expect(caseDeadline).toBeDefined();
   });
 
+  it('does not save a trial session ID sent by the user, because only a Reporting calendar links a deadline to its trial session', async () => {
+    await updateCaseDeadlineInteractor(
+      {
+        caseDeadline: new CaseDeadline({
+          ...mockCaseDeadline,
+          trialSessionId: '7a1b2c3d-18d0-43ec-bafb-654e83405416',
+        }),
+      },
+      mockPetitionsClerkUser,
+    );
+
+    expect(
+      upsertCaseDeadlines.mock.calls[0][0][0].trialSessionId,
+    ).toBeUndefined();
+  });
+
   describe('Consolidated Group', () => {
     it('should update all deadlines in a consolidated group', async () => {
       const LEAD_DOCKET_NUMBER = '101-25';

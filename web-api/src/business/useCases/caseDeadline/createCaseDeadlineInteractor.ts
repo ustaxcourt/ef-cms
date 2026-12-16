@@ -37,6 +37,8 @@ export const createCaseDeadline = async (
     ...caseDeadline,
     associatedJudge: currentCaseEntity.associatedJudge,
     associatedJudgeId: currentCaseEntity.associatedJudgeId,
+    // Only a Reporting calendar links a deadline to its trial session, never a user
+    trialSessionId: undefined,
   });
 
   await withTransaction(async () => {

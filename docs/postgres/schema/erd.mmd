@@ -48,6 +48,7 @@ erDiagram
         string caseDeadlineId PK "Unique case deadline identifier"
         string docketNumber FK "Associated case docket number"
         string associatedJudgeId FK "Judge user ID"
+        string trialSessionId FK "Trial session that created the deadline"
     }
 
     dwCaseCorrespondence {
@@ -168,6 +169,7 @@ erDiagram
 
     dwCaseWorksheet }o--|| dwUser : "judge"
     dwCaseDeadline }o--|| dwUser : "associated_judge"
+    dwCaseDeadline }o--o| dwTrialSession : "created_by"
 
     %% User relationships
     dwUser ||--o{ dwUserOnCase : "on"
