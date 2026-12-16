@@ -37,7 +37,7 @@ const caseReceivedAt = calculateISODate({
   units: 'days',
 });
 
-const createPetitioner = ({
+export const createPetitioner = ({
   contactId,
   name,
 }: {
@@ -60,7 +60,7 @@ const createPetitioner = ({
   state: 'TX',
 });
 
-const baseReadyForTrialCase = {
+export const baseReadyForTrialCase = {
   associatedJudge: CHIEF_JUDGE,
   automaticBlocked: false,
   blocked: false,
