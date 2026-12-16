@@ -30,9 +30,22 @@ export const postPaperPetition = () => {
   });
 };
 
-export const fillInCreateCaseFromPaperForm = (testData?: {
-  testPetitionerName: string;
-}) => {
+export const fillInCreateCaseFromPaperForm = (
+  testData?: {
+    testPetitionerName: string;
+  },
+  files: {
+    attachmentToPetitionFile: string;
+    petitionFile: string;
+    requestForPlaceOfTrialFile: string;
+    stinFile: string;
+  } = {
+    attachmentToPetitionFile: 'sample.pdf',
+    petitionFile: 'sample.pdf',
+    requestForPlaceOfTrialFile: 'sample.pdf',
+    stinFile: 'sample.pdf',
+  },
+): void => {
   const petitionerName = `${faker.person.firstName()} ${faker.person.lastName()}`;
   cy.get('#party-type').select('Petitioner');
   cy.get('#name').type(petitionerName);
@@ -92,7 +105,7 @@ export const fillInCreateCaseFromPaperForm = (testData?: {
   // petition
   cy.get('[data-testid="upload-pdf-button"]').click();
   attachFile({
-    filePath: 'sample.pdf',
+    filePath: files.petitionFile,
     selector: 'input#petitionFile-file',
     selectorToAwaitOnSuccess: '[data-testid="remove-pdf"]',
   });
@@ -102,7 +115,7 @@ export const fillInCreateCaseFromPaperForm = (testData?: {
   cy.get('[data-testid="tabButton-stinFile"]').click();
   cy.get('[data-testid="upload-pdf-button"]').click();
   attachFile({
-    filePath: 'sample.pdf',
+    filePath: files.stinFile,
     selector: 'input#stinFile-file',
     selectorToAwaitOnSuccess: '[data-testid="remove-pdf"]',
   });
@@ -112,7 +125,7 @@ export const fillInCreateCaseFromPaperForm = (testData?: {
   cy.get('[data-testid="tabButton-requestForPlaceOfTrialFile"]').click();
   cy.get('[data-testid="upload-pdf-button"]').click();
   attachFile({
-    filePath: 'sample.pdf',
+    filePath: files.requestForPlaceOfTrialFile,
     selector: 'input#requestForPlaceOfTrialFile-file',
     selectorToAwaitOnSuccess: '[data-testid="remove-pdf"]',
   });
@@ -125,12 +138,83 @@ export const fillInCreateCaseFromPaperForm = (testData?: {
   cy.get('[data-testid="tabButton-attachmentToPetitionFile"]').click();
   cy.get('[data-testid="upload-pdf-button"]').click();
   attachFile({
-    filePath: 'sample.pdf',
+    filePath: files.attachmentToPetitionFile,
     selector: 'input#attachmentToPetitionFile-file',
     selectorToAwaitOnSuccess: '[data-testid="remove-pdf"]',
   });
 
   cy.get('[data-testid="remove-pdf"]');
+};
+
+export const replacePaperPetitionPdf = ({
+  filePath,
+  onConfirmModalOpen,
+  tabSelector,
+}: {
+  filePath: string;
+  onConfirmModalOpen?: () => void;
+  tabSelector: string;
+}): void => {
+  cy.get(tabSelector).click();
+  cy.get('[data-testid="remove-pdf"]').should('exist').click();
+  // Petition opens ConfirmReplacePetitionModal (modal-button-confirm).
+  // Every other document opens ConfirmDeletePDFModal (modal-confirm).
+  cy.get(
+    '[data-testid="modal-button-confirm"], [data-testid="modal-confirm"]',
+  ).should('be.visible');
+  if (onConfirmModalOpen) {
+    onConfirmModalOpen();
+  }
+  cy.get(
+    '[data-testid="modal-button-confirm"], [data-testid="modal-confirm"]',
+  ).click();
+  cy.get('[data-testid="remove-pdf"]').should('not.exist');
+  cy.get('[data-testid="upload-pdf-button"]').click();
+  attachFile({
+    filePath,
+    selector: '.document-select-container input[type="file"]',
+    selectorToAwaitOnSuccess: '[data-testid="remove-pdf"]',
+  });
+};
+
+export const removePaperPetitionPdf = ({
+  tabSelector,
+}: {
+  tabSelector: string;
+}): void => {
+  cy.get(tabSelector).click();
+  cy.get('[data-testid="remove-pdf"]').should('exist').click();
+  cy.get('[data-testid="modal-confirm"]').should('be.visible').click();
+  cy.get('[data-testid="remove-pdf"]').should('not.exist');
+};
+
+export const addPaperPetitionPdf = ({
+  filePath,
+  tabSelector,
+}: {
+  filePath: string;
+  tabSelector: string;
+}): void => {
+  cy.get(tabSelector).click();
+  cy.get('[data-testid="remove-pdf"]').should('not.exist');
+  cy.get('[data-testid="upload-pdf-button"]').click();
+  attachFile({
+    filePath,
+    selector: '.document-select-container input[type="file"]',
+    selectorToAwaitOnSuccess: '[data-testid="remove-pdf"]',
+  });
+};
+
+export const expectPaperPetitionPdfToRemainAfterLeavingTab = ({
+  awayTabSelector,
+  tabSelector,
+}: {
+  awayTabSelector: string;
+  tabSelector: string;
+}): void => {
+  cy.get(awayTabSelector).click();
+  cy.get(tabSelector).click();
+  cy.get('[data-testid="remove-pdf"]').should('exist');
 };
 
 export const updateAlreadyCreatedCaseFromPaperForm = (testData?: {
