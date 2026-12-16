@@ -11,6 +11,16 @@ npm run deploy:ci-image:from dev
 ```
 
 </details>
+<details><summary>10574 - GitHub Actions deployment workflow setup</summary>
+
+## Manual Deployment Steps
+
+### Before Deployment
+
+1. Ensure `GHA_DEPLOYMENTS_ENABLED=true` has been set in the branch's CircleCI Context.
+2. Ensure `GHA_DEPLOYMENTS_ENABLED=true` has been set in the branch's GitHub Environment.
+
+</details>
 <details><summary>10444 - Reporting Trial Sessions</summary>
 
 ## Manual Deployment Steps
@@ -43,10 +53,6 @@ tfenv install 1.17.3
 tfenv use 1.17.3
 ```
 
-## Manual Deployment Steps
-
-### Before Deployment
-
 #### Deploy Docker container `4.3.107` from dev
 
 ```bash
@@ -70,10 +76,6 @@ tfswitch 1.17.2
 tfenv install 1.17.2
 tfenv use 1.17.2
 ```
-
-## Manual Deployment Steps
-
-### Before Deployment
 
 #### Deploy Docker container `4.3.106` from dev
 
@@ -110,10 +112,6 @@ A second DOJ practitioner was added to local seed data:
 
 </details>
 <details><summary>Dependency Updates - Week of 2026-11-09</summary>
-
-## Manual Deployment Steps
-
-### Before Deployment
 
 #### Deploy Docker container `4.3.105` from dev
 

@@ -384,6 +384,18 @@ resource "aws_iam_policy" "ci_cd_route53_policy" {
         "route53:UpdateHealthCheck"
       ],
       "Resource": "*"
+    },
+    {
+      "Sid": "EventBridgeScheduler",
+      "Effect": "Allow",
+      "Action": [
+        "scheduler:CreateSchedule",
+        "scheduler:DeleteSchedule",
+        "scheduler:GetSchedule",
+        "scheduler:ListSchedules",
+        "scheduler:UpdateSchedule"
+      ],
+      "Resource": "*"
     }
   ]
 }
@@ -463,6 +475,7 @@ resource "aws_iam_policy" "ci_cd_iam_policy" {
         "arn:aws:iam::${data.aws_caller_identity.current.account_id}:role/stale_cases_email_cron_lambda_role_*",
         "arn:aws:iam::${data.aws_caller_identity.current.account_id}:role/strip_basepath_role_*",
         "arn:aws:iam::${data.aws_caller_identity.current.account_id}:role/switch_colors_cron_lambda_role_*",
+        "arn:aws:iam::${data.aws_caller_identity.current.account_id}:role/switch_colors_scheduler_role_*",
         "arn:aws:iam::${data.aws_caller_identity.current.account_id}:role/wait_for_workflow_lambda_role_*",
         "arn:aws:iam::${data.aws_caller_identity.current.account_id}:role/rds_expired_records_cleanup_lambda_role_*",
         "arn:aws:iam::${data.aws_caller_identity.current.account_id}:user/*"

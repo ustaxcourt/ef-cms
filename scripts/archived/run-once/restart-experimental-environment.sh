@@ -39,7 +39,7 @@ npx ts-node --transpile-only ./web-api/elasticsearch/elasticsearch-alias-setting
 ./scripts/user/setup-test-users.ts
 
 # Setting up Judge users
-npx ts-node --transpile-only ./scripts/circleci/judge/bulkImportJudgeUsers.ts
+npx ts-node --transpile-only ./scripts/judge/bulkImportJudgeUsers.ts
 
 unset CI
 unset SECRETS_LOADED
