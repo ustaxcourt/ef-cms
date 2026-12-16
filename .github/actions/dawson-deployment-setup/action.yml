@@ -1,22 +1,14 @@
 name: DAWSON Deployment Setup
-description: Check out DAWSON, install dependencies, assume the environment AWS role, and load deployment config.
+description: Install dependencies, assume the environment AWS role, and load deployment config.
 
 inputs:
   aws-role-arn:
     description: AWS OIDC role ARN configured for the current GitHub environment.
     required: true
-  fetch-depth:
-    description: Git history depth for checkout.
-    default: '1'
-    required: false
 
 runs:
   using: composite
   steps:
-    - uses: actions/checkout@v7
-      with:
-        fetch-depth: ${{ inputs.fetch-depth }}
-
     - uses: ./.github/actions/dawson-node-bootstrap
 
     - name: Validate deployment environment AWS role

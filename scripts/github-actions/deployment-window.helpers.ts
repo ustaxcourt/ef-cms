@@ -13,7 +13,10 @@ export const getSundayMidnightForWorkflowStart = (
     throw new Error(`Invalid workflow start time: ${workflowStartedAt}`);
   }
 
-  return workflowStart.set({ weekday: 7 }).startOf('day');
+  const sundayMidnight = workflowStart.set({ weekday: 7 }).startOf('day');
+  return sundayMidnight < workflowStart
+    ? sundayMidnight.plus({ weeks: 1 })
+    : sundayMidnight;
 };
 
 export const hasReachedSundayMidnightForWorkflow = ({

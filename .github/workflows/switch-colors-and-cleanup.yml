@@ -33,11 +33,30 @@ jobs:
     environment:
       name: prod
     steps:
+      - uses: actions/checkout@v7
+      - name: Check deployment enablement
+        id: check-deployment-enabled
+        env:
+          DEPLOYMENTS_ENABLED: ${{ vars.GHA_DEPLOYMENTS_ENABLED }}
+        shell: bash
+        run: |
+          enabled=false
+          if [[ "$DEPLOYMENTS_ENABLED" == "true" ]]; then
+            enabled=true
+          fi
+          echo "enabled=$enabled" >> "$GITHUB_OUTPUT"
+          if [[ "$enabled" == "true" ]]; then
+            echo "Production color switching is enabled"
+          else
+            echo "Production color switching is disabled"
+          fi
       - uses: ./.github/actions/dawson-deployment-setup
+        if: ${{ steps.check-deployment-enabled.outputs.enabled == 'true' }}
         with:
           aws-role-arn: ${{ vars.AWS_ROLE_ARN }}
 
       - name: Validate and claim the production deployment candidate
+        if: ${{ steps.check-deployment-enabled.outputs.enabled == 'true' }}
         env:
           DEPLOYMENT_CANDIDATE_PARAMETER_NAME: /DAWSON/prod/github-actions-deployment-candidate
           DEPLOYMENT_RUN_ID: ${{ inputs.deployment_run_id }}
@@ -45,8 +64,10 @@ jobs:
         run: scripts/github-actions/validate-production-switch-candidate.ts
 
       - uses: ./.github/actions/dawson-switch-colors-and-cleanup
+        if: ${{ steps.check-deployment-enabled.outputs.enabled == 'true' }}
 
       - name: Mark the production candidate switched
+        if: ${{ steps.check-deployment-enabled.outputs.enabled == 'true' }}
         env:
           DEPLOYMENT_CANDIDATE_PARAMETER_NAME: /DAWSON/prod/github-actions-deployment-candidate
           DEPLOYMENT_RUN_ID: ${{ inputs.deployment_run_id }}

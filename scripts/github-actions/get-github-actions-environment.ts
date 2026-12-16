@@ -16,10 +16,5 @@ const { environmentCode } = parseArgsAndEnvVars(scriptConfig) as {
   environmentCode: string;
 };
 
-try {
-  const githubEnvironmentName =
-    getGitHubActionsEnvironmentName(environmentCode);
-  process.stdout.write(`${githubEnvironmentName}\n`);
-} catch (error) {
-  // intentionally do nothing; this is sourced so we don't want to exit
-}
+const githubEnvironmentName = getGitHubActionsEnvironmentName(environmentCode);
+process.stdout.write(`${githubEnvironmentName}\n`);

@@ -69,6 +69,7 @@ jobs:
     environment:
       name: ${{ github.ref_name }}
     steps:
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/dawson-deployment-setup
         with:
           aws-role-arn: ${{ vars.AWS_ROLE_ARN }}
@@ -174,6 +175,7 @@ jobs:
     environment:
       name: ${{ github.ref_name }}
     steps:
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/dawson-deployment-setup
         with:
           aws-role-arn: ${{ vars.AWS_ROLE_ARN }}
@@ -190,6 +192,7 @@ jobs:
     environment:
       name: ${{ github.ref_name }}
     steps:
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/dawson-deployment-setup
         with:
           aws-role-arn: ${{ vars.AWS_ROLE_ARN }}
@@ -213,6 +216,7 @@ jobs:
     environment:
       name: ${{ github.ref_name }}
     steps:
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/dawson-deployment-setup
         with:
           aws-role-arn: ${{ vars.AWS_ROLE_ARN }}
@@ -242,10 +246,12 @@ jobs:
       TEST_FILE_TIMINGS_SHARD_FILE: /tmp/test-file-times/build-and-deploy.yml-historical-test-file-times-shard-${{ matrix.ci_node_index }}.json
       CYPRESS_TIMINGS_XML: /tmp/cypress/results/cypress-smoketests-${{ matrix.ci_node_index }}.xml
     steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
       - uses: ./.github/actions/dawson-deployment-setup
         with:
           aws-role-arn: ${{ vars.AWS_ROLE_ARN }}
-          fetch-depth: 0
       - name: Create test and timing directories
         run: mkdir -p /tmp/test-file-times /tmp/cypress/results
       - name: Download historical test times
@@ -300,6 +306,7 @@ jobs:
     environment:
       name: ${{ github.ref_name }}
     steps:
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/dawson-deployment-setup
         with:
           aws-role-arn: ${{ vars.AWS_ROLE_ARN }}
@@ -317,6 +324,7 @@ jobs:
     environment:
       name: ${{ github.ref_name }}
     steps:
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/dawson-deployment-setup
         with:
           aws-role-arn: ${{ vars.AWS_ROLE_ARN }}
@@ -356,6 +364,7 @@ jobs:
     environment:
       name: ${{ github.ref_name }}
     steps:
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/dawson-deployment-setup
         with:
           aws-role-arn: ${{ vars.AWS_ROLE_ARN }}
@@ -378,6 +387,7 @@ jobs:
     environment:
       name: ${{ github.ref_name }}
     steps:
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/dawson-deployment-setup
         with:
           aws-role-arn: ${{ vars.AWS_ROLE_ARN }}
@@ -399,6 +409,7 @@ jobs:
     env:
       TF_VAR_github_actions_dispatch_secret_id: ${{ vars.GITHUB_ACTIONS_DISPATCH_SECRET_ID }}
     steps:
+      - uses: actions/checkout@v7
       - name: Validate the GitHub Actions dispatch secret configuration
         env:
           DISPATCH_SECRET_ID: ${{ vars.GITHUB_ACTIONS_DISPATCH_SECRET_ID }}
@@ -425,6 +436,7 @@ jobs:
     environment:
       name: prod
     steps:
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/dawson-deployment-setup
         with:
           aws-role-arn: ${{ vars.AWS_ROLE_ARN }}
