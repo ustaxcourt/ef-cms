@@ -4,7 +4,7 @@
 
 ### Before Deployment
 
-1. Ensure the CircleCI context for the corresponding branch has been removed.
+1. Ensure `GHA_DEPLOYMENTS_ENABLED=true` has been set in the branch's CircleCI Context.
 2. Ensure `GHA_DEPLOYMENTS_ENABLED=true` has been set in the branch's GitHub Environment.
 
 </details>

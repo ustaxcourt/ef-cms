@@ -4,6 +4,7 @@ import {
 } from '@aws-sdk/client-secrets-manager';
 import { GetParameterCommand, SSMClient } from '@aws-sdk/client-ssm';
 import type { DateTime } from 'luxon';
+import { approvePendingJob } from '../../../../shared/admin-tools/circleci/circleci-helper';
 import { getDawsonLogger } from '@web-api/utilities/logger/getDawsonLogger';
 import { dispatchReadyProductionCandidate } from './switch-colors-cron.helpers';
 
@@ -21,6 +22,7 @@ type SwitchColorDispatcherDependencies = {
 };
 
 type SwitchColorHandlerDependencies = {
+  approveCircleWorkflow?: typeof approvePendingJob;
   fetchFunction?: typeof fetch;
   createSecretsManagerClient?: (
     region: string,
@@ -102,6 +104,7 @@ export const runSwitchColorDispatcher = async ({
 
 export const createSwitchColorHandler =
   ({
+    approveCircleWorkflow: approveCircleWorkflow = approvePendingJob,
     createSecretsManagerClient:
       makeSecretsManagerClient = createSecretsManagerClient,
     createSsmClient: makeSsmClient = createSsmClient,
@@ -109,6 +112,27 @@ export const createSwitchColorHandler =
     now,
   }: SwitchColorHandlerDependencies = {}): (() => Promise<void>) =>
   async (): Promise<void> => {
+    const circleApiToken = process.env.CIRCLE_MACHINE_USER_TOKEN;
+    const circleWorkflowId = process.env.CIRCLE_WORKFLOW_ID;
+
+    if (circleWorkflowId) {
+      if (!circleApiToken) {
+        throw new Error(
+          'CIRCLE_MACHINE_USER_TOKEN is required for CircleCI color switch approvals',
+        );
+      }
+
+      await approveCircleWorkflow({
+        apiToken: circleApiToken,
+        jobName: 'wait-for-switch',
+        workflowId: circleWorkflowId,
+      });
+      logger.info('CircleCI color switch approval evaluated', {
+        workflowId: circleWorkflowId,
+      });
+      return;
+    }
+
     const candidateParameterName = process.env.CANDIDATE_PARAMETER_NAME;
     const secretId = process.env.GITHUB_ACTIONS_DISPATCH_SECRET_ID;
     const repository = process.env.GITHUB_REPOSITORY;

@@ -28,6 +28,8 @@ describe('switch-colors-cron', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    delete process.env.CIRCLE_MACHINE_USER_TOKEN;
+    delete process.env.CIRCLE_WORKFLOW_ID;
   });
 
   afterEach(() => {
@@ -170,6 +172,45 @@ describe('switch-colors-cron', () => {
     expect(createSsmClient('us-east-1')).toBeDefined();
     expect(createSecretsManagerClient('us-east-1')).toBeInstanceOf(
       SecretsManagerClient,
+    );
+  });
+
+  it('continues to approve the CircleCI production switch job when configured', async () => {
+    process.env.CIRCLE_MACHINE_USER_TOKEN = 'circle-token';
+    process.env.CIRCLE_WORKFLOW_ID = 'circle-workflow-id';
+
+    const approveCircleWorkflow = jest.fn().mockResolvedValue(undefined);
+    const createSsmClient = jest.fn();
+    const createSecretsManagerClient = jest.fn();
+
+    await expect(
+      createSwitchColorHandler({
+        approveCircleWorkflow,
+        createSecretsManagerClient,
+        createSsmClient,
+      })(),
+    ).resolves.toBeUndefined();
+
+    expect(approveCircleWorkflow).toHaveBeenCalledWith({
+      apiToken: 'circle-token',
+      jobName: 'wait-for-switch',
+      workflowId: 'circle-workflow-id',
+    });
+    expect(createSsmClient).not.toHaveBeenCalled();
+    expect(createSecretsManagerClient).not.toHaveBeenCalled();
+  });
+
+  it('requires the CircleCI API token when a CircleCI workflow ID is configured', async () => {
+    delete process.env.CIRCLE_MACHINE_USER_TOKEN;
+    process.env.CIRCLE_WORKFLOW_ID = 'circle-workflow-id';
+
+    await expect(
+      createSwitchColorHandler({
+        createSecretsManagerClient: jest.fn(),
+        createSsmClient: jest.fn(),
+      })(),
+    ).rejects.toThrow(
+      'CIRCLE_MACHINE_USER_TOKEN is required for CircleCI color switch approvals',
     );
   });
 

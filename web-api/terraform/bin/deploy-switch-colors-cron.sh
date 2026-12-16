@@ -4,6 +4,7 @@ set -e
 # shellcheck disable=SC1091
 ENVIRONMENT=$1
 export ENVIRONMENT="${ENVIRONMENT}"
+GITHUB_ACTIONS_DISPATCH_SECRET_ID="${GITHUB_ACTIONS_DISPATCH_SECRET_ID:-${TF_VAR_github_actions_dispatch_secret_id:-prod-github-actions-deployment-dispatch}}"
 
 [ -z "${ENVIRONMENT}" ] && echo "You must pass in ENVIRONMENT as command line argument 1" && exit 1
 [ -z "${EFCMS_DOMAIN}" ] && echo "You must set EFCMS_DOMAIN as an environment variable" && exit 1
@@ -26,6 +27,8 @@ rm -f .terraform.lock.hcl
 
 export TF_VAR_environment=$ENVIRONMENT
 export TF_VAR_github_actions_dispatch_secret_id="${GITHUB_ACTIONS_DISPATCH_SECRET_ID}"
+export TF_VAR_circle_machine_user_token="${CIRCLE_MACHINE_USER_TOKEN}"
+export TF_VAR_circle_workflow_id="${CIRCLE_WORKFLOW_ID}"
 
 npm run build:assets
 

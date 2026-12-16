@@ -65,6 +65,8 @@ module "switch_colors_status_lambda" {
     NODE_ENV                          = "production"
     ACCOUNT_ID                        = data.aws_caller_identity.current.account_id
     CANDIDATE_PARAMETER_NAME          = "/DAWSON/${var.environment}/github-actions-deployment-candidate"
+    CIRCLE_MACHINE_USER_TOKEN         = var.circle_machine_user_token
+    CIRCLE_WORKFLOW_ID                = var.circle_workflow_id
     GITHUB_ACTIONS_DISPATCH_SECRET_ID = var.github_actions_dispatch_secret_id
     GITHUB_REPOSITORY                 = var.github_repository
     SWITCH_WORKFLOW_FILE              = var.switch_workflow_file
