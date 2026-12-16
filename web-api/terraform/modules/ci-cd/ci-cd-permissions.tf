@@ -194,18 +194,6 @@ resource "aws_iam_policy" "ci_cd_policy" {
       "Resource": "*"
     },
     {
-      "Sid": "EventBridgeScheduler",
-      "Effect": "Allow",
-      "Action": [
-        "scheduler:CreateSchedule",
-        "scheduler:DeleteSchedule",
-        "scheduler:GetSchedule",
-        "scheduler:ListSchedules",
-        "scheduler:UpdateSchedule"
-      ],
-      "Resource": "*"
-    },
-    {
       "Sid": "DynamoDescribeLimits",
       "Effect": "Allow",
       "Action": [
@@ -394,6 +382,18 @@ resource "aws_iam_policy" "ci_cd_route53_policy" {
         "route53:GetHealthCheck",
         "route53:ListHealthChecks",
         "route53:UpdateHealthCheck"
+      ],
+      "Resource": "*"
+    },
+    {
+      "Sid": "EventBridgeScheduler",
+      "Effect": "Allow",
+      "Action": [
+        "scheduler:CreateSchedule",
+        "scheduler:DeleteSchedule",
+        "scheduler:GetSchedule",
+        "scheduler:ListSchedules",
+        "scheduler:UpdateSchedule"
       ],
       "Resource": "*"
     }
