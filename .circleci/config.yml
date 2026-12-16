@@ -2,7 +2,7 @@ version: 2.1
 orbs:
   git-shallow-clone: guitarrapc/git-shallow-clone@2.8.0
 
-efcms-docker-image: &efcms-docker-image $AWS_ACCOUNT_ID.dkr.ecr.us-east-1.amazonaws.com/ef-cms-us-east-1:4.3.107
+efcms-docker-image: &efcms-docker-image $AWS_ACCOUNT_ID.dkr.ecr.us-east-1.amazonaws.com/ef-cms-us-east-1:4.3.108
 
 parameters:
   run_build_and_deploy:
@@ -133,10 +133,17 @@ jobs:
           aws_secret_access_key: $AWS_SECRET_ACCESS_KEY
     resource_class: xlarge
     steps:
+      - git-shallow-clone/checkout
+      - run:
+          name: Check deployment ownership
+          command: |
+            if [[ "${GHA_DEPLOYMENTS_ENABLED:-false}" == "true" ]]; then
+              echo "GitHub Actions owns ${CIRCLE_BRANCH}; refusing to deploy from CircleCI." >&2
+              exit 1
+            fi
       - setup_remote_docker:
           version: docker29
           docker_layer_caching: true
-      - git-shallow-clone/checkout
       - npm-install
       - run:
           name: Setup Env
@@ -189,7 +196,7 @@ jobs:
               exit 0
             fi
             if [ "${CIRCLE_BRANCH}" != "test" ]; then
-              npx ts-node --transpile-only ./scripts/circleci/judge/bulkImportJudgeUsers.ts | tee bulk-import-log.txt
+              npx ts-node --transpile-only ./scripts/judge/bulkImportJudgeUsers.ts | tee bulk-import-log.txt
             fi
       - run:
           name: 'Deploy - Web Client - S3'
@@ -774,11 +781,20 @@ jobs:
       - run:
           name: Kick off a deployment
           command: |
-            CIRCLE_PIPELINE_ID=$(curl --request POST \
-              --url "https://circleci.com/api/v2/project/${CIRCLE_PROJECT_SLUG}/pipeline" \
-              --header "Circle-Token: ${CIRCLE_MACHINE_USER_TOKEN}" \
-              --header "content-type: application/json" \
-              --data "{\"branch\":\"${CIRCLE_BRANCH}\"}" | jq -r '.id')
+            if [[ "${GHA_DEPLOYMENTS_ENABLED:-false}" != "true" ]]; then
+              CIRCLE_PIPELINE_ID=$(curl --request POST \
+                --url "https://circleci.com/api/v2/project/${CIRCLE_PROJECT_SLUG}/pipeline" \
+                --header "Circle-Token: ${CIRCLE_MACHINE_USER_TOKEN}" \
+                --header "content-type: application/json" \
+                --data "{\"branch\":\"${CIRCLE_BRANCH}\"}" | jq -r '.id')
+              exit 0
+            fi
+            if [[ -z "${GITHUB_ACTIONS_DEPLOY_TOKEN}" ]]; then
+              echo "GitHub Actions deploy token is not configured."
+              exit 1
+            fi
+            GITHUB_REPOSITORY="${CIRCLE_PROJECT_USERNAME}/${CIRCLE_PROJECT_REPONAME}" \
+              ./scripts/github-actions/dispatch-deployment-workflow.ts "$CIRCLE_BRANCH"
 
   sync-s3-buckets-with-timeout:
     docker:
