@@ -35,79 +35,124 @@ const createArtifact = ({
 const createFetchResponse = (body: unknown, status = 200): Response =>
   new Response(status === 204 ? null : JSON.stringify(body), { status });
 
+const createArtifactApiFetch = ({
+  artifactsByRunId = {},
+  deleteStatus = 204,
+  runArtifactsStatus = 200,
+  runs,
+  workflowRunsStatus = 200,
+}: {
+  artifactsByRunId?: Record<number, DeploymentArtifact[]>;
+  deleteStatus?: number;
+  runArtifactsStatus?: number;
+  runs: { head_branch: string; id: number }[];
+  workflowRunsStatus?: number;
+}): jest.Mock<Promise<Response>, [string | URL | Request, RequestInit?]> =>
+  jest.fn(
+    (input: string | URL | Request, init?: RequestInit): Promise<Response> => {
+      if (init?.method === 'DELETE') {
+        return Promise.resolve(createFetchResponse(undefined, deleteStatus));
+      }
+
+      const requestUrl = new URL(String(input));
+      if (
+        requestUrl.pathname.endsWith(
+          '/actions/workflows/build-and-deploy.yml/runs',
+        )
+      ) {
+        return Promise.resolve(
+          createFetchResponse(
+            { total_count: runs.length, workflow_runs: runs },
+            workflowRunsStatus,
+          ),
+        );
+      }
+
+      const runId = Number(
+        /\/actions\/runs\/(\d+)\/artifacts$/u.exec(requestUrl.pathname)?.[1],
+      );
+      const artifacts = artifactsByRunId[runId] ?? [];
+      return Promise.resolve(
+        createFetchResponse(
+          { artifacts, total_count: artifacts.length },
+          runArtifactsStatus,
+        ),
+      );
+    },
+  );
+
 describe('rotate-deployment-artifacts.helpers', () => {
   afterEach(() => {
     jest.restoreAllMocks();
   });
 
   it('keeps current failure videos, deletes older videos, and reports retained sizes', async () => {
-    const artifacts: DeploymentArtifact[] = [
-      createArtifact({
-        createdAt: '2026-01-02T00:00:00Z',
-        id: 1,
-        name: 'build-and-deploy.yml-cypress-videos-shard-0',
-        runId: 10,
-        size: 100,
-      }),
-      createArtifact({
-        createdAt: '2026-01-03T00:00:00Z',
-        id: 2,
-        name: 'build-and-deploy.yml-cypress-videos-shard-0',
-        runId: 11,
-        size: 200,
-      }),
-      createArtifact({
-        createdAt: '2026-01-03T00:00:00Z',
-        id: 3,
-        name: 'build-and-deploy.yml-cypress-junit-0',
-        runId: 11,
-        size: 20,
-      }),
-      createArtifact({
-        createdAt: '2026-01-03T00:00:00Z',
-        id: 4,
-        name: 'build-and-deploy.yml-historical-test-file-times-abc',
-        runId: 11,
-        size: 5,
-      }),
-      createArtifact({
-        branch: 'staging',
-        createdAt: '2026-01-03T00:00:00Z',
-        id: 5,
-        name: 'build-and-deploy.yml-cypress-videos-shard-0',
-        runId: 12,
-      }),
-      createArtifact({
-        branch: 'prod',
-        createdAt: '2026-01-03T00:00:00Z',
-        id: 6,
-        name: 'build-and-deploy.yml-cypress-videos-shard-0',
-        runId: 11,
-      }),
-      createArtifact({
-        createdAt: '2026-01-03T00:00:00Z',
-        id: 7,
-        name: 'unrelated-artifact',
-        runId: 11,
-      }),
-    ];
-    const fetchFunction = jest.fn(
-      (
-        _input: string | URL | Request,
-        init?: RequestInit,
-      ): Promise<Response> => {
-        if (init?.method === 'DELETE') {
-          return Promise.resolve(createFetchResponse(undefined, 204));
-        }
-
-        return Promise.resolve(
-          createFetchResponse({
-            artifacts,
-            total_count: artifacts.length,
+    const fetchFunction = createArtifactApiFetch({
+      artifactsByRunId: {
+        10: [
+          createArtifact({
+            createdAt: '2026-01-02T00:00:00Z',
+            id: 1,
+            name: 'build-and-deploy.yml-cypress-videos-shard-0',
+            runId: 10,
+            size: 100,
           }),
-        );
+        ],
+        11: [
+          createArtifact({
+            createdAt: '2026-01-03T00:00:00Z',
+            id: 2,
+            name: 'build-and-deploy.yml-cypress-videos-shard-0',
+            runId: 11,
+            size: 200,
+          }),
+          createArtifact({
+            createdAt: '2026-01-03T00:00:00Z',
+            id: 3,
+            name: 'build-and-deploy.yml-cypress-junit-0',
+            runId: 11,
+            size: 20,
+          }),
+          createArtifact({
+            createdAt: '2026-01-03T00:00:00Z',
+            id: 4,
+            name: 'build-and-deploy.yml-historical-test-file-times-abc',
+            runId: 11,
+            size: 5,
+          }),
+          createArtifact({
+            createdAt: '2026-01-03T00:00:00Z',
+            id: 7,
+            name: 'unrelated-artifact',
+            runId: 11,
+          }),
+        ],
+        12: [
+          createArtifact({
+            branch: 'staging',
+            createdAt: '2026-01-03T00:00:00Z',
+            id: 5,
+            name: 'build-and-deploy.yml-cypress-videos-shard-0',
+            runId: 12,
+          }),
+        ],
+        13: [
+          createArtifact({
+            branch: 'prod',
+            createdAt: '2026-01-03T00:00:00Z',
+            id: 6,
+            name: 'build-and-deploy.yml-cypress-videos-shard-0',
+            runId: 13,
+          }),
+        ],
       },
-    );
+      runs: [
+        { head_branch: 'develop', id: 10 },
+        { head_branch: 'develop', id: 11 },
+        { head_branch: 'staging', id: 12 },
+        { head_branch: 'prod', id: 13 },
+      ],
+    });
 
     const result = await rotateDeploymentArtifacts({
       branch: 'develop',
@@ -132,39 +177,40 @@ describe('rotate-deployment-artifacts.helpers', () => {
         'test timings': 5,
       },
     });
-    expect(fetchFunction).toHaveBeenCalledTimes(2);
-    expect(fetchFunction.mock.calls[1][1]?.method).toBe('DELETE');
+    expect(fetchFunction).toHaveBeenCalledTimes(6);
+    expect(fetchFunction.mock.calls[5][1]?.method).toBe('DELETE');
+    const workflowRunsUrl = new URL(String(fetchFunction.mock.calls[0][0]));
+    expect(workflowRunsUrl.searchParams.get('branch')).toBe('develop');
+    expect(workflowRunsUrl.searchParams.get('created')).toMatch(
+      /^>\d{4}-\d{2}-\d{2}$/u,
+    );
   });
 
   it('keeps the most recent prior failure evidence if the current run has no video artifacts', async () => {
-    const artifacts: DeploymentArtifact[] = [
-      createArtifact({
-        createdAt: '2026-01-02T00:00:00Z',
-        id: 1,
-        name: 'build-and-deploy.yml-cypress-videos-shard-0',
-        runId: 10,
-      }),
-      createArtifact({
-        createdAt: '2026-01-03T00:00:00Z',
-        id: 2,
-        name: 'build-and-deploy.yml-cypress-videos-shard-1',
-        runId: 11,
-      }),
-    ];
-    const fetchFunction = jest.fn(
-      (
-        _input: string | URL | Request,
-        init?: RequestInit,
-      ): Promise<Response> =>
-        init?.method === 'DELETE'
-          ? Promise.resolve(createFetchResponse(undefined, 204))
-          : Promise.resolve(
-              createFetchResponse({
-                artifacts,
-                total_count: artifacts.length,
-              }),
-            ),
-    );
+    const fetchFunction = createArtifactApiFetch({
+      artifactsByRunId: {
+        10: [
+          createArtifact({
+            createdAt: '2026-01-02T00:00:00Z',
+            id: 1,
+            name: 'build-and-deploy.yml-cypress-videos-shard-0',
+            runId: 10,
+          }),
+        ],
+        11: [
+          createArtifact({
+            createdAt: '2026-01-03T00:00:00Z',
+            id: 2,
+            name: 'build-and-deploy.yml-cypress-videos-shard-1',
+            runId: 11,
+          }),
+        ],
+      },
+      runs: [
+        { head_branch: 'develop', id: 10 },
+        { head_branch: 'develop', id: 11 },
+      ],
+    });
 
     const result = await rotateDeploymentArtifacts({
       branch: 'develop',
@@ -180,9 +226,10 @@ describe('rotate-deployment-artifacts.helpers', () => {
   });
 
   it('fails explicitly when artifact API requests fail', async () => {
-    const failedFetch = jest
-      .fn()
-      .mockResolvedValue(createFetchResponse(undefined, 500));
+    const failedFetch = createArtifactApiFetch({
+      runs: [],
+      workflowRunsStatus: 500,
+    });
 
     await expect(
       rotateDeploymentArtifacts({
@@ -193,32 +240,37 @@ describe('rotate-deployment-artifacts.helpers', () => {
         token: 'actions-token',
         workflowFilename: 'build-and-deploy.yml',
       }),
-    ).rejects.toThrow('GitHub artifact rotation request failed (500): GET');
+    ).rejects.toThrow(
+      'GitHub artifact rotation request failed (500): GET https://api.github.com/repos/ustaxcourt/ef-cms/actions/workflows/build-and-deploy.yml/runs',
+    );
   });
 
   it('fails explicitly when deleting an older video artifact fails', async () => {
-    const fetchFunction = jest
-      .fn()
-      .mockResolvedValueOnce(
-        createFetchResponse({
-          artifacts: [
-            createArtifact({
-              createdAt: '2026-01-02T00:00:00Z',
-              id: 1,
-              name: 'build-and-deploy.yml-cypress-videos-shard-0',
-              runId: 10,
-            }),
-            createArtifact({
-              createdAt: '2026-01-03T00:00:00Z',
-              id: 2,
-              name: 'build-and-deploy.yml-cypress-videos-shard-0',
-              runId: 11,
-            }),
-          ],
-          total_count: 2,
-        }),
-      )
-      .mockResolvedValueOnce(createFetchResponse({}, 500));
+    const fetchFunction = createArtifactApiFetch({
+      artifactsByRunId: {
+        10: [
+          createArtifact({
+            createdAt: '2026-01-02T00:00:00Z',
+            id: 1,
+            name: 'build-and-deploy.yml-cypress-videos-shard-0',
+            runId: 10,
+          }),
+        ],
+        11: [
+          createArtifact({
+            createdAt: '2026-01-03T00:00:00Z',
+            id: 2,
+            name: 'build-and-deploy.yml-cypress-videos-shard-0',
+            runId: 11,
+          }),
+        ],
+      },
+      deleteStatus: 500,
+      runs: [
+        { head_branch: 'develop', id: 10 },
+        { head_branch: 'develop', id: 11 },
+      ],
+    });
 
     await expect(
       rotateDeploymentArtifacts({
@@ -234,10 +286,94 @@ describe('rotate-deployment-artifacts.helpers', () => {
     );
   });
 
+  it('paginates through workflow runs and their artifacts', async () => {
+    const olderVideo = createArtifact({
+      createdAt: '2026-01-02T00:00:00Z',
+      id: 1,
+      name: 'build-and-deploy.yml-cypress-videos-shard-0',
+      runId: 10,
+    });
+    const olderJUnit = createArtifact({
+      createdAt: '2026-01-02T00:00:00Z',
+      id: 3,
+      name: 'build-and-deploy.yml-cypress-junit-0',
+      runId: 10,
+    });
+    const currentVideo = createArtifact({
+      createdAt: '2026-01-03T00:00:00Z',
+      id: 2,
+      name: 'build-and-deploy.yml-cypress-videos-shard-0',
+      runId: 11,
+    });
+    const fetchFunction = jest.fn(
+      (
+        input: string | URL | Request,
+        init?: RequestInit,
+      ): Promise<Response> => {
+        if (init?.method === 'DELETE') {
+          return Promise.resolve(createFetchResponse(undefined, 204));
+        }
+
+        const requestUrl = new URL(String(input));
+        const page = Number(requestUrl.searchParams.get('page'));
+        if (
+          requestUrl.pathname.endsWith(
+            '/actions/workflows/build-and-deploy.yml/runs',
+          )
+        ) {
+          return Promise.resolve(
+            createFetchResponse({
+              total_count: 2,
+              workflow_runs:
+                page === 1
+                  ? [{ head_branch: 'develop', id: 10 }]
+                  : [{ head_branch: 'develop', id: 11 }],
+            }),
+          );
+        }
+
+        if (requestUrl.pathname.endsWith('/actions/runs/10/artifacts')) {
+          return Promise.resolve(
+            createFetchResponse({
+              artifacts: page === 1 ? [olderVideo] : [olderJUnit],
+              total_count: 2,
+            }),
+          );
+        }
+
+        return Promise.resolve(
+          createFetchResponse({
+            artifacts: [currentVideo],
+            total_count: 1,
+          }),
+        );
+      },
+    );
+
+    const result = await rotateDeploymentArtifacts({
+      branch: 'develop',
+      currentRunId: 11,
+      fetchFunction,
+      repository: 'ustaxcourt/ef-cms',
+      token: 'actions-token',
+      workflowFilename: 'build-and-deploy.yml',
+    });
+
+    expect(result.deletedArtifactIds).toEqual([1]);
+    expect(result.retainedVideoArtifactIds).toEqual([2]);
+    expect(fetchFunction).toHaveBeenCalledTimes(6);
+    expect(
+      new URL(String(fetchFunction.mock.calls[1][0])).searchParams.get('page'),
+    ).toBe('2');
+    expect(
+      new URL(String(fetchFunction.mock.calls[3][0])).searchParams.get('page'),
+    ).toBe('2');
+  });
+
   it('uses the default fetch function when one is not supplied', async () => {
     const fetchFunction = jest.spyOn(globalThis, 'fetch').mockResolvedValue(
       createFetchResponse({
-        artifacts: [],
+        workflow_runs: [],
         total_count: 0,
       }),
     );
@@ -265,9 +401,13 @@ describe('rotate-deployment-artifacts.helpers', () => {
       },
     });
 
-    expect(fetchFunction).toHaveBeenCalledWith(
-      'https://api.github.com/repos/ustaxcourt/ef-cms/actions/artifacts?per_page=100&page=1',
-      expect.any(Object),
+    const workflowRunsUrl = new URL(String(fetchFunction.mock.calls[0][0]));
+    expect(workflowRunsUrl.pathname).toBe(
+      '/repos/ustaxcourt/ef-cms/actions/workflows/build-and-deploy.yml/runs',
+    );
+    expect(workflowRunsUrl.searchParams.get('branch')).toBe('prod');
+    expect(workflowRunsUrl.searchParams.get('created')).toMatch(
+      /^>\d{4}-\d{2}-\d{2}$/u,
     );
   });
 
@@ -356,12 +496,10 @@ describe('rotate-deployment-artifacts.helpers', () => {
           size: 20,
         }),
       ];
-      const fetchFunction = jest.fn().mockResolvedValue(
-        createFetchResponse({
-          artifacts,
-          total_count: artifacts.length,
-        }),
-      );
+      const fetchFunction = createArtifactApiFetch({
+        artifactsByRunId: { 11: artifacts },
+        runs: [{ head_branch: 'develop', id: 11 }],
+      });
       const appendFileSync = jest
         .spyOn(fs, 'appendFileSync')
         .mockImplementation(() => {});

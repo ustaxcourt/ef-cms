@@ -109,6 +109,7 @@ describe('write-github-env.helpers', () => {
         getGitHubMaskCommands([
           { name: 'APP_PASSWORD', value: 'one%\ntwo' },
           { name: 'APP_DOMAIN', value: 'example.gov' },
+          { name: 'BYPASS_CACHE', value: 'cache' },
           { name: 'CONTACT_EMAIL', value: '' },
         ]),
       ).toEqual(['::add-mask::one%25%0Atwo']);
@@ -121,13 +122,17 @@ describe('write-github-env.helpers', () => {
             AWS_ACCESS_KEY_ID: 'access-key',
             CIRCLE_MACHINE_USER_TOKEN: 'circle-token',
             CONTACT_EMAIL: 'operator@example.gov',
+            DEFAULT_ACCOUNT_PASS: 'account-password',
             UNUSED_TOKEN: '',
+            USTC_ADMIN_PASS: 'admin-password',
           }),
         ),
       ).toEqual([
         '::add-mask::access-key',
         '::add-mask::circle-token',
         '::add-mask::operator@example.gov',
+        '::add-mask::account-password',
+        '::add-mask::admin-password',
       ]);
     });
   });
