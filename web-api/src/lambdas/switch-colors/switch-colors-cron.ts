@@ -2,76 +2,145 @@ import {
   GetSecretValueCommand,
   SecretsManagerClient,
 } from '@aws-sdk/client-secrets-manager';
-import type { Handler } from 'aws-lambda';
+import { GetParameterCommand, SSMClient } from '@aws-sdk/client-ssm';
+import type { DateTime } from 'luxon';
 import { getDawsonLogger } from '@web-api/utilities/logger/getDawsonLogger';
-import { approveGitHubEnvironmentAtSundayMidnight } from './switch-colors-cron.helpers';
+import { dispatchReadyProductionCandidate } from './switch-colors-cron.helpers';
 
-type SecretValueReader = (
-  command: GetSecretValueCommand,
-) => Promise<{ SecretString?: string }>;
+const logger = getDawsonLogger();
 
-type SwitchColorGateDependencies = {
+type SwitchColorDispatcherDependencies = {
+  candidateParameterName: string;
   fetchFunction?: typeof fetch;
-  getSecretValue?: (secretId: string) => Promise<string>;
-  log?: (message: string) => void;
-};
-
-const secretsManager = new SecretsManagerClient({ region: 'us-east-1' });
-
-const getRequiredEnvironmentVariable = (name: string): string => {
-  const value = process.env[name];
-  if (!value) {
-    throw new Error(`Missing required environment variable: ${name}`);
-  }
-
-  return value;
-};
-
-export const getSecretString = async ({
-  secretId,
-  secretValueReader,
-}: {
+  getCandidateValue: (parameterName: string) => Promise<string | undefined>;
+  getSecretValue: (secretId: string) => Promise<string>;
+  now?: DateTime;
+  repository: string;
   secretId: string;
-  secretValueReader: SecretValueReader;
-}): Promise<string> => {
-  const secret = await secretValueReader(
+  workflowFileName: string;
+};
+
+type SwitchColorHandlerDependencies = {
+  fetchFunction?: typeof fetch;
+  createSecretsManagerClient?: (
+    region: string,
+  ) => Pick<SecretsManagerClient, 'send'>;
+  createSsmClient?: (region: string) => Pick<SSMClient, 'send'>;
+  now?: DateTime;
+};
+
+export const createSecretsManagerClient = (
+  region: string,
+): Pick<SecretsManagerClient, 'send'> => new SecretsManagerClient({ region });
+
+export const createSsmClient = (region: string): Pick<SSMClient, 'send'> =>
+  new SSMClient({ region });
+
+const isMissingParameterError = (error: unknown): boolean =>
+  error instanceof Error && error.name === 'ParameterNotFound';
+
+export const getCandidateParameterValue = async (
+  ssmClient: Pick<SSMClient, 'send'>,
+  parameterName: string,
+): Promise<string | undefined> => {
+  try {
+    const response = await ssmClient.send(
+      new GetParameterCommand({
+        Name: parameterName,
+        WithDecryption: true,
+      }),
+    );
+    return response.Parameter?.Value;
+  } catch (error) {
+    if (isMissingParameterError(error)) {
+      return undefined;
+    }
+
+    throw error;
+  }
+};
+
+export const getDispatchSecretValue = async (
+  secretsManagerClient: Pick<SecretsManagerClient, 'send'>,
+  secretId: string,
+): Promise<string> => {
+  const response = await secretsManagerClient.send(
     new GetSecretValueCommand({ SecretId: secretId }),
   );
-  if (!secret.SecretString) {
-    throw new Error(
-      `GitHub deployment review secret ${secretId} has no SecretString`,
-    );
+  if (!response.SecretString) {
+    throw new Error(`GitHub Actions dispatch secret ${secretId} is empty`);
   }
-
-  return secret.SecretString;
+  return response.SecretString;
 };
 
-const getSecretValueFromAws = (secretId: string): Promise<string> =>
-  getSecretString({
-    secretId,
-    secretValueReader: command => secretsManager.send(command),
-  });
-
-export const runSwitchColorGate = async ({
-  fetchFunction = fetch,
-  getSecretValue = getSecretValueFromAws,
-  log = message => getDawsonLogger().info(message),
-}: SwitchColorGateDependencies = {}): Promise<void> => {
-  const secretId = getRequiredEnvironmentVariable(
-    'GITHUB_DEPLOYMENT_REVIEW_SECRET_ID',
-  );
-  const result = await approveGitHubEnvironmentAtSundayMidnight({
-    environmentName: getRequiredEnvironmentVariable('GITHUB_ENVIRONMENT'),
+export const runSwitchColorDispatcher = async ({
+  candidateParameterName,
+  fetchFunction,
+  getCandidateValue: readCandidateValue,
+  getSecretValue: readSecretValue,
+  now,
+  repository,
+  secretId,
+  workflowFileName,
+}: SwitchColorDispatcherDependencies): Promise<void> => {
+  const candidateValue = await readCandidateValue(candidateParameterName);
+  const result = await dispatchReadyProductionCandidate({
+    candidateValue,
     fetchFunction,
-    getSecretValue,
-    repository: getRequiredEnvironmentVariable('GITHUB_REPOSITORY'),
+    getSecretValue: readSecretValue,
+    now,
+    repository,
     secretId,
-    workflowFileName: getRequiredEnvironmentVariable('GITHUB_WORKFLOW_FILE'),
+    workflowFileName,
   });
 
-  log(
-    `GitHub production deployment gate: approved=${result.approvedRunIds.length}, pending=${result.pendingRunIds.length}, waiting=${result.waitingRunIds.length}`,
-  );
+  logger.info('Production switch workflow evaluation completed', {
+    status: result.status,
+    workflowRunId: result.workflowRunId,
+  });
 };
 
-export const handler: Handler = async () => runSwitchColorGate();
+export const createSwitchColorHandler =
+  ({
+    createSecretsManagerClient:
+      makeSecretsManagerClient = createSecretsManagerClient,
+    createSsmClient: makeSsmClient = createSsmClient,
+    fetchFunction,
+    now,
+  }: SwitchColorHandlerDependencies = {}): (() => Promise<void>) =>
+  async (): Promise<void> => {
+    const candidateParameterName = process.env.CANDIDATE_PARAMETER_NAME;
+    const secretId = process.env.GITHUB_ACTIONS_DISPATCH_SECRET_ID;
+    const repository = process.env.GITHUB_REPOSITORY;
+    const workflowFileName = process.env.SWITCH_WORKFLOW_FILE;
+
+    if (
+      !candidateParameterName ||
+      !secretId ||
+      !repository ||
+      !workflowFileName
+    ) {
+      throw new Error(
+        'CANDIDATE_PARAMETER_NAME, GITHUB_ACTIONS_DISPATCH_SECRET_ID, GITHUB_REPOSITORY, and SWITCH_WORKFLOW_FILE are required',
+      );
+    }
+
+    const region = process.env.AWS_REGION || 'us-east-1';
+    const ssmClient = makeSsmClient(region);
+    const secretsManagerClient = makeSecretsManagerClient(region);
+
+    await runSwitchColorDispatcher({
+      candidateParameterName,
+      fetchFunction,
+      getCandidateValue: parameterName =>
+        getCandidateParameterValue(ssmClient, parameterName),
+      getSecretValue: secretName =>
+        getDispatchSecretValue(secretsManagerClient, secretName),
+      repository,
+      secretId,
+      workflowFileName,
+      now,
+    });
+  };
+
+export const handler = createSwitchColorHandler();

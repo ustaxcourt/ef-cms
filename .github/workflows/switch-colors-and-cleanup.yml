@@ -1,0 +1,71 @@
+name: Switch Colors and Cleanup
+run-name: Switch production build ${{ inputs.deployment_run_id }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      deployment_run_id:
+        description: Successful build-and-deploy run ID to switch.
+        required: true
+        type: string
+      override_time_window:
+        description: Switch before Sunday midnight Eastern for a hotfix.
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dawson-deployment-${{ github.ref_name }}
+  cancel-in-progress: false
+  queue: max
+
+jobs:
+  switch-colors-and-cleanup:
+    if: ${{ github.ref_name == 'prod' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    permissions:
+      contents: read
+      id-token: write
+    environment:
+      name: prod
+    steps:
+      - uses: ./.github/actions/dawson-deployment-setup
+        with:
+          aws-role-arn: ${{ vars.AWS_ROLE_ARN }}
+
+      - name: Validate and claim the production deployment candidate
+        env:
+          DEPLOYMENT_CANDIDATE_PARAMETER_NAME: /DAWSON/prod/github-actions-deployment-candidate
+          DEPLOYMENT_RUN_ID: ${{ inputs.deployment_run_id }}
+          OVERRIDE_TIME_WINDOW: ${{ inputs.override_time_window }}
+        run: scripts/github-actions/validate-production-switch-candidate.ts
+
+      - uses: ./.github/actions/dawson-switch-colors-and-cleanup
+
+      - name: Mark the production candidate switched
+        env:
+          DEPLOYMENT_CANDIDATE_PARAMETER_NAME: /DAWSON/prod/github-actions-deployment-candidate
+          DEPLOYMENT_RUN_ID: ${{ inputs.deployment_run_id }}
+        run: |
+          set -euo pipefail
+          candidate=$(aws ssm get-parameter \
+            --region "$REGION" \
+            --name "$DEPLOYMENT_CANDIDATE_PARAMETER_NAME" \
+            --query 'Parameter.Value' \
+            --output text)
+          test "$(jq -r '.workflowRunId' <<< "$candidate")" = "$DEPLOYMENT_RUN_ID"
+          test "$(jq -r '.status' <<< "$candidate")" = switching
+          switched_candidate=$(jq \
+            --arg status switched \
+            --arg switchedAt "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+            '.status = $status | .switchedAt = $switchedAt' <<< "$candidate")
+          aws ssm put-parameter \
+            --region "$REGION" \
+            --name "$DEPLOYMENT_CANDIDATE_PARAMETER_NAME" \
+            --type String \
+            --overwrite \
+            --value "$switched_candidate"

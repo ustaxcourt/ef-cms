@@ -8,21 +8,23 @@ This runbook describes the process of creating a new DAWSON lower environment in
 
 - Proceed with the expectation that this runbook is out of date.
 - Carefully inspect every command and script herein, cross-referencing operational environments, before running.
-- Assume all AWS console and CircleCI navigation directions are out of date.
+- Assume all AWS console and GitHub navigation directions are out of date.
+- Verify the AWS account and profile before running commands that create or modify resources.
 - ⚖️ indicates steps that should only be performed in environments that are to have prod-like data.
 - Update this document as necessary.
 
-## Preqrequisites
+## Prerequisites
 - New AWS account
   - DAWSON AWS accounts should be named in the following convention: `dawson-workloads-[env]`
 - SSO user that is able to assume an admin role in the new AWS account
-- You should know ahead of time if this environment will have prod-like data ⚖️
+- GitHub CLI authenticated with repository administrator access
+- You should know ahead of time if this environment will have prod-like data
 - Some secrets:
   - Dmarc Policy for outgoing email (string)
   - Production AWS account ID (number)
   - Production documents bucket name (string)
   - ARN of the external flexion developer role (string)
-  - ⚖️ Additional secrets for environments with prod-like data:
+  - Additional secrets for environments with prod-like data:
     - Days to keep logs in Kibana (number)
     - Nodes in the Opensearch cluster for Kibana (number)
     - Opensearch instance type for Kibana (string)
@@ -82,7 +84,7 @@ This runbook describes the process of creating a new DAWSON lower environment in
         --opensearch-logs-endpoint "<Remote OpenSearch Endpoint>" \
         --opensearch-logs-instance-count 0
       ```
-   1. ⚖️ Lower environment with prod-like data:
+   1. Lower environment with prod-like data:
       ```bash
       scripts/secrets/create-account-secrets.ts \
         --domain "ustaxcourt.gov" \
@@ -105,7 +107,7 @@ This runbook describes the process of creating a new DAWSON lower environment in
         --prod-account-id "<PROD ACCOUNT ID>" \
         --prod-documents-bucket "<PROD DOCUMENTS BUCKET NAME>"
       ```
-   1. ⚖️ Lower environment with prod-like data:
+   1. Lower environment with prod-like data:
       ```bash
       scripts/secrets/create-env-secrets.ts \
         --admin-user-email "<ADMIN USER EMAIL>" \
@@ -134,7 +136,54 @@ This runbook describes the process of creating a new DAWSON lower environment in
    ```bash
    npm run deploy:account-specific
    ```
-1. Set up the OpenSearch mappings for CloudWatch logs in Kibana:
+1. Configure the GitHub Actions deployment environment:
+   1. Set the `GITHUB_ENVIRONMENT` environment variable:
+      ```bash
+      export GITHUB_ENVIRONMENT="$(scripts/github-actions/get-github-actions-environment.ts)"
+      ```
+   1. Set the `AWS_ROLE_ARN` environment variable:
+      ```bash
+      export AWS_ROLE_ARN="$(
+        terraform -chdir=web-api/terraform/applyables/account-specific \
+          output -raw github_actions_deployment_role_arn
+      )"
+      ```
+   1. Set the `deployment_branch_policy` for this environment:
+      ```bash
+      gh api --method PUT \
+        "repos/ustaxcourt/ef-cms/environments/${GITHUB_ENVIRONMENT}" \
+        --input - <<'JSON'
+         {
+           "deployment_branch_policy": {
+             "protected_branches": false,
+             "custom_branch_policies": true
+           }
+         }
+         JSON
+      ```
+   1. Set the `deployment-branch-policies` for this environment:
+      ```bash
+      gh api --method POST \
+        "repos/ustaxcourt/ef-cms/environments/${GITHUB_ENVIRONMENT}/deployment-branch-policies" \
+        --field "name=${GITHUB_ENVIRONMENT}" \
+        --field type=branch
+      ```
+    1. Set the `AWS_ROLE_ARN` variable for this environment:
+      ```bash
+      gh variable set AWS_ROLE_ARN \
+        --repo ustaxcourt/ef-cms \
+        --env "$GITHUB_ENVIRONMENT" \
+        --body "$AWS_ROLE_ARN"
+      ```
+   1. Set the `GHA_DEPLOYMENTS_ENABLED` variable for this environment:
+      ```bash
+      gh variable set GHA_DEPLOYMENTS_ENABLED \
+        --repo ustaxcourt/ef-cms \
+        --env "$GITHUB_ENVIRONMENT" \
+        --body true
+      ```
+1. If this environment is to have its own Kibana `info` cluster, set up the OpenSearch mappings
+   for CloudWatch logs in Kibana:
    1. Create a user in the `log_viewers` user pool:
       1. Determine the user pool id:
          ```bash
@@ -174,39 +223,6 @@ This runbook describes the process of creating a new DAWSON lower environment in
          ```
       1. Back in the browser, paste the contents you just copied, starting on a newline under `PUT _template/cwl`
       1. Click the play button to submit the query
-1. Set up a CircleCI context for this environment:
-   1. Export the AWS account id in your terminal session:
-      ```bash
-      export AWS_ACCOUNT_ID="<AWS ACCOUNT ID>"
-      ```
-   1. Assume the `dawson_dev` role:
-      ```bash
-      . scripts/env/assume-role.zsh
-      ```
-   1. Generate an IAM token for the CircleCI user, being sure to copy the output to a scratch file so it is not lost:
-      ```bash
-      npm run secrets:rotate-circleci
-      ```
-   1. Navigate to the organization's [CircleCI contexts](https://app.circleci.com/settings/organization/github/ustaxcourt/contexts) and click "Create Context"
-   1. Name this context (eg. `efcms-experimatal9`) and click "Create Context"
-   1. Click on the newly-created context
-   1. Add environment variables for the AWS credentials:
-      1. Add an `AWS_ACCESS_KEY_ID` environment variable:
-         1. Click "Add environment variable"
-            1. Environment variable name: `AWS_ACCESS_KEY_ID`
-            1. Value: Enter the value from the output you copied earlier
-            1. Click "Add environment variable"
-      1. Add an `AWS_SECRET_ACCESS_KEY` environment variable:
-         1. Click "Add environment variable"
-            1. Environment variable name: `AWS_SECRET_ACCESS_KEY`
-            1. Value: Enter the value from the output you copied earlier
-            1. Click "Add environment variable"
-1. Become the CircleCI user
-   ```bash
-   unset AWS_PROFILE AWS_ROLE_ARN AWS_SESSION_EXPIRATION AWS_SESSION_INFO AWS_SESSION_TOKEN
-   export AWS_ACCESS_KEY_ID=<CIRCLECI AWS_ACCESS_KEY_ID>
-   export AWS_SECRET_ACCESS_KEY=<CIRCLECI AWS_SECRET_ACCESS_KEY>
-   ```
 1. Copy the `NS` record for this hosted zone into the hosted zones that precede it:
    1. Log into this new account in the AWS console and navigate to the Route 53 dashboard
    1. Click on "Hosted zones" and select this environment's hosted zone
@@ -306,64 +322,13 @@ This runbook describes the process of creating a new DAWSON lower environment in
          --region us-east-1 --name "/DAWSON/${ENV}/source-table-version" \
          --value "alpha" --type "String" --overwrite
       ```
-1. Write feature flags to the deploy table:
-   1. `aws-batch-zipper-minimum-count`:
-      ```bash
-      scripts/postgres/featureFlags/setup-aws-batch-zipper-minimum-count.ts
-      ```
-   1. `chief-judge-name`:
-      ```bash
-      scripts/postgres/featureFlags/setup-chief-judge-name-flag.ts
-      ```
-   1. `clerk-of-court-configuration`:
-      ```bash
-      scripts/postgres/featureFlags/setup-clerk-of-court-config.ts
-      ```
-   1. `document-visibility-policy-change-date`:
-      ```bash
-      scripts/postgres/featureFlags/setup-document-visibility-policy-change-date.ts
-      ```
-   1. `e-consent-fields-enabled-feature-flag`:
-      ```bash
-      scripts/postgres/featureFlags/setup-e-consent-fields-enabled-feature-flag.ts
-      ```
-   1. `new-trial-cities`:
-      ```bash
-      scripts/postgres/featureFlags/setup-new-trial-cities.ts
-      ```
-   1. `section-outbox-number-of-days`:
-      ```bash
-      scripts/postgres/featureFlags/setup-section-outbox-retrieval-days.ts
-      ```
-   1. `use-change-of-address-lambda`:
-      ```bash
-      scripts/postgres/featureFlags/setup-use-change-of-address-lambda-flag.ts
-      ```
-1. ⚖️ If this lower environment is to have prod-like data:
-   1. Sync the `documents` bucket:
-      ```bash
-      export EFCMS_DOMAIN="${ENV}.ef-cms.ustaxcourt.gov"
-      export PROD_DOCUMENTS_BUCKET_NAME="<PROD DOCUMENTS BUCKET NAME>"
-      export DOCUMENTS_BUCKET_NAME="${EFCMS_DOMAIN}-documents-${ENV}-us-east-1"
-      aws s3 sync "s3://${PROD_DOCUMENTS_BUCKET_NAME}" "s3://${DOCUMENTS_BUCKET_NAME}"
-      ```
-1. Create a configuration file for this environment:
-   1. Copy the example configuration:
-      ```bash
-      cp scripts/env/environments/example.env "scripts/env/environments/ustc-${ENV}.env"
-      ```
-   1. Open the configuration file in your text editor of choice and replace the following variables with the appropriate values:
-      1. `ENV`
-      1. `AWS_PROFILE`
-      1. `AWS_ACCOUNT_ID`
-   1. Save the file
-1. Become a `dawson_developer`:
-   ```bash
-   . scripts/env/set-env.zsh "ustc-${ENV}"
-   ```
 1. Create the USTC admin user:
    ```bash
    scripts/user/setup-ustc-admin-user.ts
+   ```
+1. Create the Zendesk user:
+   ```bash
+   scripts/user/setup-zendesk-user.ts
    ```
 1. Merge `origin/staging` into the branch that corresponds to this lower environment:
    ```bash
@@ -381,9 +346,80 @@ This runbook describes the process of creating a new DAWSON lower environment in
    ```bash
    cd ./scripts/postgres && ./create-rds-users.sh && cd ../..
    ```
-1. ⚖️ If this lower environment is to have prod-like data, kick off a glue job now:
-   1. In [CircleCI](https://app.circleci.com/pipelines/github/ustaxcourt/ef-cms), trigger a glue job, choosing the following settings:
-      1. `run_build_and_deploy`: `false`
-      1. `run_glue_to_[ENV]`: `true`
-1. If this lower environment is NOT to have prod-like data, kick off a deployment now:
-   1. In [CircleCI](https://app.circleci.com/pipelines/github/ustaxcourt/ef-cms), trigger a deployment in the new environment, accepting the default settings. Note: outgoing email will fail until the account is promoted out of the SES sandbox.
+1. Set up postgres:
+   1. Lower environment with prod-like data:
+      1. Sync the `documents` bucket:
+         ```bash
+         export EFCMS_DOMAIN="${ENV}.ef-cms.ustaxcourt.gov"
+         export PROD_DOCUMENTS_BUCKET_NAME="<PROD DOCUMENTS BUCKET NAME>"
+         export DOCUMENTS_BUCKET_NAME="${EFCMS_DOMAIN}-documents-${ENV}-us-east-1"
+         aws s3 sync "s3://${PROD_DOCUMENTS_BUCKET_NAME}" "s3://${DOCUMENTS_BUCKET_NAME}"
+         ```
+      1. Restore the production database:
+         1. Open a new terminal session, point to the `prod` environment, and restore the production
+            database to this lower environment. This will take a while, so you may want to run
+            it in a `tmux` or `screen` session:
+            ```bash
+            source scripts/env/set-env.zsh prod
+            TARGET_ENV="exp9" \
+            TARGET_ACCOUNT_ID="<NEW AWS ACCOUNT ID>" \
+              scripts/postgres/restoreDbFromSource.ts
+            ```
+            Replace `exp9` and the account ID with the new environment's values.
+      1. In the terminal pointed to the new lower environment, run:
+         ```bash
+         source scripts/env/set-env.zsh "ustc-${ENV}"
+         scripts/user/setup-glued-users.ts
+         ```
+   1. Lower environment (without prod-like data):
+      1. Write feature flags to the `dwFeatureFlags` table:
+         1. `aws-batch-zipper-minimum-count`:
+            ```bash
+            scripts/postgres/featureFlags/setup-aws-batch-zipper-minimum-count.ts
+            ```
+         1. `chief-judge-name`:
+            ```bash
+            scripts/postgres/featureFlags/setup-chief-judge-name-flag.ts
+            ```
+         1. `clerk-of-court-configuration`:
+            ```bash
+            scripts/postgres/featureFlags/setup-clerk-of-court-config.ts
+            ```
+         1. `document-visibility-policy-change-date`:
+            ```bash
+            scripts/postgres/featureFlags/setup-document-visibility-policy-change-date.ts
+            ```
+         1. `e-consent-fields-enabled-feature-flag`:
+            ```bash
+            scripts/postgres/featureFlags/setup-e-consent-fields-enabled-feature-flag.ts
+            ```
+         1. `new-trial-cities`:
+            ```bash
+            scripts/postgres/featureFlags/setup-new-trial-cities.ts
+            ```
+         1. `section-outbox-number-of-days`:
+            ```bash
+            scripts/postgres/featureFlags/setup-section-outbox-retrieval-days.ts
+            ```
+         1. `use-change-of-address-lambda`:
+            ```bash
+            scripts/postgres/featureFlags/setup-use-change-of-address-lambda-flag.ts
+            ```
+1. Create a configuration file for this environment:
+   1. Copy the example configuration:
+      ```bash
+      cp scripts/env/environments/example.env "scripts/env/environments/ustc-${ENV}.env"
+      ```
+   1. Open the configuration file in your text editor of choice and replace the following variables with the appropriate values:
+      1. `ENV`
+      1. `AWS_PROFILE`
+      1. `AWS_ACCOUNT_ID`
+   1. Save the file
+1. Become a `dawson_developer`:
+   ```bash
+   . scripts/env/set-env.zsh "ustc-${ENV}"
+   ```
+1. Deploy the lower environment with GitHub Actions:
+   ```bash
+   npm run deploy:to -- "$ENV"
+   ```

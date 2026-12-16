@@ -2,13 +2,9 @@ variable "environment" {
   type = string
 }
 
-variable "github_deployment_review_secret_id" {
-  description = "Secrets Manager secret containing the GitHub environment reviewer token."
+variable "github_actions_dispatch_secret_id" {
+  description = "Secrets Manager secret containing a GitHub token with Actions write access."
   type        = string
-}
-
-variable "github_environment" {
-  type    = string
 }
 
 variable "github_repository" {
@@ -16,7 +12,7 @@ variable "github_repository" {
   default = "ustaxcourt/ef-cms"
 }
 
-variable "github_workflow_file" {
+variable "switch_workflow_file" {
   type    = string
-  default = "build-and-deploy.yml"
+  default = "switch-colors-and-cleanup.yml"
 }

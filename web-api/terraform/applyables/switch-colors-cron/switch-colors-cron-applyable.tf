@@ -15,11 +15,10 @@ terraform {
 }
 
 module "switch-colors-cron" {
-  source                             = "../../modules/switch-colors-cron"
-  aws_region                         = "us-east-1"
-  environment                        = var.environment
-  github_deployment_review_secret_id = var.github_deployment_review_secret_id
-  github_environment                 = var.github_environment
-  github_repository                  = var.github_repository
-  github_workflow_file               = var.github_workflow_file
+  source                            = "../../modules/switch-colors-cron"
+  aws_region                        = "us-east-1"
+  environment                       = var.environment
+  github_actions_dispatch_secret_id = var.github_actions_dispatch_secret_id
+  github_repository                 = var.github_repository
+  switch_workflow_file              = var.switch_workflow_file
 }

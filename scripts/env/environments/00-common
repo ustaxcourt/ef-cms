@@ -7,6 +7,10 @@ SOURCE_TABLE=$(./scripts/ssm/get-source-table.sh "${ENV}")
 SOURCE_TABLE_VERSION="${SOURCE_TABLE//efcms-${ENV}-/}"
 DB_HOST=$(./scripts/postgres/get-host.sh -h -w)
 
+GITHUB_ENVIRONMENT=$(./scripts/github-actions/get-github-actions-environment.ts)
+GITHUB_ACTIONS_DISPATCH_SECRET_ID="${GITHUB_ACTIONS_DISPATCH_SECRET_ID:-prod-github-actions-deployment-dispatch}"
+GITHUB_REPOSITORY="${GITHUB_REPOSITORY:-ustaxcourt/ef-cms}"
+
 # region hard-coded; all ES domains and Cognito user pools are in us-east-1
 ELASTICSEARCH_ENDPOINT=$(aws es describe-elasticsearch-domain \
   --domain-name "efcms-search-${ENV}-${SOURCE_TABLE_VERSION}" \
@@ -63,6 +67,9 @@ RUM_IDENTITY_POOL_ID=$(aws rum get-app-monitor \
   echo "EMAIL_SERVED_PETITION_TEMPLATE='petition_served_${ENV}'"
   echo "EMAIL_SOURCE='U.S. Tax Court <noreply@${EFCMS_DOMAIN}>'"
   echo "ENVIRONMENT='${ENV}'"
+  echo "GITHUB_ENVIRONMENT='${GITHUB_ENVIRONMENT}'"
+  echo "GITHUB_ACTIONS_DISPATCH_SECRET_ID='${GITHUB_ACTIONS_DISPATCH_SECRET_ID}'"
+  echo "GITHUB_REPOSITORY='${GITHUB_REPOSITORY}'"
   echo "IRS_CLIENT_ID='${IRS_CLIENT_ID}'"
   echo "MASTER_REGION='${REGION}'"
   echo "POSTGRES_HOST='${DB_HOST}'"

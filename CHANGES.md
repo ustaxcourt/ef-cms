@@ -1,3 +1,13 @@
+<details><summary>10574 - GitHub Actions deployment workflow setup</summary>
+
+## Manual Deployment Steps
+
+### Before Deployment
+
+1. Ensure the CircleCI context for the corresponding branch has been removed.
+2. Ensure `GHA_DEPLOYMENTS_ENABLED=true` has been set in the branch's GitHub Environment.
+
+</details>
 <details><summary>10444 - Reporting Trial Sessions</summary>
 
 ## Manual Deployment Steps
@@ -13,7 +23,6 @@ Script to add the flag and set it to `true`:
 ```
 
 </details>
-
 <details><summary>Dependency Updates - Week of 2026-11-23</summary>
 
 ## Local

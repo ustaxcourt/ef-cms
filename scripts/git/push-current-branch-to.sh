@@ -11,6 +11,9 @@ PROTECTED_BRANCHES="prod staging test"
 [[ -n $(git diff) ]] && echo "Stash or commit local changes first" && exit 1
 [[ -n $(git diff --cached) ]] && echo "Stash or commit staged local changes first" && exit 1
 
+# convert dev to develop
+[[ "$TARGET" == "dev" ]] && TARGET="develop"
+
 # convert expN to experimentalN
 [[ "${#TARGET}" -eq 4 ]] && [[ "${TARGET:0:3}" == "exp" ]] && TARGET="experimental${TARGET:3:4}"
 

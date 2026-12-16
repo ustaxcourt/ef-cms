@@ -1,104 +1,212 @@
-import { GetSecretValueCommand } from '@aws-sdk/client-secrets-manager';
-import { getSecretString, runSwitchColorGate } from './switch-colors-cron';
+import {
+  GetSecretValueCommand,
+  SecretsManagerClient,
+} from '@aws-sdk/client-secrets-manager';
+import { GetParameterCommand } from '@aws-sdk/client-ssm';
+import { DateTime } from 'luxon';
+import {
+  createSecretsManagerClient,
+  createSsmClient,
+  getCandidateParameterValue,
+  getDispatchSecretValue,
+  createSwitchColorHandler,
+  handler,
+  runSwitchColorDispatcher,
+} from './switch-colors-cron';
 
-const createGitHubResponse = (body: unknown, status = 200): Response =>
-  new Response(status === 204 ? null : JSON.stringify(body), { status });
+const candidateValue = JSON.stringify({
+  status: 'ready',
+  workflowRunId: '12345',
+  commitSha: 'a'.repeat(40),
+  environment: 'prod',
+  deployingColor: 'green',
+  startedAt: '2026-03-07T23:00:00-05:00',
+});
 
 describe('switch-colors-cron', () => {
   const originalEnvironment = { ...process.env };
 
   beforeEach(() => {
-    process.env.GITHUB_DEPLOYMENT_REVIEW_SECRET_ID =
-      'prod-github-actions-deployment-review';
-    process.env.GITHUB_ENVIRONMENT = 'prod-color-switch';
-    process.env.GITHUB_REPOSITORY = 'ustaxcourt/ef-cms';
-    process.env.GITHUB_WORKFLOW_FILE = 'build-and-deploy.yml';
+    jest.clearAllMocks();
   });
 
   afterEach(() => {
     process.env = { ...originalEnvironment };
+    jest.restoreAllMocks();
   });
 
-  it('loads the reviewer secret, checks the GitHub gate, and logs the result', async () => {
-    const fetchFunction = jest
+  it('reads the SSM candidate and treats a missing parameter as no candidate', async () => {
+    const send = jest
       .fn()
-      .mockResolvedValueOnce(
-        createGitHubResponse({
-          total_count: 1,
-          workflow_runs: [
-            {
-              id: 123,
-              run_started_at: '2020-01-01T00:00:00.000Z',
-              status: 'in_progress',
-            },
-          ],
-        }),
-      )
-      .mockResolvedValueOnce(
-        createGitHubResponse([
-          {
-            current_user_can_approve: true,
-            environment: { id: 45, name: 'prod-color-switch' },
-          },
-        ]),
-      )
-      .mockResolvedValueOnce(createGitHubResponse({}, 204));
-    const getSecretValue = jest
-      .fn()
-      .mockResolvedValue(JSON.stringify({ token: 'review-token' }));
-    const log = jest.fn();
+      .mockResolvedValue({ Parameter: { Value: candidateValue } });
 
-    await runSwitchColorGate({ fetchFunction, getSecretValue, log });
+    await expect(
+      getCandidateParameterValue({ send }, '/DAWSON/prod/candidate'),
+    ).resolves.toBe(candidateValue);
 
-    expect(getSecretValue).toHaveBeenCalledWith(
-      'prod-github-actions-deployment-review',
-    );
-    expect(fetchFunction).toHaveBeenNthCalledWith(
-      3,
-      'https://api.github.com/repos/ustaxcourt/ef-cms/actions/runs/123/pending_deployments',
-      expect.objectContaining({ method: 'POST' }),
-    );
-    expect(log).toHaveBeenCalledWith(
-      'GitHub production deployment gate: approved=1, pending=1, waiting=0',
-    );
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(GetParameterCommand).toHaveBeenCalledWith({
+      Name: '/DAWSON/prod/candidate',
+      WithDecryption: true,
+    });
+
+    await expect(
+      getCandidateParameterValue(
+        { send: jest.fn().mockResolvedValue({}) },
+        '/DAWSON/prod/candidate',
+      ),
+    ).resolves.toBeUndefined();
+
+    await expect(
+      getCandidateParameterValue(
+        {
+          send: jest.fn().mockRejectedValue(
+            Object.assign(new Error('missing parameter'), {
+              name: 'ParameterNotFound',
+            }),
+          ),
+        },
+        '/DAWSON/prod/candidate',
+      ),
+    ).resolves.toBeUndefined();
   });
 
-  it('fails when required GitHub workflow configuration is missing', async () => {
-    delete process.env.GITHUB_WORKFLOW_FILE;
-    const fetchFunction = jest.fn();
+  it('surfaces SSM failures other than a missing candidate', async () => {
+    const error = new Error('SSM unavailable');
 
-    await expect(runSwitchColorGate({ fetchFunction })).rejects.toThrow(
-      'Missing required environment variable: GITHUB_WORKFLOW_FILE',
-    );
-    expect(fetchFunction).not.toHaveBeenCalled();
+    await expect(
+      getCandidateParameterValue(
+        { send: jest.fn().mockRejectedValue(error) },
+        '/DAWSON/prod/candidate',
+      ),
+    ).rejects.toBe(error);
   });
 
-  it('reads the Secrets Manager string and rejects a missing value', async () => {
-    const secretValueReader = jest.fn(
-      (command: GetSecretValueCommand): Promise<{ SecretString: string }> => {
-        expect(command.input.SecretId).toBe(
-          'prod-github-actions-deployment-review',
-        );
-        return Promise.resolve({
-          SecretString: JSON.stringify({ token: 'review-token' }),
-        });
+  it('reads the GitHub dispatch secret and rejects an empty Secrets Manager value', async () => {
+    const send = jest.fn(
+      (command: GetSecretValueCommand): Promise<{ SecretString?: string }> => {
+        expect(command.input.SecretId).toBe('github-actions-dispatch');
+        return Promise.resolve({ SecretString: '{"token":"dispatch-token"}' });
       },
     );
 
     await expect(
-      getSecretString({
-        secretId: 'prod-github-actions-deployment-review',
-        secretValueReader,
-      }),
-    ).resolves.toBe(JSON.stringify({ token: 'review-token' }));
+      getDispatchSecretValue({ send }, 'github-actions-dispatch'),
+    ).resolves.toBe('{"token":"dispatch-token"}');
 
     await expect(
-      getSecretString({
-        secretId: 'prod-github-actions-deployment-review',
-        secretValueReader: () => Promise.resolve({ SecretString: undefined }),
-      }),
+      getDispatchSecretValue(
+        { send: () => Promise.resolve({ SecretString: undefined }) },
+        'github-actions-dispatch',
+      ),
     ).rejects.toThrow(
-      'GitHub deployment review secret prod-github-actions-deployment-review has no SecretString',
+      'GitHub Actions dispatch secret github-actions-dispatch is empty',
     );
+  });
+
+  it('reads the candidate and dispatches its switch workflow when due', async () => {
+    const fetchFunction = jest
+      .fn()
+      .mockResolvedValue(new Response(null, { status: 204 }));
+    const getCandidateValue = jest.fn().mockResolvedValue(candidateValue);
+    const getSecretValue = jest
+      .fn()
+      .mockResolvedValue('{"token":"dispatch-token"}');
+
+    await runSwitchColorDispatcher({
+      candidateParameterName: '/DAWSON/prod/candidate',
+      fetchFunction,
+      getCandidateValue,
+      getSecretValue,
+      now: DateTime.fromISO('2026-03-08T05:00:00Z', {
+        zone: 'utc',
+      }),
+      repository: 'ustaxcourt/ef-cms',
+      secretId: 'github-actions-dispatch',
+      workflowFileName: 'switch-colors-and-cleanup.yml',
+    });
+
+    expect(getCandidateValue).toHaveBeenCalledWith('/DAWSON/prod/candidate');
+    expect(getSecretValue).toHaveBeenCalledWith('github-actions-dispatch');
+    expect(fetchFunction).toHaveBeenCalled();
+  });
+
+  it('creates AWS clients and dispatches through the configured Lambda handler', async () => {
+    process.env.CANDIDATE_PARAMETER_NAME = '/DAWSON/prod/candidate';
+    process.env.GITHUB_ACTIONS_DISPATCH_SECRET_ID = 'github-actions-dispatch';
+    process.env.GITHUB_REPOSITORY = 'ustaxcourt/ef-cms';
+    process.env.SWITCH_WORKFLOW_FILE = 'switch-colors-and-cleanup.yml';
+    process.env.AWS_REGION = 'us-west-2';
+
+    const ssmSend = jest
+      .fn()
+      .mockResolvedValue({ Parameter: { Value: candidateValue } });
+    const secretsSend = jest
+      .fn()
+      .mockResolvedValue({ SecretString: '{"token":"dispatch-token"}' });
+    const fetchFunction = jest
+      .fn()
+      .mockResolvedValue(new Response(null, { status: 204 }));
+    const makeSsmClient = jest.fn().mockReturnValue({ send: ssmSend });
+    const makeSecretsManagerClient = jest
+      .fn()
+      .mockReturnValue({ send: secretsSend });
+
+    await expect(
+      createSwitchColorHandler({
+        createSecretsManagerClient: makeSecretsManagerClient,
+        createSsmClient: makeSsmClient,
+        fetchFunction,
+        now: DateTime.fromISO('2026-03-08T05:00:00Z', { zone: 'utc' }),
+      })(),
+    ).resolves.toBeUndefined();
+
+    expect(makeSsmClient).toHaveBeenCalledWith('us-west-2');
+    expect(makeSecretsManagerClient).toHaveBeenCalledWith('us-west-2');
+    expect(ssmSend).toHaveBeenCalledTimes(1);
+    expect(secretsSend).toHaveBeenCalledWith(expect.any(GetSecretValueCommand));
+    expect(fetchFunction).toHaveBeenCalled();
+
+    expect(createSsmClient('us-east-1')).toBeDefined();
+    expect(createSecretsManagerClient('us-east-1')).toBeInstanceOf(
+      SecretsManagerClient,
+    );
+  });
+
+  it('requires all dispatch configuration before starting clients', async () => {
+    delete process.env.CANDIDATE_PARAMETER_NAME;
+    delete process.env.GITHUB_ACTIONS_DISPATCH_SECRET_ID;
+    delete process.env.GITHUB_REPOSITORY;
+    delete process.env.SWITCH_WORKFLOW_FILE;
+
+    await expect(handler()).rejects.toThrow(
+      'CANDIDATE_PARAMETER_NAME, GITHUB_ACTIONS_DISPATCH_SECRET_ID, GITHUB_REPOSITORY, and SWITCH_WORKFLOW_FILE are required',
+    );
+  });
+
+  it('handles a missing SSM parameter as an empty scheduled evaluation', async () => {
+    process.env.CANDIDATE_PARAMETER_NAME = '/DAWSON/prod/candidate';
+    process.env.GITHUB_ACTIONS_DISPATCH_SECRET_ID = 'github-actions-dispatch';
+    process.env.GITHUB_REPOSITORY = 'ustaxcourt/ef-cms';
+    process.env.SWITCH_WORKFLOW_FILE = 'switch-colors-and-cleanup.yml';
+    delete process.env.AWS_REGION;
+
+    const ssmSend = jest.fn().mockResolvedValue({ Parameter: undefined });
+    const secretsSend = jest.fn();
+    const createSsmClient = jest.fn().mockReturnValue({ send: ssmSend });
+    const createSecretsManagerClient = jest.fn().mockReturnValue({
+      send: secretsSend,
+    });
+
+    await expect(
+      createSwitchColorHandler({
+        createSecretsManagerClient,
+        createSsmClient,
+      })(),
+    ).resolves.toBeUndefined();
+    expect(createSsmClient).toHaveBeenCalledWith('us-east-1');
+    expect(createSecretsManagerClient).toHaveBeenCalledWith('us-east-1');
+    expect(ssmSend).toHaveBeenCalledWith(expect.any(GetParameterCommand));
+    expect(secretsSend).not.toHaveBeenCalled();
   });
 });

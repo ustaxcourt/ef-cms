@@ -54,3 +54,48 @@ export const dispatchLowerDeploymentWorkflow = async ({
     );
   }
 };
+
+export const dispatchProductionSwitchWorkflow = async ({
+  fetchFunction = fetch,
+  repository,
+  token,
+  workflowRunId,
+  workflowFileName = 'switch-colors-and-cleanup.yml',
+  overrideTimeWindow = false,
+}: {
+  fetchFunction?: DeploymentWorkflowFetchFunction;
+  repository: string;
+  token: string;
+  workflowRunId: string;
+  workflowFileName?: string;
+  overrideTimeWindow?: boolean;
+}): Promise<void> => {
+  if (!/^\d+$/u.test(workflowRunId)) {
+    throw new Error(`Invalid production build run ID: ${workflowRunId}`);
+  }
+
+  const response = await fetchFunction(
+    `https://api.github.com/repos/${repository}/actions/workflows/${encodeURIComponent(workflowFileName)}/dispatches`,
+    {
+      body: JSON.stringify({
+        ref: 'prod',
+        inputs: {
+          deployment_run_id: workflowRunId,
+          override_time_window: String(overrideTimeWindow),
+        },
+      }),
+      headers: {
+        Accept: 'application/vnd.github+json',
+        Authorization: `Bearer ${token}`,
+        'X-GitHub-Api-Version': '2022-11-28',
+      },
+      method: 'POST',
+    },
+  );
+
+  if (!response.ok) {
+    throw new Error(
+      `GitHub production switch dispatch failed (${response.status}) for build ${workflowRunId}`,
+    );
+  }
+};
