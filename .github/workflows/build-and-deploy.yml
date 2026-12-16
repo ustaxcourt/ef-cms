@@ -373,6 +373,7 @@ jobs:
 
   switch-and-cleanup-lower:
     needs:
+      - docker-image-zipper
       - smoketests
       - loadtests
       - smoketests-readonly
