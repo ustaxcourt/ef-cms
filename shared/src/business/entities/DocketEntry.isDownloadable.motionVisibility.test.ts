@@ -175,7 +175,7 @@ describe('DocketEntry isDownloadable motion visibility', () => {
     });
 
     describe('Brief in support filed after a motion filed before the policy date', () => {
-      it('returns true for a public user without case access because the motion is not public', () => {
+      it('allows a public user without case access to download a brief filed on the policy date', () => {
         const rootMotion = createPractitionerMotionEntry({
           docketEntryId: rootMotionDocketEntryId,
           filingDate: beforeMotionVisibilityChangeDate,

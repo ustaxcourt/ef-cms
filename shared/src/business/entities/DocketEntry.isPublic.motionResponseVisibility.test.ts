@@ -306,7 +306,7 @@ describe('DocketEntry isPublic - motion response visibility', () => {
             expect(isPublic(support, [motion, response, support])).toBe(true);
           });
 
-          it('should return false when filed after the response', () => {
+          it('should return true when filed after the response', () => {
             const response = buildResponse(responseEventCode);
             const support = buildSupport(supportingEventCode, {
               filingDate: laterFilingDate,
