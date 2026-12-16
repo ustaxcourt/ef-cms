@@ -1,0 +1,39 @@
+name: DAWSON Switch Colors and Cleanup
+description: Switch DAWSON traffic to the deploying color, then run post-switch cleanup.
+
+runs:
+  using: composite
+  steps:
+    - name: Switch colors
+      shell: bash
+      run: npm run switch-colors
+
+    - name: Run Postgres contract migration
+      shell: bash
+      run: npm run migration:postgres:contract
+
+    - name: Setup Elasticsearch aliases
+      shell: bash
+      run: npx ts-node --transpile-only ./web-api/elasticsearch/elasticsearch-alias-settings.ts
+
+    - name: Delete source Elasticsearch indices after reindex
+      shell: bash
+      run: ./web-api/delete-unaliased-elasticsearch-indices.sh "$ENV"
+
+    - name: Delete source Elasticsearch cluster
+      if: ${{ env.MIGRATE_FLAG == 'true' }}
+      shell: bash
+      run: npm run delete:elasticsearch-cluster -- "$SOURCE_ELASTICSEARCH"
+
+    - name: Cleanup deploy table after migration
+      if: ${{ env.MIGRATE_FLAG == 'true' }}
+      shell: bash
+      run: npm run migration:cleanup -- "$ENV"
+
+    - name: Cleanup Cypress test accounts
+      shell: bash
+      run: npm run cleanup:cypress-test-accounts
+
+    - name: Cleanup entity validation
+      shell: bash
+      run: npm run cleanup:entity-validation
