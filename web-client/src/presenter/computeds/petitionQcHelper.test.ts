@@ -53,6 +53,30 @@ describe('petitionQcHelper', () => {
       });
       expect(isPetitionFile).toBe(true);
     });
+
+    it('should be true when the documentSelectedForPreview is the petition docket entry', () => {
+      mockState = {
+        caseDetail: {
+          docketEntries: [
+            {
+              docketEntryId: 'petition-docket-entry-id',
+              eventCode: INITIAL_DOCUMENT_TYPES.petition.eventCode,
+            },
+          ],
+        },
+        currentViewMetadata: {
+          documentSelectedForPreview: 'petition-docket-entry-id',
+        },
+        form: {
+          isPaper: true,
+        },
+      };
+
+      const { isPetitionFile } = runCompute(petitionQcHelper, {
+        state: mockState,
+      });
+      expect(isPetitionFile).toBe(true);
+    });
   });
 
   describe('documentTabsToDisplay', () => {
@@ -313,8 +337,7 @@ describe('petitionQcHelper', () => {
           docketEntries: [],
         },
         currentViewMetadata: {
-          documentSelectedForPreview:
-            INITIAL_DOCUMENT_TYPES.stin.documentType,
+          documentSelectedForPreview: INITIAL_DOCUMENT_TYPES.stin.documentType,
         },
         form: {
           isPaper: true,
@@ -413,8 +436,7 @@ describe('petitionQcHelper', () => {
           ],
         },
         currentViewMetadata: {
-          documentSelectedForPreview:
-            INITIAL_DOCUMENT_TYPES.stin.documentType,
+          documentSelectedForPreview: INITIAL_DOCUMENT_TYPES.stin.documentType,
         },
         form: {
           isPaper: true,
@@ -438,8 +460,7 @@ describe('petitionQcHelper', () => {
           ],
         },
         currentViewMetadata: {
-          documentSelectedForPreview:
-            INITIAL_DOCUMENT_TYPES.stin.documentType,
+          documentSelectedForPreview: INITIAL_DOCUMENT_TYPES.stin.documentType,
         },
         form: {
           isPaper: true,
@@ -489,8 +510,7 @@ describe('petitionQcHelper', () => {
           ],
         },
         currentViewMetadata: {
-          documentSelectedForPreview:
-            INITIAL_DOCUMENT_TYPES.stin.documentType,
+          documentSelectedForPreview: INITIAL_DOCUMENT_TYPES.stin.documentType,
         },
         form: {
           isPaper: true,
