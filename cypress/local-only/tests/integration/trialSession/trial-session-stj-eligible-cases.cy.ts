@@ -58,8 +58,13 @@ describe('Trial Session Details - STJ eligible cases', () => {
         cy.get('#upcoming-sessions').within(() => {
           cy.get(stjIcon('460-26'))
             .should('have.class', 'visibility-visible')
-            .and('have.attr', 'title', STJ_ELIGIBLE_TEXT);
-          cy.get(stjIcon('461-26')).should('have.class', 'visibility-hidden');
+            .and('have.attr', 'title', STJ_ELIGIBLE_TEXT)
+            .and('have.attr', 'tabindex', '0');
+          cy.get(stjIcon('460-26')).focus();
+          cy.get(stjIcon('460-26')).should('have.focus');
+          cy.get(stjIcon('461-26'))
+            .should('have.class', 'visibility-hidden')
+            .and('not.have.attr', 'tabindex');
           cy.get(`button${stjIcon('460-26')}`).should('not.exist');
         });
 
@@ -79,13 +84,15 @@ describe('Trial Session Details - STJ eligible cases', () => {
               stjDocketNumbers.forEach(docketNumber => {
                 cy.get(stjIcon(docketNumber))
                   .should('have.class', 'visibility-visible')
-                  .and('have.attr', 'title', STJ_ELIGIBLE_TEXT);
+                  .and('have.attr', 'title', STJ_ELIGIBLE_TEXT)
+                  .and('have.attr', 'tabindex', '0');
+                cy.get(stjIcon(docketNumber)).focus();
+                cy.get(stjIcon(docketNumber)).should('have.focus');
               });
               hiddenDocketNumbers.forEach(docketNumber => {
-                cy.get(stjIcon(docketNumber)).should(
-                  'have.class',
-                  'visibility-hidden',
-                );
+                cy.get(stjIcon(docketNumber))
+                  .should('have.class', 'visibility-hidden')
+                  .and('not.have.attr', 'tabindex');
               });
             });
           },
