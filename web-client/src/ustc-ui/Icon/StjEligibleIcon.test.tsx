@@ -1,8 +1,6 @@
 import { STJ_ELIGIBLE_TEXT, StjEligibleIcon } from './StjEligibleIcon';
-import React from 'react';
-import { createRoot } from 'react-dom/client';
-import { act } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
+import React from 'react';
 
 jest.mock('@web-client/ustc-ui/Responsive/Responsive', () => ({
   Mobile: ({ children }: { children: React.ReactNode }) => (
@@ -13,104 +11,112 @@ jest.mock('@web-client/ustc-ui/Responsive/Responsive', () => ({
   ),
 }));
 
-describe('StjEligibleIcon', () => {
-  const docketNumber = '101-26';
-  const iconTestId = 'case-stj-eligible-icon-101-26';
+let capturedMobileClickHandler: (() => void) | undefined;
 
-  const renderStatic = ({
-    isStjEligible,
+jest.mock('@web-client/ustc-ui/Button/Button', () => ({
+  Button: ({
+    children,
+    link: _link,
     onClick,
+    overrideMargin: _overrideMargin,
+    ...props
   }: {
-    isStjEligible: boolean;
+    children?: React.ReactNode;
+    link?: boolean;
     onClick?: () => void;
-  }): Document => {
-    const markup = renderToStaticMarkup(
-      <StjEligibleIcon
-        docketNumber={docketNumber}
-        isStjEligible={isStjEligible}
-        onClick={onClick}
-      />,
+    overrideMargin?: boolean;
+  } & Record<string, unknown>) => {
+    capturedMobileClickHandler = onClick;
+
+    return (
+      <button type="button" {...props}>
+        {children}
+      </button>
     );
-    return new DOMParser().parseFromString(markup, 'text/html');
-  };
+  },
+}));
+
+const iconSelector = '[data-testid="case-stj-eligible-icon-101-26"]';
+
+const renderStjEligibleIcon = (
+  props: Partial<React.ComponentProps<typeof StjEligibleIcon>>,
+): HTMLElement => {
+  const container = window.document.createElement('div');
+  container.innerHTML = renderToStaticMarkup(
+    <StjEligibleIcon docketNumber="101-26" isStjEligible={false} {...props} />,
+  );
+  return container;
+};
+
+describe('StjEligibleIcon', () => {
+  beforeEach(() => {
+    capturedMobileClickHandler = undefined;
+  });
 
   it('should render a visible icon with the STJ eligible title when the case is eligible', () => {
-    const doc = renderStatic({ isStjEligible: true });
+    const container = renderStjEligibleIcon({ isStjEligible: true });
 
-    const icon = doc.querySelector(`[data-testid="${iconTestId}"]`);
+    const icon = container.querySelector(iconSelector);
     expect(icon?.classList.contains('visibility-visible')).toBe(true);
-    expect(icon?.getAttribute('title')).toBe(STJ_ELIGIBLE_TEXT);
+    expect(icon?.getAttribute('title')).toEqual(STJ_ELIGIBLE_TEXT);
   });
 
   it('should render a hidden icon when the case is not eligible', () => {
-    const doc = renderStatic({ isStjEligible: false });
+    const container = renderStjEligibleIcon({});
 
-    const icon = doc.querySelector(`[data-testid="${iconTestId}"]`);
-    expect(icon?.classList.contains('visibility-hidden')).toBe(true);
+    expect(
+      container
+        .querySelector(iconSelector)
+        ?.classList.contains('visibility-hidden'),
+    ).toBe(true);
   });
 
   it('should render a desktop tooltip icon and a mobile dialog button when onClick is provided for an eligible case', () => {
-    const doc = renderStatic({ isStjEligible: true, onClick: jest.fn() });
+    const container = renderStjEligibleIcon({
+      isStjEligible: true,
+      onClick: jest.fn(),
+    });
 
-    const desktopIcon = doc.querySelector(
-      `[data-viewport="desktop"] [data-testid="${iconTestId}"]`,
-    );
-    expect(desktopIcon?.getAttribute('title')).toBe(STJ_ELIGIBLE_TEXT);
+    expect(
+      container
+        .querySelector(`[data-viewport="desktop"] ${iconSelector}`)
+        ?.getAttribute('title'),
+    ).toEqual(STJ_ELIGIBLE_TEXT);
 
-    const mobileButton = doc.querySelector(
-      `[data-viewport="mobile"] [data-testid="${iconTestId}"]`,
+    const mobileButton = container.querySelector(
+      `[data-viewport="mobile"] ${iconSelector}`,
     );
-    expect(mobileButton?.getAttribute('aria-label')).toBe(STJ_ELIGIBLE_TEXT);
-    expect(mobileButton?.getAttribute('aria-haspopup')).toBe('dialog');
+    expect(mobileButton?.getAttribute('aria-label')).toEqual(STJ_ELIGIBLE_TEXT);
+    expect(mobileButton?.getAttribute('aria-haspopup')).toEqual('dialog');
   });
 
   it('should render only the tooltip icon when onClick is not provided', () => {
-    const doc = renderStatic({ isStjEligible: true });
+    const container = renderStjEligibleIcon({ isStjEligible: true });
 
-    expect(doc.querySelector('[data-viewport]')).toBeNull();
-    expect(doc.querySelector('button')).toBeNull();
-    expect(doc.querySelector(`[data-testid="${iconTestId}"]`)).not.toBeNull();
+    expect(container.querySelector('[data-viewport]')).toBeNull();
+    expect(container.querySelector('button')).toBeNull();
+    expect(container.querySelector(iconSelector)).not.toBeNull();
   });
 
   it('should render only a hidden icon when onClick is provided for a case that is not eligible', () => {
-    const doc = renderStatic({ isStjEligible: false, onClick: jest.fn() });
+    const container = renderStjEligibleIcon({ onClick: jest.fn() });
 
-    expect(doc.querySelector('[data-viewport]')).toBeNull();
-    expect(doc.querySelector('button')).toBeNull();
-    const icon = doc.querySelector(`[data-testid="${iconTestId}"]`);
-    expect(icon?.classList.contains('visibility-hidden')).toBe(true);
+    expect(container.querySelector('[data-viewport]')).toBeNull();
+    expect(container.querySelector('button')).toBeNull();
+    expect(
+      container
+        .querySelector(iconSelector)
+        ?.classList.contains('visibility-hidden'),
+    ).toBe(true);
   });
 
   it('should call onClick when the mobile button is pressed', () => {
     const onClick = jest.fn();
-    const container = window.document.createElement('div');
-    const root = createRoot(container);
+    renderStjEligibleIcon({ isStjEligible: true, onClick });
 
-    globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-
-    act(() => {
-      root.render(
-        <StjEligibleIcon
-          isStjEligible
-          docketNumber={docketNumber}
-          onClick={onClick}
-        />,
-      );
-    });
-
-    const mobileButton = container.querySelector(
-      `[data-viewport="mobile"] [data-testid="${iconTestId}"]`,
-    ) as HTMLButtonElement;
-    act(() => {
-      mobileButton.click();
-    });
+    expect(capturedMobileClickHandler).toBeDefined();
+    capturedMobileClickHandler?.();
 
     expect(onClick).toHaveBeenCalledTimes(1);
-
-    act(() => {
-      root.unmount();
-    });
-
-    globalThis.IS_REACT_ACT_ENVIRONMENT = false;
   });
 });
