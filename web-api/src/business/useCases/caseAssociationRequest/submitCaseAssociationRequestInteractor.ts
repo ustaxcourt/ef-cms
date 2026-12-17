@@ -40,15 +40,13 @@ const submitCaseAssociationRequest = async (
 
   const caseEntity = await getCaseByDocketNumber({ docketNumber });
 
-  // The UI also calls this when an IRS practitioner already on the case files a
-  // document, so return before the sealed and filing checks rather than throwing.
   if (
     userIsDirectlyAssociated({
       aCase: caseEntity,
       userId: authorizedUser.userId,
     })
   ) {
-    return;
+    throw new UnauthorizedError('Practitioner is already associated with case');
   }
 
   if (isSealedCase(caseEntity)) {
@@ -103,8 +101,6 @@ const submitCaseAssociationRequest = async (
   }
 
   if (isIrsPractitioner) {
-    // IRS practitioners must also have filed an EA, LEA, or SOC, but it doesn't have to list specific filers.
-    // If the case has no respondent yet, a non-DOJ practitioner can instead file a first IRS document (e.g. an Answer).
     const hasFiledFirstIrsDocument =
       canUserFileFirstIrsFiling(user, caseEntity) &&
       entriesFiledByUser.some(entry =>

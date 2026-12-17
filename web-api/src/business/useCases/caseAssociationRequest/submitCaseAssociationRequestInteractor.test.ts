@@ -144,7 +144,7 @@ describe('submitCaseAssociationRequest', () => {
     ['private', mockPrivatePractitionerUser, 'privatePractitioners'],
     ['IRS', mockIrsPractitionerUser, 'irsPractitioners'],
   ])(
-    'should do nothing when the %s practitioner is already on the case, even if it is sealed',
+    'should throw an error when the %s practitioner is already on the case, even if it is sealed',
     async (_description, user, practitionersKey) => {
       getCaseByDocketNumber.mockResolvedValue({
         ...MOCK_CASE,
@@ -153,7 +153,9 @@ describe('submitCaseAssociationRequest', () => {
         [practitionersKey]: [{ userId: user.userId }],
       });
 
-      await expect(submit([], user)).resolves.toBeUndefined();
+      await expect(submit([], user)).rejects.toThrow(
+        'Practitioner is already associated with case',
+      );
       expect(associatePrivatePractitionerToCase).not.toHaveBeenCalled();
       expect(associateIrsPractitionerToCase).not.toHaveBeenCalled();
     },
