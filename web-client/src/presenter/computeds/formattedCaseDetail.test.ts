@@ -8,7 +8,7 @@ import { withAppContextDecorator } from '../../withAppContext';
 import { mockPetitioners } from '@web-client/presenter/computeds/mockFormattedCaseDetailTestFixtures';
 
 describe('formattedCaseDetail', () => {
-  const { STATUS_TYPES } = applicationContext.getConstants();
+  const { CASE_TYPES_MAP, STATUS_TYPES } = applicationContext.getConstants();
 
   const formattedCaseDetail = withAppContextDecorator(
     formattedCaseDetailComputed,
@@ -218,5 +218,22 @@ describe('formattedCaseDetail', () => {
     });
 
     expect(result.petitioners[0].isCurrentUser).toBeTruthy();
+  });
+
+  it('should set isStjEligible to false when the case has no stored value and no statistics to evaluate', () => {
+    const result = runCompute(formattedCaseDetail, {
+      state: {
+        ...getBaseState(petitionsClerkUser),
+        caseDetail: {
+          ...MOCK_CASE,
+          caseType: CASE_TYPES_MAP.deficiency,
+          isStjEligible: undefined,
+          procedureType: 'Regular',
+          statistics: undefined,
+        },
+      },
+    });
+
+    expect(result.isStjEligible).toBe(false);
   });
 });
