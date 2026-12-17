@@ -35,7 +35,7 @@ for cmd in docker trivy jq; do
 done
 mkdir -p "$OUTPUT_DIR"
 if [[ "$PULL" == true ]]; then
-  echo 'Pulling staging baseline...'
+  echo "Pulling baseline image: $BASELINE"
   docker pull "$BASELINE"
 fi
 # Explicitly require local availability so Trivy cannot silently retrieve an
