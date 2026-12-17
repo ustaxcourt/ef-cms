@@ -1,7 +1,3 @@
-#!/usr/bin/env node
-
-/** DAW-29: informational local comparison of two Trivy SARIF reports. */
-
 import { compareDockerSarif, parseArgs } from './compare-docker-sarif.helpers';
 
 try {

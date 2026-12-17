@@ -63,20 +63,20 @@ export const toReportFinding = (finding: Finding) => ({
 });
 
 export const compareDockerSarif = (options: Options): void => {
-  const stagingFindings = readSarifFindings(options.baseline);
-  const branchFindings = readSarifFindings(options.candidate);
+  const baselineFindings = readSarifFindings(options.baseline);
+  const candidateFindings = readSarifFindings(options.candidate);
 
-  if (stagingFindings === null) {
+  if (baselineFindings === null) {
     throw new Error(`Missing baseline SARIF: ${options.baseline}`);
   }
 
-  if (branchFindings === null) {
+  if (candidateFindings === null) {
     throw new Error(`Missing candidate SARIF: ${options.candidate}`);
   }
 
   const comparison = compareToolFindings({
-    stagingFindings,
-    branchFindings,
+    stagingFindings: baselineFindings,
+    branchFindings: candidateFindings,
     tool: 'trivy-image',
   });
 

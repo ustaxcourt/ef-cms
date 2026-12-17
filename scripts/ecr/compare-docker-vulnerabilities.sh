@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# DAW-29: Compare local candidate and staging baseline image vulnerabilities.
-# Requires bash, docker, trivy, jq. Read-only: no pushes or CI changes.
+# DAW-29: Compare a locally built candidate image against a selected baseline.
+# The baseline may be a published ECR image.
 set -euo pipefail
 
 usage() {
@@ -33,10 +33,19 @@ done
 for cmd in docker trivy jq; do
   command -v "$cmd" >/dev/null || { echo "Missing prerequisite: $cmd" >&2; exit 1; }
 done
+
 mkdir -p "$OUTPUT_DIR"
+rm -f \
+  "$OUTPUT_DIR/baseline.sarif" \
+  "$OUTPUT_DIR/candidate.sarif" \
+  "$OUTPUT_DIR/comparison.json"
+
 if [[ "$PULL" == true ]]; then
   echo "Pulling baseline image: $BASELINE"
-  docker pull "$BASELINE"
+
+docker pull \
+  --platform linux/amd64 \
+    "$BASELINE"
 fi
 # Explicitly require local availability so Trivy cannot silently retrieve an
 # unintended candidate or baseline when --pull-baseline is not specified.

@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# DAW-29: Build Docker images locally for vulnerability scanning.
-# Supports candidate and staging baseline builds.
+# DAW-29: Build candidate Docker images locally for vulnerability scanning.
+# The published ECR baseline is pulled separately, not rebuilt here.
 # No ECR uploads or CI/CD changes.
 
 REPO_ROOT="$(git rev-parse --show-toplevel)"
