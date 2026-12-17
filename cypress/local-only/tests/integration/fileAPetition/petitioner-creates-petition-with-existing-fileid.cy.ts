@@ -9,8 +9,6 @@ type CreateCaseRequestBody = {
 };
 
 describe('Petitioner creates petition with existing file id', () => {
-  // Set once in before(): Cypress clears the browser between tests, so these
-  // are plain variables, not aliases.
   let firstFilingBody: CreateCaseRequestBody;
   let createCaseUrl: string;
   let petitioner2Authorization: string;
@@ -30,8 +28,6 @@ describe('Petitioner creates petition with existing file id', () => {
       ).to.have.length.greaterThan(0);
     });
 
-    // petitioner2's token comes from the dashboard's case list request,
-    // which the app sends right after login.
     cy.intercept('GET', '**/cases').as('petitioner2Cases');
     loginAsPetitioner('petitioner2@example.com');
     cy.wait('@petitioner2Cases').then(({ request }) => {
@@ -75,8 +71,6 @@ describe('Petitioner creates petition with existing file id', () => {
   });
 
   it('should reject a petition reusing an existing corporateDisclosureFileId', () => {
-    // The first filing has no corporate disclosure statement, so reuse the
-    // petition's id, which is equally already in use.
     replayFilingReusing({
       corporateDisclosureFileId: firstFilingBody.petitionFileId,
     });

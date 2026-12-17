@@ -8,11 +8,6 @@ export type DocketEntryDocumentIdMatch = {
   documentStorageId: string;
 };
 
-/**
- * Returns every docket entry, on any case, whose docketEntryId,
- * documentStorageId, documentContentsId, or documentIdBeforeSignature
- * matches one of the supplied ids.
- */
 export const getDocketEntriesByDocumentIds = async ({
   documentIds,
 }: {
