@@ -10,11 +10,13 @@ export const StjEligibleIcon = ({
   docketNumber,
   isStjEligible,
   onClick,
+  tabIndex,
 }: {
   docketNumber: string;
   isStjEligible: boolean;
   /** On mobile, pressing the icon calls this when the case is eligible. */
   onClick?: () => void;
+  tabIndex?: number;
 }): React.ReactElement => {
   const testId = `case-stj-eligible-icon-${docketNumber}`;
 
@@ -25,6 +27,7 @@ export const StjEligibleIcon = ({
       iconClass="tw:text-primary"
       spanClass={isStjEligible ? 'visibility-visible' : 'visibility-hidden'}
       spanDataTestId={testId}
+      tabIndex={tabIndex}
       title={STJ_ELIGIBLE_TEXT}
     />
   );

@@ -13,10 +13,12 @@ jest.mock('@web-client/ustc-ui/Icon/StjEligibleIcon', () => ({
     docketNumber,
     isStjEligible,
     onClick,
+    tabIndex,
   }: {
     docketNumber: string;
     isStjEligible: boolean;
     onClick?: () => void;
+    tabIndex?: number;
   }) => {
     capturedStjClickHandler = onClick;
 
@@ -24,6 +26,7 @@ jest.mock('@web-client/ustc-ui/Icon/StjEligibleIcon', () => ({
       <span
         data-docket-number={docketNumber}
         data-is-stj-eligible={String(isStjEligible)}
+        data-tab-index={tabIndex}
         data-testid="stj-eligible-icon"
       />
     );
@@ -84,5 +87,67 @@ describe('CaseIcons', () => {
     capturedStjClickHandler?.();
 
     expect(onStjEligibleIconClick).toHaveBeenCalledTimes(1);
+  });
+
+  it('should make every icon reachable by tab when all icons are shown', () => {
+    const container = renderCaseIcons({
+      formattedCase: {
+        ...baseFormattedCase,
+        isAgedCase: true,
+        isSealed: true,
+        remoteTrialGranted: true,
+      },
+    });
+
+    expect(
+      container
+        .querySelector('[data-testid="case-aged-icon-101-26"]')
+        ?.getAttribute('tabindex'),
+    ).toEqual('0');
+    expect(
+      container
+        .querySelector('[data-testid="case-sealed-icon"]')
+        ?.getAttribute('tabindex'),
+    ).toEqual('0');
+    expect(
+      container
+        .querySelector('[data-testid="laptop"]')
+        ?.getAttribute('tabindex'),
+    ).toEqual('0');
+    expect(
+      container
+        .querySelector('[data-testid="stj-eligible-icon"]')
+        ?.getAttribute('data-tab-index'),
+    ).toEqual('0');
+  });
+
+  it('should leave hidden icons out of the tab order when no icons are shown', () => {
+    const container = renderCaseIcons({
+      formattedCase: {
+        ...baseFormattedCase,
+        isStjEligible: false,
+      },
+    });
+
+    expect(
+      container
+        .querySelector('[data-testid="case-aged-icon-101-26"]')
+        ?.hasAttribute('tabindex'),
+    ).toBe(false);
+    expect(
+      container
+        .querySelector('[data-testid="case-sealed-icon"]')
+        ?.hasAttribute('tabindex'),
+    ).toBe(false);
+    expect(
+      container
+        .querySelector('[data-testid="laptop"]')
+        ?.hasAttribute('tabindex'),
+    ).toBe(false);
+    expect(
+      container
+        .querySelector('[data-testid="stj-eligible-icon"]')
+        ?.hasAttribute('data-tab-index'),
+    ).toBe(false);
   });
 });
