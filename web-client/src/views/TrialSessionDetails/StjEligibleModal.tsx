@@ -1,5 +1,5 @@
 import { ConfirmModal } from '@web-client/ustc-ui/Modal/ConfirmModal';
-import { STJ_ELIGIBLE_TEXT } from '@web-client/ustc-ui/Icon/CaseIcons';
+import { STJ_ELIGIBLE_TEXT } from '@web-client/ustc-ui/Icon/StjEligibleIcon';
 import { connect } from '@web-client/presenter/shared.cerebral';
 import { sequences } from '@web-client/presenter/app.cerebral';
 import React from 'react';

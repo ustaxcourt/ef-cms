@@ -1,4 +1,4 @@
-import { STJ_ELIGIBLE_TEXT } from '@web-client/ustc-ui/Icon/CaseIcons';
+import { STJ_ELIGIBLE_TEXT } from '@web-client/ustc-ui/Icon/StjEligibleIcon';
 import { StjEligibleModal as ConnectedStjEligibleModal } from './StjEligibleModal';
 import React from 'react';
 import { createRoot } from 'react-dom/client';
