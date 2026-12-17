@@ -5,15 +5,21 @@ export const ConsolidatedCaseIcon = ({
   consolidatedIconTooltipText,
   inConsolidatedGroup,
   showLeadCaseIcon,
+  tabIndex,
 }: {
   inConsolidatedGroup: boolean;
   consolidatedIconTooltipText: string | undefined;
   showLeadCaseIcon: boolean;
+  tabIndex?: number;
 }) => {
   return (
     <>
       {inConsolidatedGroup && (
-        <span className="fa-layers fa-fw" title={consolidatedIconTooltipText}>
+        <span
+          className="fa-layers fa-fw"
+          tabIndex={tabIndex}
+          title={consolidatedIconTooltipText}
+        >
           <Icon
             aria-label={consolidatedIconTooltipText}
             className="fa-icon-blue"

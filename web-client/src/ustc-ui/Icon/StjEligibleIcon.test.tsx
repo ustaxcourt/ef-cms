@@ -61,6 +61,17 @@ describe('StjEligibleIcon', () => {
     expect(icon?.getAttribute('title')).toEqual(STJ_ELIGIBLE_TEXT);
   });
 
+  it('should set tabindex on the icon when tabIndex is provided', () => {
+    const container = renderStjEligibleIcon({
+      isStjEligible: true,
+      tabIndex: 0,
+    });
+
+    expect(
+      container.querySelector(iconSelector)?.getAttribute('tabindex'),
+    ).toEqual('0');
+  });
+
   it('should render a hidden icon when the case is not eligible', () => {
     const container = renderStjEligibleIcon({});
 
