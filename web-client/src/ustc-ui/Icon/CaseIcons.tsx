@@ -27,7 +27,9 @@ export function CaseIcons({
         spanClass={
           formattedCase.isAgedCase ? 'visibility-visible' : 'visibility-hidden'
         }
+        iconAriaLabel="There has not been activity on this case for the past 12 months."
         spanDataTestId={`case-aged-icon-${formattedCase.docketNumber}`}
+        tabIndex={formattedCase.isAgedCase ? 0 : undefined}
         title="There has not been activity on this case for the past 12 months."
       />
       <WrappedIcon
@@ -35,6 +37,7 @@ export function CaseIcons({
           formattedCase.isSealed ? 'visibility-visible' : 'visibility-hidden'
         }
         spanDataTestId="case-sealed-icon"
+        tabIndex={formattedCase.isSealed ? 0 : undefined}
         title="Sealed"
         icon="lock"
         iconAriaLabel="Sealed"
@@ -47,6 +50,7 @@ export function CaseIcons({
             : 'visibility-hidden'
         }
         spanDataTestId="laptop"
+        tabIndex={formattedCase.remoteTrialGranted ? 0 : undefined}
         title="Motion to Proceed Remotely Granted"
         icon="laptop"
         iconAriaLabel="Motion to Proceed Remotely Granted"
@@ -55,6 +59,7 @@ export function CaseIcons({
       <StjEligibleIcon
         docketNumber={formattedCase.docketNumber}
         isStjEligible={!!formattedCase.isStjEligible}
+        tabIndex={formattedCase.isStjEligible ? 0 : undefined}
         onClick={onStjEligibleIconClick}
       />
       <span
@@ -69,6 +74,7 @@ export function CaseIcons({
           }
           inConsolidatedGroup={formattedCase.inConsolidatedGroup}
           showLeadCaseIcon={formattedCase.isLeadCase}
+          tabIndex={formattedCase.inConsolidatedGroup ? 0 : undefined}
         />
       </span>
     </div>
