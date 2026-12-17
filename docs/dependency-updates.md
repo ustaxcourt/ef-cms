@@ -110,6 +110,11 @@ When updating Node.js, keep in mind:
 
 #### 2.2 Update `Dockerfile` as needed
 
+Use the published images in **AWS ECR for staging** as the baseline, not a build from the Git `staging` branch. Pair each ECR image with its local build:
+
+- Main (`ef-cms-us-east-1`): build locally from [Dockerfile](../Dockerfile). [Dockerfile-local](../Dockerfile-local) builds a separate test runner on top of the main image.
+- Batch (`docket-entry-zipper`): build locally from the [Batch Dockerfile](../web-api/terraform/modules/batch/docker-image/Dockerfile). Use its containing directory as the build context.
+
 Check if updates are necessary for the main `Dockerfile`. We base this image on `cypress/browsers`, a debian linux image that contains the latest (headless) versions of Chrome, Firefox, and Edge.
 
 - Base image - `cypress/browsers`
