@@ -42,6 +42,7 @@ type IconWithTooltipProps = {
   size?: FontAwesomeIconProps['size'];
   spanDataTestId?: string;
   ariaHidden?: boolean | undefined;
+  tabIndex?: number;
 };
 
 export const WrappedIcon: React.FC<IconWithTooltipProps> = ({
@@ -56,12 +57,14 @@ export const WrappedIcon: React.FC<IconWithTooltipProps> = ({
   onClick,
   spanDataTestId,
   ariaHidden,
+  tabIndex,
 }) => {
   return (
     <span
       data-testid={spanDataTestId}
       aria-label={spanAriaLabel}
       className={spanClass}
+      tabIndex={tabIndex}
       title={title}
     >
       <FontAwesomeIcon
