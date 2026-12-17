@@ -1,12 +1,17 @@
 import type { Interception } from 'cypress/types/net-stubbing';
 import {
   loginAsDocketClerk,
+  loginAsIrsPractitioner,
+  loginAsIrsPractitioner1,
   loginAsPetitionsClerk,
   loginAsPrivatePractitioner,
 } from '../../../../helpers/authentication/login-as-helpers';
 import { goToCase } from '../../../../helpers/caseDetail/go-to-case';
 import { createAndServePaperPetition } from '../../../../helpers/fileAPetition/create-and-serve-paper-petition';
-import { associatePrivatePractitionerOnCase } from '../../../../helpers/practitioner/associate-practitioner-to-case';
+import {
+  associateIrsPractitionerOnCase,
+  associatePrivatePractitionerOnCase,
+} from '../../../../helpers/practitioner/associate-practitioner-to-case';
 
 const removePrivatePractitionerFromCase = (docketNumber: string) => {
   loginAsDocketClerk();
@@ -15,6 +20,18 @@ const removePrivatePractitionerFromCase = (docketNumber: string) => {
   cy.get('[data-testid="tab-parties"]').click();
   cy.get('[data-testid="edit-private-practitioner-counsel"]').click();
   cy.get('[data-testid="remove-petitioner-counsel-button"]').click();
+  cy.get('[data-testid="modal-button-confirm"]').click();
+  cy.get('[data-testid="success-alert"]').should('be.visible');
+};
+
+const removeIrsPractitionerFromCase = (docketNumber: string) => {
+  loginAsDocketClerk();
+  goToCase(docketNumber);
+  cy.get('[data-testid="tab-case-information"]').click();
+  cy.get('[data-testid="tab-parties"]').click();
+  cy.get('[data-testid="respondent-counsel"]').click();
+  cy.get('[data-testid="edit-respondent-counsel-link"]').click();
+  cy.get('[data-testid="remove-respondent-btn"]').click();
   cy.get('[data-testid="modal-button-confirm"]').click();
   cy.get('[data-testid="success-alert"]').should('be.visible');
 };
@@ -46,7 +63,7 @@ describe('Practitioner adds self to case', () => {
   });
 
   describe('Private Practitioner', () => {
-    it.skip('prevents a private practitioner from self-associating with case if case is sealed', () => {
+    it('prevents a private practitioner from self-associating with case if case is sealed', () => {
       cy.get('@docketNumber').then(docketNumber => {
         // add self to case and get the request /users/:userId/case/:docketNumber
         loginAsPrivatePractitioner();
@@ -60,7 +77,6 @@ describe('Practitioner adds self to case', () => {
 
         // docketClerk removes privatePractitioner and seals the case
         removePrivatePractitionerFromCase(docketNumber);
-
         goToCase(docketNumber);
         cy.get('[data-testid="tab-case-information"]').click();
         cy.get('[data-testid="seal-case-button"]').click();
@@ -75,7 +91,7 @@ describe('Practitioner adds self to case', () => {
         });
       });
     });
-    it.skip('prevents a private practitioner from self-associating with case if it does not represent a filer', () => {
+    it('prevents a private practitioner from self-associating with case if it does not represent a filer', () => {
       cy.get('@docketNumber').then(docketNumber => {
         // add self to case and get the request /users/:userId/case/:docketNumber
         loginAsPrivatePractitioner();
@@ -98,7 +114,7 @@ describe('Practitioner adds self to case', () => {
         });
       });
     });
-    it.skip('prevents a private practitioner from self-associating with case if they did not file an entry of appearance with filers', () => {
+    it('prevents a private practitioner from self-associating with case if they did not file an entry of appearance with filers', () => {
       cy.get('@docketNumber').then(docketNumber => {
         // add self to case and get the request /users/:userId/case/:docketNumber
         loginAsPrivatePractitioner();
@@ -132,8 +148,57 @@ describe('Practitioner adds self to case', () => {
   });
 
   describe('IRS Practitioner', () => {
-    it.skip('prevents an irs practitioner from self-associating with case if case is sealed', () => {});
-    it.skip('prevents an irs practitioner from self-associating with case if they did not file an Entry of Appearance and are not the first irs practitioner to be assigned to the case', () => {});
-    it.skip('prevents an irs practitioner from self-associating with case if they are not assigned to the case', () => {});
+    it('prevents an irs practitioner from self-associating with case if case is sealed', () => {
+      cy.get('@docketNumber').then(docketNumber => {
+        loginAsIrsPractitioner();
+        cy.intercept('PUT', `**/users/*/case/${docketNumber}`).as(
+          'associateCase',
+        );
+        associateIrsPractitionerOnCase(docketNumber);
+        cy.wait('@associateCase').its('response.statusCode').should('eq', 200);
+
+        // docketClerk removes irsPractitioner and seals the case
+        removeIrsPractitionerFromCase(docketNumber);
+        goToCase(docketNumber);
+        cy.get('[data-testid="tab-case-information"]').click();
+        cy.get('[data-testid="seal-case-button"]').click();
+        cy.get('[data-testid="modal-button-confirm"]').click();
+        cy.get('.usa-alert--success').contains('Case sealed');
+
+        replayAssociateCaseRequest().then(response => {
+          expect(response.status).to.eq(403);
+          expect(response.body).to.eq(
+            'Cannot self associate with a sealed case',
+          );
+        });
+      });
+    });
+    it('prevents an irs practitioner from self-associating with case if they did not file an Entry of Appearance and are not the first irs practitioner to be assigned to the case', () => {
+      cy.get('@docketNumber').then(docketNumber => {
+        loginAsIrsPractitioner();
+        cy.intercept('PUT', `**/users/*/case/${docketNumber}`).as(
+          'associateCase',
+        );
+        associateIrsPractitionerOnCase(docketNumber);
+        cy.wait('@associateCase').its('response.statusCode').should('eq', 200);
+
+        cy.intercept('GET', '**/users').as('getUser');
+        loginAsIrsPractitioner1();
+        cy.wait('@getUser').then(({ request, response: userResponse }) => {
+          expect(userResponse!.body.email).to.eq(
+            'irspractitioner1@example.com',
+          );
+
+          replayAssociateCaseRequest({}, request.headers.authorization).then(
+            response => {
+              expect(response.status).to.eq(403);
+              expect(response.body).to.eq(
+                'IRS practitioner must file an entry of appearance to be associated with the case',
+              );
+            },
+          );
+        });
+      });
+    });
   });
 });
