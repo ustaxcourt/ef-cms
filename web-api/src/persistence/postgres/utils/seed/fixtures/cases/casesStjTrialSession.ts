@@ -29,6 +29,8 @@ export const SEEDED_DOCKET_NUMBERS_STJ = {
   '465-26': '465-26',
   '466-26': '466-26',
   '467-26': '467-26',
+  '471-26': '471-26',
+  '472-26': '472-26',
 } as const;
 
 const caseCreatedAt = createISODateString();
@@ -79,10 +81,13 @@ const baseReadyForTrialCase = {
   orderForRatification: false,
   orderToShowCause: false,
   partyType: PARTY_TYPES.petitioner,
+  petitionPaymentDate: caseReceivedAt,
+  petitionPaymentMethod: 'check',
   petitionPaymentStatus: PAYMENT_STATUS.PAID,
   preferredTrialCity: STJ_SEED_TRIAL_LOCATION,
   procedureType: PROCEDURE_TYPES_MAP.regular,
-  qcCompleteForTrial: {},
+  // QC complete for the uncalendared session so Set Calendar calendars them.
+  qcCompleteForTrial: { [STJ_SEED_UNCALENDARED_TRIAL_SESSION_ID]: true },
   receivedAt: caseReceivedAt,
   petitioners: [],
   docketEntries: [],
@@ -246,6 +251,50 @@ export const casesStjTrialSession: Omit<RawCase, 'docketNumberWithSuffix'>[] = [
       createPetitioner({
         contactId: 'b8d1f6e2-5a3c-4d9b-0f2e-1c4a7b9d3e5f',
         name: 'STJ Ineligible Passport Removed From Trial',
+      }),
+    ],
+  },
+  {
+    // Lead case of a consolidated group that is also sealed and has a remote
+    // trial granted, so all icons render together and their order can be checked.
+    ...baseReadyForTrialCase,
+    caseCaption: 'STJ Eligible Sealed Remote Lead Case, Petitioner',
+    caseType: CASE_TYPES_MAP.cdp,
+    docketNumber: SEEDED_DOCKET_NUMBERS_STJ['471-26'],
+    docketNumberSuffix: DOCKET_NUMBER_SUFFIXES.LIEN_LEVY,
+    initialCaption: 'STJ Eligible Sealed Remote Lead Case, Petitioner',
+    initialDocketNumberSuffix: DOCKET_NUMBER_SUFFIXES.LIEN_LEVY,
+    isSealed: true,
+    isStjEligible: true,
+    leadDocketNumber: SEEDED_DOCKET_NUMBERS_STJ['471-26'],
+    remoteTrialGranted: true,
+    remoteTrialGrantedDate: caseReceivedAt,
+    sealedDate: caseReceivedAt,
+    sortableDocketNumber: 2026000471,
+    status: CASE_STATUS_TYPES.generalDocketReadyForTrial,
+    petitioners: [
+      createPetitioner({
+        contactId: '9a4e7c21-3f5b-4d8a-b6e2-7c1d9f0a4b71',
+        name: 'STJ Eligible Sealed Remote Lead Case',
+      }),
+    ],
+  },
+  {
+    ...baseReadyForTrialCase,
+    caseCaption: 'STJ Eligible Whistleblower Member Case, Petitioner',
+    caseType: CASE_TYPES_MAP.whistleblower,
+    docketNumber: SEEDED_DOCKET_NUMBERS_STJ['472-26'],
+    docketNumberSuffix: DOCKET_NUMBER_SUFFIXES.WHISTLEBLOWER,
+    initialCaption: 'STJ Eligible Whistleblower Member Case, Petitioner',
+    initialDocketNumberSuffix: DOCKET_NUMBER_SUFFIXES.WHISTLEBLOWER,
+    isStjEligible: true,
+    leadDocketNumber: SEEDED_DOCKET_NUMBERS_STJ['471-26'],
+    sortableDocketNumber: 2026000472,
+    status: CASE_STATUS_TYPES.generalDocketReadyForTrial,
+    petitioners: [
+      createPetitioner({
+        contactId: '2d6b8f13-7e4a-4c9d-a5f1-3b8e0c2d6472',
+        name: 'STJ Eligible Whistleblower Member Case',
       }),
     ],
   },
