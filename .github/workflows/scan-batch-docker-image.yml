@@ -1,0 +1,40 @@
+name: Scan Batch Docker Image
+
+on:
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    environment:
+      name: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/dawson-deployment-setup
+        with:
+          aws-role-arn: ${{ vars.AWS_ROLE_ARN }}
+      - name: Install Trivy
+        uses: aquasecurity/setup-trivy@e07451d2e059ed86c2870430ea286b3a9e0bf241
+
+      ############################################# Option 1 ################################################################
+
+      - name: Retrieve the 'batch' Docker image from ECR
+        run: |
+          ECR_URL="${AWS_ACCOUNT_ID}.dkr.ecr.${AWS_REGION}.amazonaws.com"
+          BATCH_DOCKER_IMAGE_NAME="docket-entry-zipper-${ENV}-${CURRENT_COLOR}-${AWS_REGION}"
+          aws ecr get-login-password --region $AWS_REGION | docker login --username AWS --password-stdin $ECR_URL
+          docker pull "${ECR_URL}/${BATCH_DOCKER_IMAGE_NAME}:latest"
+      - name: Scan the 'batch' Docker image for vulnerabilities
+        run: |
+          BATCH_DOCKER_IMAGE_NAME="docket-entry-zipper-${ENV}-${CURRENT_COLOR}-${AWS_REGION}"
+          trivy image scan --exit-code 1 --severity HIGH,CRITICAL "${BATCH_DOCKER_IMAGE_NAME}:latest"
+
+      ############################################# Option 2 ################################################################
+
+      - name: Retrieve the 'batch' Docker image from ECR and scan for vulnerabilities
+        run: scripts/ecr/scan-ecr-image.ts
