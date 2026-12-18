@@ -33,7 +33,10 @@ describe('createSpinner', () => {
   });
 
   it('writes plain progress lines when stdout does not support terminal controls', () => {
-    Reflect.deleteProperty(process.stdout, 'clearLine');
+    Object.defineProperty(process.stdout, 'clearLine', {
+      configurable: true,
+      value: undefined,
+    });
 
     const spinner = createSpinner('Starting validation...');
     spinner.update('Still validating...');
@@ -50,7 +53,10 @@ describe('createSpinner', () => {
   });
 
   it('writes a plain failure line when stdout does not support terminal controls', () => {
-    Reflect.deleteProperty(process.stdout, 'clearLine');
+    Object.defineProperty(process.stdout, 'clearLine', {
+      configurable: true,
+      value: undefined,
+    });
 
     const spinner = createSpinner('Starting validation...');
     spinner.fail('Validation failed.');
