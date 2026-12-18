@@ -42,6 +42,7 @@ type IconWithTooltipProps = {
   size?: FontAwesomeIconProps['size'];
   spanDataTestId?: string;
   ariaHidden?: boolean | undefined;
+  tabIndex?: number;
 };
 
 export const WrappedIcon: React.FC<IconWithTooltipProps> = ({
@@ -56,17 +57,26 @@ export const WrappedIcon: React.FC<IconWithTooltipProps> = ({
   onClick,
   spanDataTestId,
   ariaHidden,
+  tabIndex,
 }) => {
+  // A focusable span must carry the role and name itself; otherwise screen
+  // readers announce it as a generic "group" when it receives focus.
+  const isFocusable = tabIndex !== undefined;
+
   return (
     <span
       data-testid={spanDataTestId}
-      aria-label={spanAriaLabel}
+      aria-label={
+        isFocusable ? (spanAriaLabel ?? iconAriaLabel ?? title) : spanAriaLabel
+      }
       className={spanClass}
+      role={isFocusable ? 'img' : undefined}
+      tabIndex={tabIndex}
       title={title}
     >
       <FontAwesomeIcon
-        aria-hidden={ariaHidden}
-        aria-label={iconAriaLabel}
+        aria-hidden={isFocusable ? true : ariaHidden}
+        aria-label={isFocusable ? undefined : iconAriaLabel}
         color={color}
         onClick={onClick}
         icon={icon}

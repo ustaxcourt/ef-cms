@@ -15,12 +15,14 @@ export const EligibleCases = connect(
     trialSessionId: state.trialSession.trialSessionId,
     updateQcCompleteForTrialSequence:
       sequences.updateQcCompleteForTrialSequence,
+    openCleanModalSequence: sequences.openCleanModalSequence,
   },
   function EligibleCases({
     formattedEligibleCases,
     trialSessionDetailsHelper,
     trialSessionId,
     updateQcCompleteForTrialSequence,
+    openCleanModalSequence,
   }) {
     return (
       <React.Fragment>
@@ -83,7 +85,14 @@ export const EligibleCases = connect(
                 data-testid={`table-row-${eligibleCase.docketNumber}`}
               >
                 <td>
-                  <CaseIcons formattedCase={eligibleCase} />
+                  <CaseIcons
+                    formattedCase={eligibleCase}
+                    onStjEligibleIconClick={() =>
+                      openCleanModalSequence({
+                        showModal: 'StjEligibleModal',
+                      })
+                    }
+                  />
                 </td>
                 <td>
                   <span
