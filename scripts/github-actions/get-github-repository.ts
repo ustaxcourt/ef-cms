@@ -7,4 +7,4 @@ const originRemoteUrl = execFileSync('git', ['remote', 'get-url', 'origin'], {
   encoding: 'utf8',
 });
 
-process.stdout.write(getGitHubRepositoryFromRemoteUrl(originRemoteUrl));
+process.stdout.write(`${getGitHubRepositoryFromRemoteUrl(originRemoteUrl)}\n`);

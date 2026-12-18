@@ -1,132 +1,152 @@
 [
   {
-    "code": "dev",
     "branch": "develop",
     "canSourceEcrImage": true,
+    "code": "dev",
     "elasticsearchInstanceType": "t2.small.elasticsearch",
+    "forcePushProtected": false,
+    "isIrs": false,
     "isProduction": false,
-    "isTest": false,
-    "forcePushProtected": false
+    "isTest": false
   },
   {
-    "code": "exp1",
     "branch": "experimental1",
     "canSourceEcrImage": true,
+    "code": "exp1",
     "elasticsearchInstanceType": "t2.small.elasticsearch",
+    "forcePushProtected": false,
+    "isIrs": false,
     "isProduction": false,
-    "isTest": false,
-    "forcePushProtected": false
+    "isTest": false
   },
   {
-    "code": "exp2",
     "branch": "experimental2",
     "canSourceEcrImage": true,
+    "code": "exp2",
     "elasticsearchInstanceType": "t2.small.elasticsearch",
+    "forcePushProtected": false,
+    "isIrs": false,
     "isProduction": false,
-    "isTest": false,
-    "forcePushProtected": false
+    "isTest": false
   },
   {
-    "code": "exp3",
     "branch": "experimental3",
     "canSourceEcrImage": true,
+    "code": "exp3",
     "elasticsearchInstanceType": "t2.small.elasticsearch",
+    "forcePushProtected": false,
+    "isIrs": false,
     "isProduction": false,
-    "isTest": false,
-    "forcePushProtected": false
+    "isTest": false
   },
   {
-    "code": "exp4",
     "branch": "experimental4",
     "canSourceEcrImage": true,
+    "code": "exp4",
     "elasticsearchInstanceType": "t2.small.elasticsearch",
+    "forcePushProtected": false,
+    "isIrs": false,
     "isProduction": false,
-    "isTest": false,
-    "forcePushProtected": false
+    "isTest": false
   },
   {
-    "code": "exp5",
     "branch": "experimental5",
     "canSourceEcrImage": true,
+    "code": "exp5",
     "elasticsearchInstanceType": "t2.small.elasticsearch",
+    "forcePushProtected": false,
+    "isIrs": false,
     "isProduction": false,
-    "isTest": false,
-    "forcePushProtected": false
+    "isTest": false
   },
   {
-    "code": "exp6",
     "branch": "experimental6",
     "canSourceEcrImage": true,
+    "code": "exp6",
+    "elasticsearchInstanceType": "t2.small.elasticsearch",
+    "forcePushProtected": false,
+    "isIrs": false,
     "isProduction": false,
-    "isTest": false,
-    "forcePushProtected": false
+    "isTest": false
   },
   {
-    "code": "exp7",
     "branch": "experimental7",
     "canSourceEcrImage": true,
+    "code": "exp7",
+    "elasticsearchInstanceType": "t2.small.elasticsearch",
+    "forcePushProtected": false,
+    "isIrs": false,
     "isProduction": false,
-    "isTest": false,
-    "forcePushProtected": false
+    "isTest": false
   },
   {
-    "code": "exp8",
     "branch": "experimental8",
     "canSourceEcrImage": true,
+    "code": "exp8",
+    "elasticsearchInstanceType": "t2.small.elasticsearch",
+    "forcePushProtected": false,
+    "isIrs": false,
     "isProduction": false,
-    "isTest": false,
-    "forcePushProtected": false
+    "isTest": false
   },
   {
-    "code": "exp9",
     "branch": "experimental9",
     "canSourceEcrImage": true,
-    "isProduction": false,
-    "isTest": false,
-    "forcePushProtected": false
-  },
-  {
-    "code": "irs",
-    "branch": "irs",
+    "code": "exp9",
     "elasticsearchInstanceType": "t2.small.elasticsearch",
+    "forcePushProtected": false,
+    "isIrs": false,
     "isProduction": false,
-    "isTest": false,
+    "isTest": false
+  },
+  {
+    "branch": "irs",
+    "canSourceEcrImage": false,
+    "code": "irs",
+    "elasticsearchInstanceType": "t2.small.elasticsearch",
+    "forcePushProtected": false,
     "isIrs": true,
-    "forcePushProtected": false
-  },
-  {
-    "code": "mig",
-    "branch": "migration",
-    "elasticsearchInstanceType": "r5.xlarge.elasticsearch",
     "isProduction": false,
-    "isTest": false,
-    "forcePushProtected": false
+    "isTest": false
   },
   {
-    "code": "prod",
-    "branch": "prod",
+    "branch": "migration",
+    "canSourceEcrImage": false,
+    "code": "mig",
     "elasticsearchInstanceType": "r5.xlarge.elasticsearch",
-    "isProduction": true,
-    "isTest": false,
-    "forcePushProtected": true
+    "forcePushProtected": false,
+    "isIrs": false,
+    "isProduction": false,
+    "isTest": false
   },
   {
-    "code": "stg",
+    "branch": "prod",
+    "canSourceEcrImage": false,
+    "code": "prod",
+    "elasticsearchInstanceType": "r5.xlarge.elasticsearch",
+    "forcePushProtected": true,
+    "isIrs": false,
+    "isProduction": true,
+    "isTest": false
+  },
+  {
     "branch": "staging",
     "canSourceEcrImage": true,
+    "code": "stg",
     "elasticsearchInstanceType": "t2.medium.elasticsearch",
+    "forcePushProtected": true,
+    "isIrs": false,
     "isProduction": false,
-    "isStaging": true,
-    "isTest": false,
-    "forcePushProtected": true
+    "isStaging": true
   },
   {
-    "code": "test",
     "branch": "test",
     "canSourceEcrImage": true,
+    "code": "test",
     "elasticsearchInstanceType": "r5.xlarge.elasticsearch",
+    "forcePushProtected": true,
+    "isIrs": false,
     "isProduction": false,
-    "isTest": true,
-    "forcePushProtected": true
+    "isTest": true
   }
 ]
