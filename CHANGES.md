@@ -1,3 +1,16 @@
+<details><summary>Dependency Updates - Week of 2026-12-07</summary>
+
+## Manual Deployment Steps
+
+### Before Deployment
+
+#### Deploy Docker container `4.3.108` from dev
+
+```bash
+npm run deploy:ci-image:from dev
+```
+
+</details>
 <details><summary>10574 - GitHub Actions deployment workflow setup</summary>
 
 ## Manual Deployment Steps
