@@ -63,3 +63,9 @@ variable "alert_sns_topic_arn" {
   type = string
 }
 
+
+variable "update_pending_petition_payments_schedule" {
+  type        = string
+  description = "EventBridge schedule expression for the pending petition payment update. Cron is evaluated in UTC; the default 17:00 UTC is noon EST / 1 PM EDT."
+  default     = "cron(0 17 * * ? *)"
+}

@@ -163,6 +163,7 @@ export const EditCaseDetails = connect(
 
           <div className="button-container">
             <Button
+              data-testid="save-case-details-button"
               onClick={() => {
                 updateCaseDetailsSequence();
               }}
