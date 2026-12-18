@@ -3,17 +3,19 @@ import { CaseIcons } from '@web-client/ustc-ui/Icon/CaseIcons';
 import { CaseLink } from '@web-client/ustc-ui/CaseLink/CaseLink';
 import { Paginator } from '@web-client/ustc-ui/Pagination/Paginator';
 import { focusPaginatorTop } from '@web-client/presenter/utilities/focusPaginatorTop';
-import { state } from '@web-client/presenter/app.cerebral';
+import { sequences, state } from '@web-client/presenter/app.cerebral';
 import React, { useRef } from 'react';
 import { useClientSidePaginator } from '@web-client/utilities/useClientSidePaginator';
 import classNames from 'classnames';
 
 export const TrialLocationEligibleCasesTable = connect(
   {
+    openCleanModalSequence: sequences.openCleanModalSequence,
     trialLocationHelper: state.trialLocationHelper,
     trialLocationPage: state.trialLocationPage,
   },
   function TrialLocationEligibleCasesTable({
+    openCleanModalSequence,
     trialLocationHelper,
     trialLocationPage,
   }) {
@@ -54,7 +56,7 @@ export const TrialLocationEligibleCasesTable = connect(
               <thead>
                 <tr>
                   <th
-                    aria-label="Icons for consolidated cases"
+                    aria-label="Icons for consolidated and STJ eligible cases"
                     className="icon-column"
                   />
                   <th aria-label="Docket Number" className="width-card">
@@ -75,7 +77,14 @@ export const TrialLocationEligibleCasesTable = connect(
                     data-testid={`eligible-case-${eligibleCase.docketNumber}`}
                   >
                     <td>
-                      <CaseIcons formattedCase={eligibleCase} />
+                      <CaseIcons
+                        formattedCase={eligibleCase}
+                        onStjEligibleIconClick={() =>
+                          openCleanModalSequence({
+                            showModal: 'StjEligibleModal',
+                          })
+                        }
+                      />
                     </td>
                     <td>
                       <CaseLink formattedCase={eligibleCase} target="_blank" />

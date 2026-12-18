@@ -159,6 +159,7 @@ export type BlockedFormattedCase = {
   inConsolidatedGroup: boolean;
   consolidatedIconTooltipText?: string;
   isLeadCase: boolean;
+  isStjEligible?: boolean;
   blockedDateEarliest: string;
   blocked?: boolean;
   automaticBlocked?: boolean;

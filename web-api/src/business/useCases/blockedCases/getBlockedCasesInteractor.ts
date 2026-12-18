@@ -2,9 +2,13 @@ import {
   ROLE_PERMISSIONS,
   isAuthorized,
 } from '@shared/authorization/authorizationClientService';
+import { Case } from '@shared/business/entities/cases/Case';
 import { UnauthorizedError } from '@web-api/errors/errors';
 import { UnknownAuthUser } from '@shared/business/entities/authUser/AuthUser';
-import { getBlockedCasesForTrialLocation } from '@web-api/persistence/postgres/cases/reports/getBlockedCasesForTrialLocation';
+import {
+  BlockedCaseData,
+  getBlockedCasesForTrialLocation,
+} from '@web-api/persistence/postgres/cases/reports/getBlockedCasesForTrialLocation';
 import { DEFAULT_FILTERED_BLOCKED_CASE_STATUSES } from '@shared/business/entities/EntityConstants';
 
 /**
@@ -24,7 +28,7 @@ export const getBlockedCasesInteractor = async (
     blockedCaseFilter?: typeof DEFAULT_FILTERED_BLOCKED_CASE_STATUSES;
   },
   authorizedUser: UnknownAuthUser,
-) => {
+): Promise<BlockedCaseData[]> => {
   if (!isAuthorized(authorizedUser, ROLE_PERMISSIONS.BLOCK_CASE)) {
     throw new UnauthorizedError('Unauthorized');
   }
@@ -34,5 +38,15 @@ export const getBlockedCasesInteractor = async (
     blockedCaseFilter,
   );
 
-  return foundCases;
+  return foundCases.map(({ caseType, statistics, ...blockedCase }) => ({
+    ...blockedCase,
+    isStjEligible: !!(
+      blockedCase.isStjEligible ??
+      Case.isStjEligible({
+        caseType,
+        procedureType: blockedCase.procedureType,
+        statistics,
+      } as Case)
+    ),
+  }));
 };
