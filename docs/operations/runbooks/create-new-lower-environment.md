@@ -95,7 +95,7 @@ This runbook describes the process of creating a new DAWSON lower environment in
         --opensearch-logs-instance-type "<LOWER ENV LOG INSTANCE TYPE>" \
         --opensearch-logs-volume-size <LOWER ENV LOG VOLUME SIZE GB>
       ```
-1. Create the `[env]_deploy` secrets for this environment, populating the values appropriately:
+1. Create the `[env]_deploy` secret for this environment, populating the values appropriately:
    1. Lower environment:
       ```bash
       scripts/secrets/create-env-secrets.ts \
@@ -128,6 +128,33 @@ This runbook describes the process of creating a new DAWSON lower environment in
         --rds-min-capacity <PROD-LIKE MIN CAPACITY> \
         --rum-sample-rate <RUM SAMPLE RATE>
       ```
+1. If this is a prod-like environment, create its `efcms-deployer` secret by copying the canonical production secret:
+   ```bash
+   (
+     set -euo pipefail
+     export PRODUCTION_AWS_PROFILE="<AWS profile name for the production account>"
+     aws sso login --profile "$PRODUCTION_AWS_PROFILE"
+     secret_string_file="$(mktemp)"
+     chmod 600 "$secret_string_file"
+     trap 'rm -f -- "$secret_string_file"' EXIT
+
+     aws secretsmanager get-secret-value \
+       --profile "$PRODUCTION_AWS_PROFILE" \
+       --region us-east-1 \
+       --secret-id efcms-deployer \
+       --query SecretString \
+       --output text > "$secret_string_file"
+
+     aws secretsmanager create-secret \
+       --profile "$AWS_PROFILE" \
+       --region us-east-1 \
+       --name efcms-deployer \
+       --description "GitHub App credentials for deployment workflow dispatch" \
+       --secret-string "file://$secret_string_file"
+   )
+   ```
+   Use `put-secret-value` rather than `create-secret` if the target already has
+   this secret and needs the current version.
 1. Create Cloudwatch log groups:
    ```bash
    scripts/cloudwatch/create-missing-log-groups.sh "$ENV"

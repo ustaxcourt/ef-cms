@@ -48,10 +48,12 @@ describe('write-github-env.helpers', () => {
           ENV: 'jest',
           MIGRATE_FLAG: 'false',
           POSTGRES_HOST: 'postgres',
+          PRODUCTION_ENVIRONMENT_CODE: 'prod',
           REGION: 'us-east-1',
           SOURCE_ELASTICSEARCH: 'source',
           SOURCE_TABLE: 'table',
           STAGE: 'jest',
+          TEST_ENVIRONMENT_CODE: 'test',
           USER_POOL_ID: 'pool',
           USER_POOL_IRS_ID: 'irs-pool',
         },
@@ -109,6 +111,7 @@ describe('write-github-env.helpers', () => {
         getGitHubMaskCommands([
           { name: 'APP_PASSWORD', value: 'one%\ntwo' },
           { name: 'APP_DOMAIN', value: 'example.gov' },
+          { name: 'BYPASS_CACHE', value: 'cache' },
           { name: 'CONTACT_EMAIL', value: '' },
         ]),
       ).toEqual(['::add-mask::one%25%0Atwo']);
@@ -121,13 +124,17 @@ describe('write-github-env.helpers', () => {
             AWS_ACCESS_KEY_ID: 'access-key',
             CIRCLE_MACHINE_USER_TOKEN: 'circle-token',
             CONTACT_EMAIL: 'operator@example.gov',
+            DEFAULT_ACCOUNT_PASS: 'account-password',
             UNUSED_TOKEN: '',
+            USTC_ADMIN_PASS: 'admin-password',
           }),
         ),
       ).toEqual([
         '::add-mask::access-key',
         '::add-mask::circle-token',
         '::add-mask::operator@example.gov',
+        '::add-mask::account-password',
+        '::add-mask::admin-password',
       ]);
     });
   });
@@ -146,10 +153,12 @@ describe('write-github-env.helpers', () => {
         GITHUB_ACTIONS_DEPLOY_TOKEN: 'deployment-token',
         MIGRATE_FLAG: 'false',
         POSTGRES_HOST: 'postgres-host',
+        PRODUCTION_ENVIRONMENT_CODE: 'prod',
         REGION: 'us-east-1',
         SOURCE_ELASTICSEARCH: 'source-search',
         SOURCE_TABLE: 'source-table',
         STAGE: 'jest',
+        TEST_ENVIRONMENT_CODE: 'test',
         USER_POOL_ID: 'user-pool',
         USER_POOL_IRS_ID: 'irs-user-pool',
       };

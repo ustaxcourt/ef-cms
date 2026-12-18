@@ -8,8 +8,17 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import {
+  type DawsonDeploymentEnvironment,
+  SUPPORTED_DAWSON_DEPLOYMENT_ENVIRONMENTS,
+} from '../github-actions/deployment-environment.helpers';
 
 const SCRIPT_PATH = path.join(__dirname, 'push-current-branch-to.sh');
+const UNPROTECTED_LOWER_ENVIRONMENTS =
+  SUPPORTED_DAWSON_DEPLOYMENT_ENVIRONMENTS.filter(
+    ({ forcePushProtected, isProduction }) =>
+      !forcePushProtected && !isProduction,
+  );
 
 describe('push-current-branch-to.sh', () => {
   let workDir: string;
@@ -57,14 +66,33 @@ printf '%s\\n' "$*" > "$GITHUB_ACTION_LOG"
       },
     });
 
-  it('dispatches the unified workflow only to a supported lower branch', () => {
-    const result = runPushScript('exp4');
+  it.each(UNPROTECTED_LOWER_ENVIRONMENTS)(
+    'dispatches the unified workflow to supported lower environment $code',
+    (environment: DawsonDeploymentEnvironment) => {
+      const result = runPushScript(environment.code);
 
-    expect(result.status).toBe(0);
-    expect(readFileSync(githubActionLogPath, 'utf8')).toBe(
-      'workflow run build-and-deploy.yml --repo ustaxcourt/ef-cms --ref experimental4\n',
-    );
-  });
+      expect(result.status).toBe(0);
+      expect(readFileSync(githubActionLogPath, 'utf8')).toBe(
+        `workflow run build-and-deploy.yml --repo ustaxcourt/ef-cms --ref ${environment.branch}\n`,
+      );
+    },
+  );
+
+  it.each(
+    SUPPORTED_DAWSON_DEPLOYMENT_ENVIRONMENTS.filter(
+      ({ forcePushProtected }) => forcePushProtected,
+    ),
+  )(
+    'protects shorthand $code from force-pushing to $branch',
+    (environment: DawsonDeploymentEnvironment) => {
+      const result = runPushScript(environment.code);
+
+      expect(result.status).toBe(1);
+      expect(result.stdout).toContain(
+        `Unable to force push to ${environment.branch}`,
+      );
+    },
+  );
 
   it('rejects a branch outside the lower deployment allowlist', () => {
     const result = runPushScript('feature-branch');

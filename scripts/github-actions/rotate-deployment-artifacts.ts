@@ -14,31 +14,19 @@ const scriptConfig: ScriptConfig = {
     repository: 'GITHUB_REPOSITORY',
     summaryPath: 'GITHUB_STEP_SUMMARY',
     token: 'GITHUB_TOKEN',
-  },
-  parameters: {
-    workflowFilename: {
-      position: 0,
-      required: true,
-      type: 'string',
-    },
+    workflowRef: 'GITHUB_WORKFLOW_REF',
   },
 };
 
-const {
-  branch,
-  currentRunId,
-  repository,
-  summaryPath,
-  token,
-  workflowFilename,
-} = parseArgsAndEnvVars(scriptConfig) as {
-  branch: string;
-  currentRunId: string;
-  repository: string;
-  summaryPath: string;
-  token: string;
-  workflowFilename: string;
-};
+const { branch, currentRunId, repository, summaryPath, token, workflowRef } =
+  parseArgsAndEnvVars(scriptConfig) as {
+    branch: string;
+    currentRunId: string;
+    repository: string;
+    summaryPath: string;
+    token: string;
+    workflowRef: string;
+  };
 
 // eslint-disable-next-line @typescript-eslint/no-floating-promises
 (async () => {
@@ -48,6 +36,6 @@ const {
     repository,
     summaryPath,
     token,
-    workflowFilename,
+    workflowRef,
   });
 })();
