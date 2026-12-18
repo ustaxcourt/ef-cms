@@ -2,6 +2,7 @@ import {
   getNewPasswordForEnvironment,
   makeNewPassword,
 } from './make-new-password';
+import { PRODUCTION_ENVIRONMENT_CODE } from '../github-actions/deployment-environment.helpers';
 import { environment } from '@web-api/environment';
 import fs from 'fs';
 import path from 'path';
@@ -120,8 +121,8 @@ describe('makeNewPassword', () => {
       expect(getNewPasswordForEnvironment()).toBe('Testing1234$');
     });
 
-    it('returns a new password when stage is prod', () => {
-      environment.stage = 'prod';
+    it('returns a new password when stage is production', () => {
+      environment.stage = PRODUCTION_ENVIRONMENT_CODE;
       const password = getNewPasswordForEnvironment();
       expect(password).not.toBe('Testing1234$');
       expect(isValidPassword(password, policy)).toBe(true);

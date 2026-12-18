@@ -6,6 +6,8 @@ jest.mock('@shared/business/utilities/DateHandler', () => ({
 }));
 
 describe('createSpinner', () => {
+  let clearLineWasAvailable: boolean;
+
   beforeEach(() => {
     // Each call returns a value 100ms ahead of the previous, so the throttle
     // condition (now - lastRenderTime >= 100) always passes for updates.
@@ -14,14 +16,59 @@ describe('createSpinner', () => {
       clock += 100;
       return clock;
     });
-    process.stdout.clearLine = process.stdout.clearLine ?? (() => true);
+    clearLineWasAvailable = typeof process.stdout.clearLine === 'function';
+    if (!clearLineWasAvailable) {
+      process.stdout.clearLine = () => true;
+    }
     jest.spyOn(process.stdout, 'clearLine').mockImplementation(() => true);
     jest.spyOn(process.stdout, 'write').mockImplementation(() => true);
   });
 
   afterEach(() => {
     jest.restoreAllMocks();
+    if (!clearLineWasAvailable) {
+      Reflect.deleteProperty(process.stdout, 'clearLine');
+    }
     jest.useRealTimers();
+  });
+
+  it('writes plain progress lines when stdout does not support terminal controls', () => {
+    Object.defineProperty(process.stdout, 'clearLine', {
+      configurable: true,
+      value: undefined,
+    });
+
+    const spinner = createSpinner('Starting validation...');
+    spinner.update('Still validating...');
+    spinner.succeed('Validation complete.');
+
+    expect(process.stdout.write).toHaveBeenNthCalledWith(
+      1,
+      'Starting validation...\n',
+    );
+    expect(process.stdout.write).toHaveBeenNthCalledWith(
+      2,
+      '✔ Validation complete.\n',
+    );
+  });
+
+  it('writes a plain failure line when stdout does not support terminal controls', () => {
+    Object.defineProperty(process.stdout, 'clearLine', {
+      configurable: true,
+      value: undefined,
+    });
+
+    const spinner = createSpinner('Starting validation...');
+    spinner.fail('Validation failed.');
+
+    expect(process.stdout.write).toHaveBeenNthCalledWith(
+      1,
+      'Starting validation...\n',
+    );
+    expect(process.stdout.write).toHaveBeenNthCalledWith(
+      2,
+      '✖ Validation failed.\n',
+    );
   });
 
   it('should render periodically using setInterval', () => {
@@ -42,12 +89,13 @@ describe('createSpinner', () => {
   });
 
   it('should write the initial spinner frame and text immediately on creation', () => {
-    createSpinner('Loading...');
+    const spinner = createSpinner('Loading...');
 
     expect(process.stdout.clearLine).toHaveBeenCalled();
     expect(process.stdout.write).toHaveBeenCalledWith(
       expect.stringContaining('Loading...'),
     );
+    spinner.succeed('Done');
   });
 
   it('should advance the frame index on each render', () => {
@@ -62,6 +110,7 @@ describe('createSpinner', () => {
     expect(calls[0][0]).toContain(SPINNER_FRAMES[0]);
     expect(calls[1][0]).toContain(SPINNER_FRAMES[1]);
     expect(calls[2][0]).toContain(SPINNER_FRAMES[2]);
+    spinner.succeed('Done');
   });
 
   it('should wrap around to the first frame after all frames are exhausted', () => {
@@ -76,6 +125,7 @@ describe('createSpinner', () => {
     const { calls } = (process.stdout.write as jest.Mock).mock;
     // call[0] used frame 0 on creation; call[10] should wrap back to frame 0
     expect(calls[0][0]).toEqual(calls[SPINNER_FRAMES.length][0]);
+    spinner.succeed('Done');
   });
 
   describe('update', () => {
@@ -88,6 +138,7 @@ describe('createSpinner', () => {
       expect(process.stdout.write).toHaveBeenCalledWith(
         expect.stringContaining('Still loading...'),
       );
+      spinner.succeed('Done');
     });
 
     it('should clear the line before writing the updated text', () => {
@@ -102,6 +153,7 @@ describe('createSpinner', () => {
 
       // The clearLine call from the update (index 1) precedes its write call (index 1)
       expect(clearLineCalls[1]).toBeLessThan(writeCalls[1]);
+      spinner.succeed('Done');
     });
 
     it('should not render when getCurrentDateTimeInMillis() is behind lastRenderTime', () => {
@@ -119,6 +171,7 @@ describe('createSpinner', () => {
       spinner.update('Should not render');
 
       expect(process.stdout.write).toHaveBeenCalledTimes(writeCountAfterCreate);
+      spinner.succeed('Done');
     });
   });
 

@@ -1,4 +1,5 @@
 import { clearErrorAlertsAction } from '../actions/clearErrorAlertsAction';
+import { clearModalAction } from '../actions/clearModalAction';
 import { closeMobileMenuAction } from '../actions/closeMobileMenuAction';
 import { getCaseAction } from '../actions/getCaseAction';
 import { getDefaultAttachmentViewerDocumentToDisplayAction } from '../actions/getDefaultAttachmentViewerDocumentToDisplayAction';
@@ -30,19 +31,14 @@ export const gotoMessageDetailSequence =
       setupCurrentPageAction('Interstitial'),
       closeMobileMenuAction,
       clearErrorAlertsAction,
+      clearModalAction,
       getCaseAction,
       setCaseAction,
       runPathForUserRoleAction,
       {
         ...takePathForRoles(
-          [
-            USER_ROLES.chambers,
-            USER_ROLES.judge
-          ],
-          [
-            getJudgesCaseNoteForCaseAction,
-            setJudgesCaseNoteOnCaseDetailAction
-          ]
+          [USER_ROLES.chambers, USER_ROLES.judge],
+          [getJudgesCaseNoteForCaseAction, setJudgesCaseNoteOnCaseDetailAction],
         ),
         ...takePathForRoles(
           [

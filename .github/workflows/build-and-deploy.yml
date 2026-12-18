@@ -1,0 +1,530 @@
+name: Build and Deploy
+
+on:
+  push:
+    # GitHub event filters are static; the runtime allowlist reads the registry below.
+    branches:
+      - prod
+  workflow_dispatch:
+    inputs:
+      force_all_migrations:
+        description: Run the deprecated Postgres migration set after the regular migration.
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  actions: read
+  contents: read
+
+concurrency:
+  group: dawson-deployment-${{ github.ref_name }}
+  cancel-in-progress: false
+  queue: max
+
+jobs:
+  validate-deployment-branch:
+    runs-on: ubuntu-latest
+    outputs:
+      supported: ${{ steps.check-supported.outputs.supported }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Check supported deployment branch
+        id: check-supported
+        env:
+          DEPLOYMENT_BRANCH: ${{ github.ref_name }}
+        run: |
+          supported=false
+          if jq --exit-status --arg branch "$DEPLOYMENT_BRANCH" \
+            'any(.[]; .branch == $branch)' \
+            scripts/env/deployment-environments.json >/dev/null; then
+            supported=true
+          fi
+          echo "supported=$supported" >> "$GITHUB_OUTPUT"
+
+  deployment-gate:
+    needs: [validate-deployment-branch]
+    if: >-
+      ${{
+        needs.validate-deployment-branch.outputs.supported == 'true' &&
+        (
+          (github.event_name == 'workflow_dispatch' && github.ref_name != 'prod') ||
+          (github.event_name == 'push' && github.ref_name == 'prod')
+        )
+      }}
+    runs-on: ubuntu-latest
+    environment:
+      name: ${{ github.ref_name }}
+    outputs:
+      enabled: ${{ steps.check-deployment-enabled.outputs.enabled }}
+    steps:
+      - name: Check deployment enablement
+        id: check-deployment-enabled
+        env:
+          DEPLOYMENTS_ENABLED: ${{ vars.GHA_DEPLOYMENTS_ENABLED }}
+        run: |
+          enabled=false
+          if [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" && "$GITHUB_REF_NAME" != "prod" && "$DEPLOYMENTS_ENABLED" == "true" ]] ||
+            [[ "$GITHUB_EVENT_NAME" == "push" && "$GITHUB_REF_NAME" == "prod" && "$DEPLOYMENTS_ENABLED" == "true" ]]; then
+            enabled=true
+          fi
+          echo "enabled=$enabled" >> "$GITHUB_OUTPUT"
+          if [[ "$enabled" == "true" ]]; then
+            echo "Deployment is enabled for $GITHUB_REF_NAME"
+          else
+            echo "Deployment is disabled for $GITHUB_REF_NAME"
+          fi
+
+  deploy:
+    needs: [deployment-gate]
+    if: ${{ needs.deployment-gate.outputs.enabled == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    permissions:
+      contents: read
+      id-token: write
+    environment:
+      name: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/dawson-deployment-setup
+        with:
+          aws-role-arn: ${{ vars.AWS_ROLE_ARN }}
+      - name: Invalidate any previous production switch candidate
+        if: ${{ github.ref_name == 'prod' }}
+        env:
+          CANDIDATE_PARAMETER_NAME: /DAWSON/prod/github-actions-deployment-candidate
+        run: |
+          set -euo pipefail
+          candidate=$(jq -n \
+            --arg status deploying \
+            --arg workflowRunId "$GITHUB_RUN_ID" \
+            --arg commitSha "$GITHUB_SHA" \
+            --arg environment "$ENV" \
+            --arg deployingColor "$DEPLOYING_COLOR" \
+            --arg startedAt "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+            '{
+              status: $status,
+              workflowRunId: $workflowRunId,
+              commitSha: $commitSha,
+              environment: $environment,
+              deployingColor: $deployingColor,
+              startedAt: $startedAt
+            }')
+          aws ssm put-parameter \
+            --region "$REGION" \
+            --name "$CANDIDATE_PARAMETER_NAME" \
+            --type String \
+            --overwrite \
+            --value "$candidate"
+      - name: Build Puppeteer Docker image
+        run: cd web-api/runtimes/puppeteer && ./build.sh
+      - name: Upgrade Aurora engine when required
+        run: |
+          CURRENT_RDS_ENGINE_VERSION=$(aws rds describe-db-clusters \
+            --db-cluster-identifier "${ENV}-dawson-cluster" \
+            --query "DBClusters[0].EngineVersion" \
+            --region "$REGION" \
+            --output text)
+          if [ -n "$CURRENT_RDS_ENGINE_VERSION" ] && [ "$CURRENT_RDS_ENGINE_VERSION" != "$RDS_ENGINE_VERSION" ]; then
+            ./scripts/postgres/upgrade-rds-engine-version.sh
+          else
+            echo "skipping…"
+          fi
+      - name: Deploy all-color Terraform
+        run: npm run deploy:allColors $ENV
+      - name: Deploy active-color Terraform
+        run: |
+          if [ "${DEPLOYING_COLOR}" == "blue" ]; then
+            npm run deploy:blue $ENV
+          else
+            npm run deploy:green $ENV
+          fi
+      - name: Setup Elasticsearch index settings
+        run: ./web-api/setup-elasticsearch-index.sh $ENV
+      - name: Setup test users
+        run: |
+          if [ "$ENV" != "$PRODUCTION_ENVIRONMENT_CODE" ]; then
+            ./scripts/user/setup-test-users.ts
+          else
+            echo "skipping…"
+          fi
+      - name: Setup judge users
+        run: |
+          if [ "$ENV" == "$PRODUCTION_ENVIRONMENT_CODE" ]; then
+            echo "skipping…"
+            exit 0
+          fi
+          if [ "$ENV" != "$TEST_ENVIRONMENT_CODE" ]; then
+            npx ts-node --transpile-only ./scripts/judge/bulkImportJudgeUsers.ts | tee bulk-import-log.txt
+          fi
+      - name: Deploy private web client to S3
+        run: ./web-client/deploy-ui.sh
+      - name: Deploy public web client to S3
+        run: ./web-client/deploy-public.sh
+      - name: Deploy inactive-cases email Lambda and monthly cron
+        run: |
+          if [ -n "$INACTIVITY_REPORT_RECIPIENTS" ]; then
+            ES_DOMAIN="$SOURCE_ELASTICSEARCH"
+            if [ "$MIGRATE_FLAG" == "true" ]; then
+              ES_DOMAIN=$(./scripts/elasticsearch/get-destination-elasticsearch.sh "$ENV")
+            fi
+            ES_ENDPOINT=$(aws es describe-elasticsearch-domain \
+              --domain-name "$ES_DOMAIN" \
+              --region "$REGION" \
+              --query 'DomainStatus.Endpoint' \
+              --output text)
+            export ELASTICSEARCH_ENDPOINT="$ES_ENDPOINT"
+            npm run deploy:stale-cases-email-cron -- $ENV
+          fi
+      - name: Deploy authorizer smoke tests
+        run: npm run verify-authorizers -- $ENV
+      - name: Verify private Elasticsearch
+        run: npm run verify-private-elasticsearch -- $ENV
+
+  docker-image-zipper:
+    needs: [deploy]
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    permissions:
+      contents: read
+      id-token: write
+    environment:
+      name: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/dawson-deployment-setup
+        with:
+          aws-role-arn: ${{ vars.AWS_ROLE_ARN }}
+      - name: Deploy ECR images
+        run: npm run deploy:zipper
+
+  migrate:
+    needs: [deploy]
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    permissions:
+      contents: read
+      id-token: write
+    environment:
+      name: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/dawson-deployment-setup
+        with:
+          aws-role-arn: ${{ vars.AWS_ROLE_ARN }}
+      - name: Run Postgres migrations
+        run: npm run migration:postgres
+      - name: Run deprecated Postgres migrations when forced
+        if: ${{ inputs.force_all_migrations == true }}
+        run: npm run migration:postgres:deprecated
+      - name: Restore Postgres user permissions
+        run: |
+          cd ./scripts/postgres
+          DB_HOST="$POSTGRES_HOST" ./create-rds-users.sh
+
+  validate-entities:
+    needs: [migrate]
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    permissions:
+      contents: read
+      id-token: write
+    environment:
+      name: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/dawson-deployment-setup
+        with:
+          aws-role-arn: ${{ vars.AWS_ROLE_ARN }}
+      - name: Run entity validation
+        run: npm run validation:fingerprint
+
+  smoketests:
+    needs: [migrate]
+    if: ${{ github.ref_name != 'prod' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    permissions:
+      actions: read
+      contents: read
+      id-token: write
+    environment:
+      name: ${{ github.ref_name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        ci_node_index: [0, 1, 2, 3, 4, 5, 6, 7, 8]
+        ci_node_total: [9]
+    env:
+      CI_NODE_INDEX: ${{ matrix.ci_node_index }}
+      CI_NODE_TOTAL: ${{ matrix.ci_node_total }}
+      TEST_FILE_TIMINGS_PATH: /tmp/test-file-times/build-and-deploy.yml-historical-test-file-times.json
+      TEST_FILE_TIMINGS_SHARD_FILE: /tmp/test-file-times/build-and-deploy.yml-historical-test-file-times-shard-${{ matrix.ci_node_index }}.json
+      CYPRESS_TIMINGS_XML: /tmp/cypress/results/cypress-smoketests-${{ matrix.ci_node_index }}.xml
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: ./.github/actions/dawson-deployment-setup
+        with:
+          aws-role-arn: ${{ vars.AWS_ROLE_ARN }}
+      - name: Create test and timing directories
+        run: mkdir -p /tmp/test-file-times /tmp/cypress/results
+      - name: Download historical test times
+        continue-on-error: true
+        env:
+          GITHUB_SHA: ${{ github.sha }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: scripts/github-actions/download-historical-test-file-times.ts build-and-deploy.yml historical-test-file-times "$TEST_FILE_TIMINGS_PATH"
+      - name: Run weighted Cypress smoke tests
+        run: |
+          export TESTFILES=$(scripts/github-actions/split-tests-cypress.ts smoketests)
+          set +e
+          scripts/tests/run-cypress.ts --file "$TESTFILES" --output-file-path "$TEST_FILE_TIMINGS_SHARD_FILE"
+          CYPRESS_RESULT=$?
+          set -e
+          if [ "$CYPRESS_RESULT" -eq 0 ] && [ -f "$TEST_FILE_TIMINGS_SHARD_FILE" ]; then
+            scripts/tests/test-file-times-to-junit.ts "$TEST_FILE_TIMINGS_SHARD_FILE" "$CYPRESS_TIMINGS_XML" "cypress-smoketests-${CI_NODE_INDEX}"
+          fi
+          exit "$CYPRESS_RESULT"
+      - name: Upload Cypress JUnit results
+        if: ${{ success() }}
+        uses: actions/upload-artifact@v7
+        with:
+          if-no-files-found: ignore
+          name: build-and-deploy.yml-cypress-junit-${{ matrix.ci_node_index }}
+          path: ${{ env.CYPRESS_TIMINGS_XML }}
+          retention-days: 7
+      - name: Upload Cypress timing data
+        if: ${{ success() }}
+        uses: actions/upload-artifact@v7
+        with:
+          if-no-files-found: ignore
+          name: build-and-deploy.yml-historical-test-file-times-shard-${{ matrix.ci_node_index }}
+          path: ${{ env.TEST_FILE_TIMINGS_SHARD_FILE }}
+          retention-days: 30
+      - name: Upload failed-shard Cypress videos
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@v7
+        with:
+          if-no-files-found: ignore
+          name: build-and-deploy.yml-cypress-videos-shard-${{ matrix.ci_node_index }}
+          path: cypress/deployed-and-local/videos/
+          retention-days: 3
+
+  loadtests:
+    needs: [migrate]
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    permissions:
+      contents: read
+      id-token: write
+    environment:
+      name: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/dawson-deployment-setup
+        with:
+          aws-role-arn: ${{ vars.AWS_ROLE_ARN }}
+      - name: Run load tests
+        run: npm run loadtest:pdf-generation
+
+  smoketests-readonly:
+    needs: [migrate]
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    permissions:
+      actions: read
+      contents: read
+      id-token: write
+    environment:
+      name: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/dawson-deployment-setup
+        with:
+          aws-role-arn: ${{ vars.AWS_ROLE_ARN }}
+      - name: Create and enable test user
+        run: ./scripts/user/create-and-enable-smoketest-user.ts
+      - name: Run private readonly Cypress tests
+        id: private-tests
+        continue-on-error: true
+        run: npm run cypress:readonly
+      - name: Disable test user
+        if: ${{ always() }}
+        run: ./scripts/user/disable-smoketest-user.ts
+      - name: Fail if private readonly tests failed
+        if: ${{ always() }}
+        env:
+          PRIVATE_TESTS_OUTCOME: ${{ steps.private-tests.outcome }}
+        run: test "$PRIVATE_TESTS_OUTCOME" = success
+      - name: Run public readonly Cypress tests
+        run: npm run cypress:readonly:public
+      - name: Upload failed readonly Cypress videos
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@v7
+        with:
+          if-no-files-found: ignore
+          name: build-and-deploy.yml-cypress-videos-readonly
+          path: cypress/readonly/videos/
+          retention-days: 3
+
+  api-hosted-environment-tests:
+    needs: [migrate]
+    if: ${{ github.ref_name != 'prod' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    permissions:
+      contents: read
+      id-token: write
+    environment:
+      name: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/dawson-deployment-setup
+        with:
+          aws-role-arn: ${{ vars.AWS_ROLE_ARN }}
+      - name: Run API hosted-environment tests
+        run: npm run test:api:hosted-environment
+
+  switch-and-cleanup-lower:
+    needs:
+      - docker-image-zipper
+      - smoketests
+      - loadtests
+      - smoketests-readonly
+      - api-hosted-environment-tests
+      - validate-entities
+    if: ${{ github.ref_name != 'prod' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    permissions:
+      contents: read
+      id-token: write
+    environment:
+      name: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/dawson-deployment-setup
+        with:
+          aws-role-arn: ${{ vars.AWS_ROLE_ARN }}
+      - uses: ./.github/actions/dawson-switch-colors-and-cleanup
+
+  deploy-production-switch-scheduler:
+    needs:
+      - loadtests
+      - smoketests-readonly
+      - validate-entities
+    if: ${{ github.ref_name == 'prod' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    permissions:
+      contents: read
+      id-token: write
+    environment:
+      name: prod
+    env:
+      TF_VAR_github_actions_dispatch_secret_id: ${{ vars.GITHUB_ACTIONS_DISPATCH_SECRET_ID }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Validate the GitHub Actions dispatch secret configuration
+        env:
+          DISPATCH_SECRET_ID: ${{ vars.GITHUB_ACTIONS_DISPATCH_SECRET_ID }}
+        run: test -n "$DISPATCH_SECRET_ID"
+      - uses: ./.github/actions/dawson-deployment-setup
+        with:
+          aws-role-arn: ${{ vars.AWS_ROLE_ARN }}
+      - name: Deploy or update the Sunday switch scheduler
+        run: npm run deploy:switch-colors-cron -- $ENV
+
+  mark-production-candidate-ready:
+    needs:
+      - docker-image-zipper
+      - loadtests
+      - smoketests-readonly
+      - validate-entities
+      - deploy-production-switch-scheduler
+    if: ${{ github.ref_name == 'prod' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+    environment:
+      name: prod
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/dawson-deployment-setup
+        with:
+          aws-role-arn: ${{ vars.AWS_ROLE_ARN }}
+      - name: Mark the candidate ready for switching
+        env:
+          CANDIDATE_PARAMETER_NAME: /DAWSON/prod/github-actions-deployment-candidate
+        run: |
+          set -euo pipefail
+          candidate=$(aws ssm get-parameter \
+            --region "$REGION" \
+            --name "$CANDIDATE_PARAMETER_NAME" \
+            --query 'Parameter.Value' \
+            --output text)
+          test "$(jq -r '.workflowRunId' <<< "$candidate")" = "$GITHUB_RUN_ID"
+          test "$(jq -r '.status' <<< "$candidate")" = deploying
+          ready_candidate=$(jq \
+            --arg status ready \
+            --arg readyAt "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+            '.status = $status | .readyAt = $readyAt' <<< "$candidate")
+          aws ssm put-parameter \
+            --region "$REGION" \
+            --name "$CANDIDATE_PARAMETER_NAME" \
+            --type String \
+            --overwrite \
+            --value "$ready_candidate"
+      - name: Check whether a production switch is due
+        env:
+          FUNCTION_NAME: switch_colors_status_lambda_prod
+        run: |
+          set -euo pipefail
+          aws lambda invoke \
+            --region "$REGION" \
+            --function-name "$FUNCTION_NAME" \
+            --cli-binary-format raw-in-base64-out \
+            --payload '{}' \
+            "$RUNNER_TEMP/switch-dispatch-response.json" \
+            > "$RUNNER_TEMP/switch-dispatch-metadata.json"
+          if jq -e '.FunctionError != null' "$RUNNER_TEMP/switch-dispatch-metadata.json" >/dev/null; then
+            cat "$RUNNER_TEMP/switch-dispatch-response.json"
+            exit 1
+          fi
+
+  persist-test-file-times:
+    needs: [smoketests]
+    if: ${{ success() }}
+    uses: ./.github/workflows/job_persist-test-file-times.yml
+    with:
+      retention_days: 30
+      workflow_filename: build-and-deploy.yml
+
+  rotate-deployment-artifacts:
+    needs:
+      - deployment-gate
+      - deploy
+      - smoketests
+      - smoketests-readonly
+      - persist-test-file-times
+      - switch-and-cleanup-lower
+      - mark-production-candidate-ready
+    if: ${{ always() && needs.deployment-gate.result == 'success' && needs.deployment-gate.outputs.enabled == 'true' }}
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/dawson-node-bootstrap
+      - name: Rotate deployment artifacts and report retained sizes
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: scripts/github-actions/rotate-deployment-artifacts.ts

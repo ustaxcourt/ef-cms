@@ -1,7 +1,13 @@
 #!/usr/bin/env bash
 set -e
 
-SOURCE="staging"
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+SOURCE="$(node -e '
+const environments = require(process.argv[1]);
+const environment = environments.find(({ isStaging }) => isStaging);
+if (!environment) throw new Error("No staging environment is configured");
+process.stdout.write(environment.branch);
+' "${SCRIPT_DIR}/../env/deployment-environments.json")"
 [[ -n "$1" ]] && TARGET="$1" || TARGET=$(git branch --show-current)
 
 git fetch --all
