@@ -21,6 +21,7 @@ At the moment, the only task we rotate is updating dependencies. As an open-sour
 1. Before running the `upgrade-npm-packages.ts` script, ensure that all packages listed in the caveats section below are in parity with the caveats list in the `upgrade-npm-packages.ts` file. Any package documented as held that is missing from the script's `caveats` array will be upgraded to its latest version. As of 10/13/2026, the script and docs are in sync; `@opensearch-project/opensearch` was added to the script this rotation after being documented as held on 10/2/2026 without a matching script entry.
 
    - As of 11/09/2026, the script and docs are in sync; `recharts` and `@recharts/devtools` were removed from the script's `caveats` array after `@recharts/devtools@0.0.19` began accepting `recharts ^3.9.0` (which includes our pinned **3.10.1**).
+   - As of 12/09/2026, the script and docs are in sync; no `caveats` changes this rotation.
 
 1. You can use the `upgrade-npm-packages.ts` script for this process if you would like. Run the script in each directory containing a package.json:
    ```bash
@@ -49,26 +50,14 @@ This command informs us of known security vulnerabilities. If transitive depende
 > **Why am I seeing a medium severity for `quill`?**
 > Quill is used as our rich text editor for open text submissions. It currently has a potential XSS vulnerability if used incorrectly. This vulnerability can be avoided by using getContents/setContents in combination with the quill delta. Currently we are not at risk for how we are using Quill and this vulnerability is actively being disputed: https://github.com/quilljs/quill/issues/3364
 
-> **Why am I seeing a high severity for `ws`?**
-> [See below](#ws-3rd-party-dependency-of-cerebral).
-
-> **Why am I seeing a high severity for `tar-fs`?**
-> [See below](#puppeteer-and-sparticuzchromium).
-
 > **Why am I seeing a vulnerability for `aws-sdk` v2 or `cognito-local`?**
 > These are dev dependencies with known vulnerabilities. The aws-sdk v2 vulnerability doesn't affect our use case as it's related to region parameter validation and we're only using it for local development/testing.
-
-> **Why am I seeing 19 high severity vulnerabilities for `braces`, `micromatch`, `stylelint`, `nodemon`, and the esbuild plugins?**
-> They all trace back to one advisory: `braces` <=3.0.3 can exhaust the call stack on deeply nested brace patterns ([GHSA-vfj7-8cjw-p6xm](https://github.com/advisories/GHSA-vfj7-8cjw-p6xm), CVE-2026-93687). As of 10/13/2026 there is no patched release, so an override can't fix it. `braces` is only reached through dev and build tooling (`stylelint`, `chokidar`/`nodemon` via the payment-portal test server, `esbuild-plugin-copy`, `esbuild-plugin-clean`), which expand glob patterns from our own configuration rather than user input; `npm ls braces --omit=dev` is empty. Check for a patched `braces` release each rotation and add an override once one ships.
-
-> **As of 11/09/2026:** Still no patched release; latest on npm remains **3.0.3**, so an override still can't fix it.
-
-> **Why am I seeing 20 moderate severity vulnerabilities for `minimatch`, `jest`, `babel-jest`, `nodemon`, and `@ustaxcourt/payment-portal`?**
-> They all trace back to one advisory: `minimatch` >=7.0.0 <11.0.1 has a potential denial of service via globparts amplification ([GHSA-g3hv-75wg-m249](https://github.com/advisories/GHSA-g3hv-75wg-m249)). As of 11/19/2026 there is no patched 10.x release (latest is **10.2.6**), and the packages that pull it in still require `minimatch` 10: `test-exclude@8.0.0` (via `babel-plugin-istanbul` → `babel-jest`/`jest`) requires `^10.2.2`, and `nodemon@3.1.14` (via the payment-portal test server) requires `^10.2.1`. Forcing `minimatch` 11 with an override would be a major-version jump those packages haven't been tested against. Everything affected is dev and test tooling that only matches globs from our own configuration, and `npm ls minimatch --omit=dev` shows no affected versions in production dependencies. Each rotation, check whether `minimatch` 10.x gets a patch or `test-exclude`/`nodemon` move to `minimatch` 11.
 
 #### 1.3 Approve or deny scripts as needed
 
 Once we upgrade to `npm` v12, package install scripts will be opt-in instead of automatically being allowed to run. As of v11, we can approve deny scripts using `npm approve-scripts <pkg>` or `npm deny-scripts <pkg>`, so for the week of 7/13/2026 we approved the following packages and denied the rest: `cypress` and `puppeteer`. Note the approvals are version-specific, so these packages will likely have to be reapproved when they are upgraded.
+
+- As of 12/09/2026: re-approved `cypress@16.5.1` and `puppeteer@25.19.0` with `npm install-scripts approve cypress puppeteer` (npm 11.21 also accepts `npm approve-scripts`). The command replaces the stale entries for the old versions in `allowScripts`. Run `npm install-scripts ls` afterwards; it should report no packages with unreviewed install scripts.
 
 ### 2. Update third-party dependencies
 
@@ -107,6 +96,11 @@ When updating Node.js, keep in mind:
 
 - As of 11/09/2026: Node **24.22.2** is available on nodejs.org, but there is no matching `cypress/browsers` tag on Docker Hub for **24.22.2** yet. Held at **24.22.1** in `.nvmrc` and the CI `Dockerfile` until a `node-24.22.2` (or compatible) `cypress/browsers` image is published.
 - As of 11/19/2026: Node 24.22.3 is available, but there's still no matching cypress/browsers image. Held at 24.22.1.
+- As of 12/09/2026: Held at **24.22.1**. The move to Node **26.15.0** (a security release of the 26.x 'Lithium' line, Active LTS since 26.13.0 on 10/28/2026) was attempted this rotation and backed out so the rest of the rotation could deploy and be tested; it is planned for the next rotation. Everything below was verified on 26.15.0 and can be reused:
+  - `@ustaxcourt/payment-portal@1.0.1` declares `engines.node` `>=24.12.0 <25.0.0`. Because `.npmrc` sets `engine-strict=true`, `npm ci` fails with `EBADENGINE` on Node 26, locally and in the CircleCI `build` step. `ustc-payment-portal` is publishing **1.1.0** with an `engines.node` range that includes 26.x; the Node 26 rotation must pin that version (and regenerate `package-lock.json` with a plain `npm ci`) in the same PR. Every other package in the three lockfiles accepts 26.15.0.
+  - AWS Lambda supports `nodejs26.x`, and the pinned AWS Terraform provider (**6.74.0**) already accepts it for `runtime` (`web-api/terraform/modules/lambda/lambda.tf`) and `compatible_runtimes` (`web-api/terraform/modules/api/layers.tf`), so the provider does not need to change. Node 26.15.0 bundles npm 11.21.3, which fits the existing npm range. `@types/node` moves to the latest 26.x.
+  - Docker images: `cypress/browsers:node-26.15.0-chrome-158.0.8127.107-1-ff-162.0-edge-158.0.4370.61-1` was published 12/09/2026 (Debian 13 trixie, so the `postgres:17.5-trixie` pins in §5.2 are unaffected). On 12/09/2026 Docker Hub had no `node:26.15.0`, `node:26.15.0-slim`, or `cimg/node:26.15.0` tags yet (`nodejs/docker-node` merged the 26.15.0 bump that morning; 26.14.0 tags exist). The `docker-image-zipper` job (`cimg/node`), the Puppeteer runtime `Dockerfile` (`node:*-slim`), and the Batch `Dockerfile` (`node:*`) must move with the Lambda runtime, because `esbuildLambda.mjs` bundles native `.node` files into the Lambda zips and `NODE_MODULE_VERSION` changes to 147 on Node 26.
+  - Node 25 and 26 breaking changes reviewed: `_stream_*` modules and `http.Server.prototype.writeHeader()` removed, `module.register()` runtime-deprecated, Undici 8. Node 26 also enforces non-configurable globals in `vm` contexts, so unit tests that `delete` jsdom's `window` or `document` throw `TypeError: Cannot delete property`; `setUserAction.test.ts` and `getScannerInterface.test.ts` were rewritten this rotation to avoid that and pass on both 24 and 26. On 26.15.0 the full lint, type-check, unit suites, client/public builds, Lambda bundles, local stack, client integration suite, and Cypress smoke specs all passed with those two fixes.
 
 #### 2.2 Update `Dockerfile` as needed
 
@@ -122,6 +116,8 @@ Check if updates are necessary for the main `Dockerfile`. We base this image on 
 - `aws-cli`
   - Check for the latest 2.x version of the [AWS CLI](https://github.com/aws/aws-cli/tags)
   - Change the version of the `awscliv2.zip` that we retrieve in `./DockerFile`
+
+- As of 12/09/2026: AWS CLI updated from 2.43.2 to **2.43.5**. Terraform was not changed this rotation, per operator direction; **1.17.3** is still the latest release.
 
 #### 2.3 Publish new ECR docker image if needed
 
@@ -156,6 +152,8 @@ Check if there is an update to the Terraform AWS provider and update our `.tf` f
 
 1. Change the version of the AWS provider using two decimal notation (e.g. `6.19.0`) to ensure providers only increment patch versions automatically
 
+> **As of 12/09/2026:** Not updated this rotation, per operator direction. **6.75.0** is available; we stay on **6.74.0**, which already supports the `nodejs26.x` Lambda runtime for the planned Node 26 move (§2.1).
+
 ### 4. Update Terraform OpenSearch provider
 
 Check if there is an update to the Terraform OpenSearch provider and update our `.tf` files to use the [latest version](https://registry.terraform.io/providers/opensearch-project/opensearch/latest) of the provider.
@@ -165,6 +163,8 @@ Check if there is an update to the Terraform OpenSearch provider and update our 
    - `web-api/terraform/modules/kibana/providers.tf`
 1. Change the version of the OpenSearch provider
 
+> **As of 12/09/2026:** Not updated this rotation, per operator direction. **2.6.0** is still the latest release.
+
 ### 5. Update PostgreSQL
 Check to see if there is an updated version of the Aurora RDS postgres engine available.
 
@@ -173,6 +173,8 @@ Check to see if there is an updated version of the Aurora RDS postgres engine av
 > **As of 11/09/2026:** No change — still **17.5** (`postgres:17.5-trixie`); leave every pin unchanged this rotation.
 
 > **As of 11/19/2026:** No change — still **17.5** (`postgres:17.5-trixie`) in local Docker, GitHub Actions, and the `RDS_ENGINE_VERSION` default. Aurora now offers **17.11** (latest 17.x minor) and **18.5** (latest major) in us-east-1; neither has been scheduled for `test`/`prod`.
+
+> **As of 12/09/2026:** No change — still **17.5** (`postgres:17.5-trixie`) everywhere. The Aurora PostgreSQL release notes now list **18.6** as the newest 18.x; no engine upgrade has been scheduled for `test`/`prod`. The CI base image is unchanged (`cypress/browsers:node-24.22.1-…`, Debian trixie), and the Node 26 image checked for the next rotation (§2.1) is also trixie, so the `-trixie` image suffix stays.
 
 When the team schedules an engine upgrade, we'll need to update postgres in deployed environments, locally, and in GitHub Actions together.
 
@@ -298,7 +300,7 @@ If an OpenSearch update is available, we'll need to update OpenSearch in github 
 
 > **As of 11/09/2026:** No change — AWS engine maximum still **OpenSearch_3.7**; repo pins unchanged; no §6.1 secret update, indices report, deploy, or local/GHA bump this rotation.
 
-> **As of 11/09/2026:** No change. AWS engine maximum still **OpenSearch_3.7**, and all repo pins are already on 3.7.
+> **As of 12/09/2026:** Amazon OpenSearch Service added **OpenSearch 3.8 and 3.9** on November 20, 2026 ([release notes](https://docs.aws.amazon.com/opensearch-service/latest/developerguide/release-notes.html)). Repo pins are still **3.7** (`ES_ENGINE_VERSION`, local Docker, and GitHub Actions). The engine upgrade was not part of this rotation, which also moves Node.js to a new major version. Plan the §6.1–§6.3 upgrade on its own, and revisit the `@opensearch-project/opensearch` client hold at the same time.
 
 ### 7. Wrap up
 
@@ -324,6 +326,8 @@ As of 10/13/2026, these were last updated in the week of 10/12/2026 rotation.
 As of 11/09/2026, Semgrep and Checkov were bumped in `security-sast.yml` during the week of 11/09/2026 rotation; GitHub Actions `uses:` pins unchanged.
 
 As of 11/19/2026, Checkov was bumped to **3.4.5** in `security-sast.yml`. All GitHub Actions `uses:` pins are on their latest major, except the `composite-coverage.yml` pins noted below. Gitleaks, lockfile-lint, and shellcheck are already latest.
+
+As of 12/09/2026 (December monthly update): Semgrep **1.185.0 → 1.188.0**, Checkov **3.4.5 → 3.4.14**, shellcheck **0.11.0 → 0.12.0**, and lockfile-lint **5.1.0 → 5.1.1**. Gitleaks **8.30.1** and `aquasecurity/trivy-action` **v0.36.0** are already latest. All other `uses:` pins are on their latest major, except the `composite-coverage.yml` pins noted below. shellcheck 0.12.0 adds new checks (SC2336–SC2341). `run-shellcheck.sh` fails only on error-severity findings, so confirm the Shellcheck job on the PR.
 
 #### 8.0 GitHub Actions `uses:` pins (manual — monthly)
 
@@ -509,6 +513,7 @@ Minor and patch versions of DWT _should_ be updated, but require that Court IT u
 - As of 9/17/2026: `package.json` pins **19.4.3** (bumped from 19.4.2 in the 8/31/2026 dependency rotation), which is the latest published release on npm.
 - As of 10/26/2026: `package.json` pins **19.4.4**, from a standalone DWT update (commit `56758f9420`), not a weekly rotation.
 - As of 11/03/2026: `package.json` pins **19.5.0**, updated in a standalone DWT PR.
+- As of 12/09/2026: **19.5.1** was published on 12/04/2026. Held at **19.5.0**; follow the coordination steps below in a standalone PR.
 
 If an update is available for DWT:
 - Coordinate with Court IT to have the Dynamsoft client updated on Court-owned Windows machines.
@@ -529,8 +534,8 @@ If an update is available for DWT:
    1. The old Windows client and new server version are backwards-compatible.
 
 ### puppeteer and @sparticuz/chromium
-**Current Installed Puppeteer/Puppeteer-core: 25.11.0**
-**Current Installed @sparticuz/chromium: 153.0.0**
+**Current Installed Puppeteer/Puppeteer-core: 25.19.0**
+**Current Installed @sparticuz/chromium: 158.0.1**
 
 - When updating puppeteer or puppeteer core in the project, make sure to also match versions in `web-api/runtimes/puppeteer/package.json` as this is our lambda layer which we use to generate pdfs. Puppeteer and chromium versions should always match between package.json and web-api/runtimes/puppeteer/package.json. Remember to run `npm install --prefix web-api/runtimes/puppeteer` to install and update the package-lock file.
 - Puppeteer also has recommended versions of Chromium, so we should make sure to use the recommended version of chromium for the version of puppeteer that we are on. The chromium versions supported by puppeteer can be found [here](https://pptr.dev/supported-browsers)
@@ -550,11 +555,7 @@ If an update is available for DWT:
 - As of 11/03/2026: `@sparticuz/chromium` latest on npm is still **153.0.0**. Held at **25.11.0**. `npm audit` reports `zod` (via `chromium-bidi`), and the fix needs puppeteer 25.12+.
 - As of 11/09/2026: Puppeteer **25.17.0** is available upstream, but `@sparticuz/chromium` latest on npm is still **153.0.0**. Held at **25.11.0** in `package.json` and `web-api/runtimes/puppeteer/package.json`.
 - As of 11/19/2026: Puppeteer **25.18.1** is available, but `@sparticuz/chromium` latest on npm is still **153.0.0**. Held at **25.11.0**.
-
-### ws, 3rd party dependency of Cerebral
-
-- When running npm audit, you'll see a high severity issue with ws, 'affected by a DoS when handling a request with many HTTP headers - https://github.com/advisories/GHSA-3h5v-q93c-6h6q'. This doesn't affect us as the vulnerability is on the server side and we're not using this package on the server. We tried to override this to 5.2.4 and 8.18.0 and weren't able to make this work as import paths have changed. In the mean time, we recommend skipping this issue. We could always fork the cerebral repo in the future if needed.
-- March 20 2026: the Cerebral dependency that depended on WS, universal-websocket-client, has already updated to use a newer version of WS without this vulnerability. The only usage of WS left with this vulnerability was a version of puppeteer within cypress. Until cypress updates this dependency we added an override for WS to set it to the current version.
+- As of 12/09/2026: Unblocked. `@sparticuz/chromium` **158.0.1** is published. Puppeteer **25.19.0** targets Chrome for Testing **158.0.8127.88**, so we upgraded `puppeteer`, `puppeteer-core`, and `@sparticuz/chromium` to **25.19.0** / **158.0.1** in both `package.json` and `web-api/runtimes/puppeteer/package.json`. Puppeteer **26.0.0** also targets Chrome 158 but is a major release, and **26.1.0** targets Chrome 159, which `@sparticuz/chromium` has not published yet. Puppeteer 25.19.0 depends on `chromium-bidi` 157.0.8090-0, which requests `zod ^4.6.5`, so the `zod` overrides may no longer be needed (see below). This bump also satisfies `@cypress/puppeteer@2.0.0`, which depends on `puppeteer-core ^25.18.1`; the `$puppeteer-core` override had been forcing it onto **25.11.0**, outside that range, since the 11/23/2026 rotation.
 
 ### quill
 **Installed Version: 1.3.7**
@@ -595,9 +596,10 @@ If an update is available for DWT:
 - As of 10/13/2026: `@babel/core` **8.0.7** is available. Still blocked; `esbuild-plugin-babel-cached@0.2.3` still peers `@babel/core@^7.0.0`.
 - As of 11/09/2026: `@babel/core` **8.0.7** is still the latest 8.x. Still blocked; `esbuild-plugin-babel-cached@0.2.3` still peers `@babel/core@^7.0.0`. Stay on **7.29.7**.
 - As of 11/19/2026: `@babel/core` **8.1.2** is available. Still blocked; `esbuild-plugin-babel-cached@0.2.3` still peers `@babel/core@^7.0.0`. Held at **7.29.7**.
+- As of 12/09/2026: `@babel/core` **8.1.5** is available. Still blocked; `esbuild-plugin-babel-cached@0.2.3` still peers `@babel/core@^7.0.0`. Held at **7.29.7**.
 
 ### @types/node
-**Installed Version: 24.19.2**
+**Installed Version: 24.19.5**
 The major version of this package should match our major version of Node. We should use a package that starts with 24.
 
 Use the latest compatible `@types/node` release within Node’s major version. Type definitions can lag Node releases, and their patch numbers are independent, so an exact version match is not required. Verify type checking after updates.
@@ -624,6 +626,7 @@ Use the latest compatible `@types/node` release within Node’s major version. T
 - As of 9/22/2026: updated to **24.13.6**, the latest published version under major `24`. No `24.14+` published yet. Updated in both `package.json` and `web-api/terraform/modules/batch/docker-image/package.json`.
 - As of 10/13/2026: updated to **24.19.2**, the latest published version under major `24` (`24.14+` releases appeared after 9/22, and 24.19.1 was adopted in the week of 10/5/2026). Updated in both `package.json` and `web-api/terraform/modules/batch/docker-image/package.json`.
 - As of 11/09/2026: **24.19.2** remains the latest published version under major `24`, aligned with Node **24.22.1** in `.nvmrc`. Confirmed in both `package.json` and `web-api/terraform/modules/batch/docker-image/package.json`.
+- As of 12/09/2026: updated to **24.19.5**, the latest under major `24`, in both `package.json` and `web-api/terraform/modules/batch/docker-image/package.json`. When Node moves to 26 (§2.1), move both to the latest 26.x (**26.6.11** as of this date).
 
 ### TypeScript
 **Installed Version: 7.0.2 and 6.0.2**
@@ -645,6 +648,12 @@ Use the latest compatible `@types/node` release within Node’s major version. T
 
 - Ensure the pinned version of ts-node globally installed in `web-api/terraform/modules/batch/docker-image/Dockerfile` matches the project-wide version.
 
+### cross-spawn and zod overrides
+**Override Versions: cross-spawn 7.1.2, zod 4.6.7**
+
+- On 12/03/2026 we added `overrides` for `cross-spawn` (root `package.json`) and `zod` (root `package.json` and `web-api/runtimes/puppeteer/package.json`) to resolve `npm audit` vulnerabilities in transitive dependencies.
+- As of 12/09/2026: moved the `cross-spawn` override from 7.1.0 to **7.1.2**. 7.1.0 is inside the range for [GHSA-w3gc-668g-rf8f](https://github.com/advisories/GHSA-w3gc-668g-rf8f) (high; command injection on Windows, affecting `>=7.0.0 <7.1.1`). The `zod` overrides are unchanged. Puppeteer 25.19.0's `chromium-bidi` now requests `zod ^4.6.5`, so check whether they can be removed without new `npm audit` findings.
+
 ### Commander override for s3rver
 **Current Installed Version: 12.1.0 (Override Version, see notes below)**
 
@@ -654,6 +663,18 @@ Use the latest compatible `@types/node` release within Node’s major version. T
 npm run start:s3rver
 error: too many arguments. Expected 0 arguments but got 2.
 ```
+
+### unzipper override for exceljs
+**Override Version: 0.12.5 (scoped to `exceljs`)**
+
+- On 12/09/2026 we added a scoped override, `"exceljs": { "unzipper": "0.12.5" }`, for [GHSA-2756-j7rr-9464](https://github.com/advisories/GHSA-2756-j7rr-9464) (high; Zip Slip arbitrary file write, affecting `unzipper <=0.12.3`). `exceljs@4.4.0` is the latest release and still requests `unzipper ^0.10.11`, so the patched 0.12.x line can only be installed through an override.
+- `exceljs` uses `unzipper` only to read workbooks. DAWSON writes the trial session calendaring workbook (`writeTrialSessionDataToExcel.ts`), and its unit test reads the generated workbook back with `xlsx.load` and `xlsx.readFile`, which exercises the overridden `unzipper`. Remove the override once `exceljs` depends on a patched `unzipper`.
+
+### glob override
+**Installed Version: 15.0.3**
+
+- The root `overrides` block maps `glob` to `$glob`, so every transitive consumer gets our direct `glob` version, including Jest, `test-exclude`, `archiver-utils`, and `rimraf`.
+- As of 12/09/2026: upgraded from 14.0.6 to **15.0.3** (major). glob 15 removed `globStream()`, `globStreamSync()`, and `Glob#stream()`/`streamSync()`. No installed consumer calls them; they call `glob.sync`, `globSync`, or `glob.hasMagic`, which glob 15 still exports. If a future dependency needs the stream API, scope the override instead of reverting glob.
 
 ### @fortawesome
 **Installed Versions:**
@@ -667,7 +688,7 @@ error: too many arguments. Expected 0 arguments but got 2.
 - July 13, 2026: it was decided to no longer update these packages outside of a vulnerability, due to the reasons above. Seeing as these packages are mostly CSS, it is unlikely any vulnerabilities will come up.
 
 ### minimatch, a 3rd party dependency of several of our packages
-**Installed Versions: <10.0.0**
+**Installed Versions: 3.1.5 and 11.0.12**
 - A high severity vulnerability was found affecting all minimatch versions below 10.2.2 outlined [here](https://github.com/advisories/GHSA-3ppc-4f35-3m26). This significantly increased the number of vulnerabilities counted when running npm i
 - minimatch is a dependency for glob which is a dependency of a handful of packages in our code base. The full list can be found by running:
 ```bash
@@ -679,6 +700,8 @@ error: too many arguments. Expected 0 arguments but got 2.
 - As of June 25, 2026: minimatch 10.2.5 is the latest. Still blocked since upstream packages have not yet migrated to minimatch 10.x.
 - July 13, 2026: An earlier note incorrectly stated that `npm audit` no longer reported this vulnerability.
 - As of July 27, 2026: `npm audit` still flags `minimatch` 2.0.0–10.0.2 (high) via the `brace-expansion` advisory ([GHSA-7r86-64r9-qc3w](https://github.com/advisories/GHSA-7r86-64r9-qc3w), DoS via unbounded expansion length). A `brace-expansion` override above 5.0.7 clears most of the cascade through `minimatch`, `glob`, and the Jest/Babel/ESLint dependency trees. Upstream packages migrating to minimatch 10.x remains the long-term fix.
+- As of 12/02/2026: Scoped overrides resolve `minimatch@>=5` requests to **11.0.8** (with `brace-expansion@5` → **5.0.12**), clearing [GHSA-g3hv-75wg-m249](https://github.com/advisories/GHSA-g3hv-75wg-m249) (`>=7.0.0 <11.0.1`). Consumers that request 3.x, including ESLint and its React and accessibility plugins, stay on **3.1.5** with `brace-expansion@1` → **1.1.22** because those plugins depend on the callable CommonJS export from minimatch 3.x. `npm audit` reports 0 `minimatch`/`brace-expansion` vulnerabilities. Revisit the overrides once upstream consumers support minimatch 11.
+- As of 12/09/2026: moved the `minimatch@>=5` override from 11.0.8 to **11.0.12**. 11.0.8 is inside the range for [GHSA-3924-r96c-gp9w](https://github.com/advisories/GHSA-3924-r96c-gp9w) (low; affects `>=11.0.6 <=11.0.9`), which `npm audit` reports through `glob`, Jest, `typescript-eslint`, `exceljs`, and `nodemon`. `brace-expansion@5` stays at **5.0.12**, which satisfies minimatch 11.0.12's `^5.0.12`.
 
 ### eslint and @eslint/js
 **Installed Versions:**
@@ -695,18 +718,21 @@ error: too many arguments. Expected 0 arguments but got 2.
 - As of 10/13/2026: eslint **10.12.0** is available. Still blocked; `eslint-plugin-react@7.37.5` (peer `^9.7`) and `eslint-plugin-jsx-a11y@6.10.2` (peer `^9`) are still the latest releases. TypeScript **7.0.2** / **6.0.2** and `ts-node` **10.9.2** are still latest.
 - As of 11/09/2026: eslint **10.14.0** is available. Still blocked; `eslint-plugin-react@7.37.5` and `eslint-plugin-jsx-a11y@6.10.2` are still the latest releases and do not accept eslint 10. Stay on **9.39.5** for `eslint` and `@eslint/js`.
 - As of 11/19/2026: eslint **10.15.0** is available. Still blocked; `eslint-plugin-react@7.37.5` and `eslint-plugin-jsx-a11y@6.10.2` are still the latest releases and do not accept eslint 10. Held at **9.39.5**.
+- As of 12/09/2026: eslint **10.16.0** is available. Still blocked; `eslint-plugin-react@7.37.5` and `eslint-plugin-jsx-a11y@6.10.2` are still the latest releases and do not accept eslint 10. Held at **9.39.5**.
 
 ### cypress
-**Installed Version: 16.4.0**
+**Installed Version: 16.5.1**
 
 - As of 11/18/2026: Attempted to update to **16.3.0** as part of routine dependency bumps, but reverted to **16.2.1**. On **16.3.0**, `cy.task()` calls made from inside the global `afterEach` hook (`cypress/local-only/support/index.ts`) and from `cypress-axe`'s `violationCallback` (`terminalLog` in `cypress/helpers/cypressTasks/logs.ts`) fail with `CypressError: cy.task() must only be invoked from the spec file or support file`, breaking every public-facing spec on CI: `integration/public/terminal-user.cy.ts`, `integration/public/caseDetail/amended-and-redacted-brief-visibility.cy.ts`, `accessibility/public/maintenance/no-user.cy.ts`, and `accessibility/public/trialSessions/trial-session-details.cy.ts`. Verified all 4 specs pass on **16.2.1**. Revisit upgrading past **16.2.1** once the `cy.task()` regression is fixed upstream.
 - 11/30/2026: Updated to **16.4.0**, this includes some fixes for the `cy.task()` issue and another issue where on the second test of a spec cypress would throw an error `* is not a valid URL`.
+- As of 12/09/2026: updated to **16.5.1** (Node 24.22.1; the CI image's Chrome 156, and headless Chrome 158 on the Node 26 trial run). Re-ran the four public specs that broke on 16.3.0 (`integration/public/terminal-user.cy.ts`, `integration/public/caseDetail/amended-and-redacted-brief-visibility.cy.ts`, `accessibility/public/maintenance/no-user.cy.ts`, `accessibility/public/trialSessions/trial-session-details.cy.ts`) plus `logoutBehavior/idle-logout.cy.ts` (`@cypress/puppeteer` multi-tab), `docketRecord/printable-docket-record.cy.ts`, `docketRecord/batch-download-documents.cy.ts`, and `fileUpload/upload-court-issued-pdf-validation.cy.ts`: 27 tests passed. Re-approve the install script after each Cypress bump (§1.3).
 
 ### eslint-plugin-cypress
 **Installed Version: 6.4.4**
 
 - As of 8/10/2026: **eslint-plugin-cypress 7.0.0** declares `peerDependencies: { eslint: ">=10" }`, but we are pinned to eslint **9.39.5** by the `eslint-plugin-jsx-a11y` / `eslint-plugin-react` block. Keep at **6.4.4** until eslint 10 is unblocked. This package is excluded by the upgrade script's `caveats` array.
 - As of 10/13/2026: **7.0.2** is the latest and still requires eslint 10.
+- As of 12/09/2026: **7.2.1** is the latest and still requires eslint 10.
 
 ### uuid
 - On 05-18-2026, we added an override for uuid to fix a vulnerability with versions below 11.
@@ -752,24 +778,11 @@ The issue is with Jest. Jest doesn't work with mjs, so in our config we need to 
 - 8/24/26 - Attempted upgrade to **3.0.0** again and reverted to **2.1.1** (second revert). Jest ESM transforms were required to load the package, and the moment → dayjs switch caused dayjs to parse UTC ISO strings in local time, breaking `.max('now')` validation (e.g. paper-petition creation in Cypress). Re-added `@joi/date` to the upgrade script's `caveats` array.
 - 9/17/26 - Tracked in DevEx ticket [#10383](https://github.com/ustaxcourt/ef-cms/issues/10383) (the ticket title says `joi`, but the package is `@joi/date`). The ticket covers stricter dayjs date-format validation failing on older `test` data; a fix also needs to address the Jest ESM loading and UTC ISO string parsing issues noted above.
 
-### recharts
-**Installed Version: 3.11.0**
-
-- Pinned because `@recharts/devtools` does not yet peer-match recharts 3.10.x. Upgrade manually in coordination with `@recharts/devtools` when a compatible devtools release is available. This package is excluded by the upgrade script's `caveats` array.
-
-### @recharts/devtools
-**Installed Version: 0.0.19**
-
-- 8/7/26 - Newer versions of this dependency restrict the version rechart that it supports. The current version of recharts is at `3.10.1`. Newer versions of devtools only supports `3.9.0`. Keeping it pinned at `0.0.14` until new versions support our version of recharts.
-- As of 8/10/2026: **@recharts/devtools 0.0.16** peers on `recharts: 3.9.0` exactly, and we are on **3.10.1**. Still pinned at **0.0.14**.
-- As of 10/13/2026: **@recharts/devtools 0.0.18** still peers on `recharts: 3.9.0` exactly; recharts **3.10.1** is still the latest. Still pinned at **0.0.14**.
-- Week of 11/03/2026 we updated to **@recharts/devtools 0.0.19**, this version relaxed the peer dependency. We can probably remove this caveat eventually.
-- As of 11/09/2026: **Resolved.** `@recharts/devtools@0.0.19` peers `recharts ^3.9.0`, which includes **3.10.1**. `recharts` and `@recharts/devtools` were removed from the upgrade script's `caveats` array; both are upgraded by `upgrade-npm-packages.ts` like other dependencies.
-
 ### aws-sigv4-sign
 **Installed Version: 2.0.1**
 
 - This package was successfully upgraded to version **2.0.1** and validated in `exp2`. Until we have set up payment portal integration in all experimental environments, we should be careful upgrading this package as it need to be tested in `exp2` before going to `test`. Once all environments have this integration, this caveat can be removed.
+- As of 12/09/2026: **2.0.2** (published 11/16/2026) is available. Held at **2.0.1** until it can be validated in `exp2`.
 
 ### @opensearch-project/opensearch
 **Installed Version: 3.6.0**
@@ -777,6 +790,7 @@ The issue is with Jest. Jest doesn't work with mjs, so in our config we need to 
 - As of 10/13/2026: added to the upgrade script's `caveats` array. Before this, the script would upgrade it to 3.9.0 on every run even though this hold was documented. 3.9.0 is still the latest, and AWS OpenSearch Service still supports up to 3.7.
 - As of 11/09/2026: still held at **3.6.0** in the upgrade script's `caveats` array. **3.9.0** is still the latest on npm; AWS OpenSearch Service still supports up to **3.7**.
 - As of 11/19/2026: **3.10.0** is now the latest on npm; AWS OpenSearch Service still supports up to **3.7**. Still held at **3.6.0**.
+- As of 12/09/2026: **3.10.0** is still the latest on npm. AWS OpenSearch Service now supports up to **3.9** (added 11/20/2026), but our domains still run **3.7**. Held at **3.6.0**. Revisit with the OpenSearch engine upgrade (§6).
 
 ### he
 **Installed Version: 2.0.0**
@@ -791,10 +805,11 @@ The issue is with Jest. Jest doesn't work with mjs, so in our config we need to 
 - As of 10/13/2026: upgraded from 7.2.0 to **8.0.0**. The API is unchanged, but v8 compares colors with a new metric (OKLab/HyAB instead of YIQ), so pixel-difference counts differ from v7 at the same `threshold`. If visual PDF tests start failing right after a pixelmatch upgrade, compare against the previous version before re-baselining the expected images.
 
 ### stylelint
-**Installed Version: 17.16.0**
+**Installed Version: 18.1.0**
 
 - As of 11/03/2026, the next major version of `stylelint` `18.0.0` is available. `stylelint-config-standard` has an update to `41.0.0` that lists the new version of `stylelint` as a peer dependency, however, `stylelint-config-standard-scss` still lists version `17` as a peer, so they upgrade needs to wait until this package is updated as well. It appears to be updated often so we shouldn't have to wait too long. `stylelint-config-idiomatic-order` does not receive frequent updates, but it does not list a specific version of `stylelint` as a peer, so it shouldn't block the upgrade.
 - As of 11/09/2026: `stylelint` **18.0.0** is available. Still blocked — `stylelint-config-standard-scss@17.0.0` still peers `stylelint ^17.0.0`. Held at **17.16.0**.
+- As of 12/01/2026: Unblocked. `stylelint-config-standard-scss@18.0.0` supports `stylelint` 18, so we upgraded to `stylelint` **18.1.0**, `stylelint-config-standard` **41.1.0**, and `stylelint-config-standard-scss` **18.0.0**, and removed `stylelint` and `stylelint-config-standard` from the `caveats` array in `scripts/npm/upgrade-npm-packages.ts`. We also removed the redundant `'stylelint-config-recommended'` entry from `extends` in `stylelint.config.js` because placing it after `'stylelint-config-standard-scss'` re-enabled `value-no-invalid` from `stylelint-config-recommended@19.0.0`.
 
 ## Troubleshooting
 

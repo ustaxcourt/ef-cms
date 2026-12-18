@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 
+GITHUB_ACTIONS_ENVIRONMENT="$(../../../../scripts/github-actions/get-github-actions-environment.ts)" || exit
 export ENV="account"
 export REGION="us-east-1"
 pushd ../../../../
@@ -64,6 +65,7 @@ export TF_VAR_my_s3_state_key="$KEY"
 export TF_VAR_cognito_suffix="$COGNITO_SUFFIX"
 export TF_VAR_cognito_user_pool="$COGNITO_USER_POOL"
 export TF_VAR_dawson_dev_trusted_role_arns="$DAWSON_DEV_TRUSTED_ROLE_ARNS"
+export TF_VAR_deployment_environment="$GITHUB_ACTIONS_ENVIRONMENT"
 export TF_VAR_dns_domain="$EFCMS_DOMAIN"
 export TF_VAR_es_logs_cluster_arn="$ES_LOGS_CLUSTER_ARN"
 [[ -n "$ES_LOGS_CONSUMER_ACCOUNT_IDS" ]] && export TF_VAR_es_logs_consumer_account_ids="$ES_LOGS_CONSUMER_ACCOUNT_IDS"

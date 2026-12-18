@@ -1,3 +1,65 @@
+<details><summary>Dependency Updates - Week of 2026-12-07</summary>
+
+## Manual Deployment Steps
+
+### Before Deployment
+
+#### Deploy Docker container `4.3.108` from dev
+
+```bash
+npm run deploy:ci-image:from dev
+```
+
+</details>
+<details><summary>10574 - GitHub Actions deployment workflow setup</summary>
+
+## Manual Deployment Steps
+
+### Before Deployment
+
+1. Ensure `GHA_DEPLOYMENTS_ENABLED=true` has been set in the branch's CircleCI Context.
+2. Ensure `GHA_DEPLOYMENTS_ENABLED=true` has been set in the branch's GitHub Environment.
+
+</details>
+<details><summary>10444 - Reporting Trial Sessions</summary>
+
+## Manual Deployment Steps
+
+### After Deployment
+
+`2026-11-04T16_36_54Z-add-reporting-calendars-flag.ts` creates the `reporting-calendars` flag and sets it to `false`. After deployment, set the flag to `true` to enable Reporting Trial Sessions.
+
+Script to add the flag and set it to `true`:
+
+```bash
+./scripts/postgres/featureFlags/setup-reporting-calendars.ts
+```
+
+</details>
+<details><summary>Dependency Updates - Week of 2026-11-23</summary>
+
+## Local
+
+#### Upgrade Terraform to `1.17.3`
+
+Use either tfswitch or tfenv:
+
+```bash
+tfswitch 1.17.3
+```
+
+```bash
+tfenv install 1.17.3
+tfenv use 1.17.3
+```
+
+#### Deploy Docker container `4.3.107` from dev
+
+```bash
+npm run deploy:ci-image:from dev
+```
+
+</details>
 <details><summary>Dependency Updates - Week of 2026-11-16</summary>
 
 ## Local
@@ -22,6 +84,7 @@ npm run deploy:ci-image:from dev
 ```
 
 </details>
+
 <details><summary>10241 - Motion visibility policy date</summary>
 
 ## Manual Deployment Steps
@@ -57,6 +120,7 @@ npm run deploy:ci-image:from dev
 ```
 
 </details>
+
 <details><summary>Dependency Updates - Week of 2026-11-03</summary>
 
 ## Local
@@ -87,11 +151,13 @@ npm run ecr:check-version
 ```
 
 </details>
+
 <details><summary>Dependency Updates - Week of 2026-10-26</summary>
 
 ## Local
 
 #### Upgrade NodeJS to `24.22.1`
+
 ```bash
 nvm install
 nvm use
