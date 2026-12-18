@@ -12,6 +12,7 @@ const scriptConfig: ScriptConfig = {
     branchName: 'GITHUB_REF_NAME',
     githubEnvironmentFile: 'GITHUB_ENV',
   },
+  requireActiveAwsSession: true,
 };
 const { branchName, githubEnvironmentFile } = parseArgsAndEnvVars(
   scriptConfig,

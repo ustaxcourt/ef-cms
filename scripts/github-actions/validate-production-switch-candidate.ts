@@ -4,6 +4,10 @@ import {
   type ScriptConfig,
   parseArgsAndEnvVars,
 } from '../helpers/parseArgsAndEnvVars';
+import {
+  LOCAL_ENVIRONMENT_CODE,
+  LOWER_DEPLOYMENT_ENVIRONMENT_CODES,
+} from './deployment-environment.helpers';
 import { validateProductionSwitchCandidate } from './validate-production-switch-candidate.helpers';
 
 const scriptConfig: ScriptConfig = {
@@ -16,6 +20,11 @@ const scriptConfig: ScriptConfig = {
     overrideTimeWindow: 'OVERRIDE_TIME_WINDOW',
     switchWorkflowRunId: 'GITHUB_RUN_ID',
   },
+  preventExecutionAgainst: [
+    LOCAL_ENVIRONMENT_CODE,
+    ...LOWER_DEPLOYMENT_ENVIRONMENT_CODES,
+  ],
+  requireActiveAwsSession: true,
 };
 
 const {

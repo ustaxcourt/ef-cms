@@ -1,20 +1,13 @@
 #!/usr/bin/env -S npx ts-node --transpile-only
-
-import { execFileSync } from 'node:child_process';
 import {
   type ScriptConfig,
   parseArgsAndEnvVars,
 } from '../helpers/parseArgsAndEnvVars';
-import { getDeploymentDispatchArguments } from './deploy-to-environment.helpers';
+import { dispatchDeploymentToEnvironment } from './deploy-to-environment.helpers';
 
 const scriptConfig: ScriptConfig = {
   description:
-    'Dispatch a lower-environment GitHub Actions deployment for the active DAWSON environment.',
-  environment: {
-    activeEnvironment: 'ENV',
-    githubEnvironment: 'GITHUB_ENVIRONMENT',
-    repository: 'GITHUB_REPOSITORY',
-  },
+    'Dispatch a lower-environment GitHub Actions deployment using the current Git repository.',
   parameters: {
     environment: {
       position: 0,
@@ -24,19 +17,8 @@ const scriptConfig: ScriptConfig = {
   },
 };
 
-const { activeEnvironment, environment, githubEnvironment, repository } =
-  parseArgsAndEnvVars(scriptConfig) as {
-    activeEnvironment: string;
-    environment: string;
-    githubEnvironment: string;
-    repository: string;
-  };
+const { environment } = parseArgsAndEnvVars(scriptConfig) as {
+  environment: string;
+};
 
-const dispatchArguments = getDeploymentDispatchArguments({
-  activeEnvironment,
-  environment,
-  githubEnvironment,
-  repository,
-});
-
-execFileSync('gh', dispatchArguments, { stdio: 'inherit' });
+dispatchDeploymentToEnvironment({ environment });

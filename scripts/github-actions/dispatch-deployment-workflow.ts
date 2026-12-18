@@ -4,30 +4,33 @@ import {
   type ScriptConfig,
   parseArgsAndEnvVars,
 } from '../helpers/parseArgsAndEnvVars';
-import { dispatchLowerDeploymentWorkflow } from './dispatch-deployment-workflow.helpers';
+import { PRODUCTION_ENVIRONMENT_CODE } from './deployment-environment.helpers';
+import { dispatchLowerDeploymentWorkflowWithGithubApp } from './dispatch-deployment-workflow.helpers';
 
 const scriptConfig: ScriptConfig = {
   description: 'Dispatch a lower-environment GitHub Actions deployment',
   environment: {
+    branch: 'CIRCLE_BRANCH',
+    region: 'AWS_REGION',
     repository: 'GITHUB_REPOSITORY',
-    token: 'GITHUB_ACTIONS_DEPLOY_TOKEN',
+    secretId: 'GITHUB_ACTIONS_DISPATCH_SECRET_ID',
   },
-  parameters: {
-    branch: {
-      position: 0,
-      required: true,
-      type: 'string',
-    },
-  },
+  preventExecutionAgainst: [PRODUCTION_ENVIRONMENT_CODE],
+  requireActiveAwsSession: true,
 };
 
-const { branch, repository, token } = parseArgsAndEnvVars(scriptConfig) as {
+const { branch, region, repository, secretId } = parseArgsAndEnvVars(
+  scriptConfig,
+) as {
   branch: string;
+  region: string;
   repository: string;
-  token: string;
+  secretId: string;
 };
 
-// eslint-disable-next-line @typescript-eslint/no-floating-promises
-(async () => {
-  await dispatchLowerDeploymentWorkflow({ branch, repository, token });
-})();
+void dispatchLowerDeploymentWorkflowWithGithubApp({
+  branch,
+  region,
+  repository,
+  secretId,
+});

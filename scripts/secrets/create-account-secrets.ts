@@ -9,6 +9,7 @@ import {
   type ScriptConfig,
   parseArgsAndEnvVars,
 } from '../helpers/parseArgsAndEnvVars';
+import { PRODUCTION_ENVIRONMENT_CODE } from '../github-actions/deployment-environment.helpers';
 import {
   getLowerEnvAccountId,
   getLowerEnvSsoRoleId,
@@ -119,8 +120,8 @@ const {
   update: boolean;
 };
 
-if (env === 'prod') {
-  console.log('Do not use in prod');
+if (env === PRODUCTION_ENVIRONMENT_CODE) {
+  console.log(`Do not use in ${PRODUCTION_ENVIRONMENT_CODE}`);
   process.exit(1);
 }
 

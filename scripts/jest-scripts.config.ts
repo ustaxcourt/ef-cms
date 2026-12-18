@@ -56,7 +56,6 @@ const config: Config = {
     '!github-actions/emit-coverage-summary.ts',
     '!github-actions/get-github-actions-environment.ts',
     '!github-actions/rotate-deployment-artifacts.ts',
-    '!github-actions/rotate-github-actions-dispatch-secret.ts',
     '!github-actions/split-tests.ts',
     '!github-actions/split-tests-cypress.ts',
     '!github-actions/split-tests-glob.ts',

@@ -1,4 +1,8 @@
 import { DateTime } from 'luxon';
+import {
+  createGithubAppInstallationToken,
+  parseGithubAppCredentials,
+} from '../../../../scripts/github-actions/github-app-auth.helpers';
 import { dispatchProductionSwitchWorkflow } from '../../../../scripts/github-actions/dispatch-deployment-workflow.helpers';
 import {
   isProductionDeploymentCandidateDue,
@@ -12,31 +16,9 @@ export type ProductionSwitchDispatchResult = {
   workflowRunId?: string;
 };
 
-const getWorkflowDispatchToken = (secretValue: string): string => {
-  let parsedSecret: unknown;
-  try {
-    parsedSecret = JSON.parse(secretValue);
-  } catch {
-    throw new Error('GitHub Actions dispatch secret is not valid JSON');
-  }
-
-  if (
-    typeof parsedSecret !== 'object' ||
-    parsedSecret === null ||
-    !('token' in parsedSecret) ||
-    typeof parsedSecret.token !== 'string' ||
-    !parsedSecret.token
-  ) {
-    throw new Error(
-      'GitHub Actions dispatch secret must contain a non-empty token',
-    );
-  }
-
-  return parsedSecret.token;
-};
-
 export const dispatchReadyProductionCandidate = async ({
   candidateValue,
+  createInstallationToken = createGithubAppInstallationToken,
   fetchFunction,
   getSecretValue,
   now = DateTime.now(),
@@ -45,6 +27,7 @@ export const dispatchReadyProductionCandidate = async ({
   workflowFileName,
 }: {
   candidateValue?: string;
+  createInstallationToken?: typeof createGithubAppInstallationToken;
   fetchFunction?: GitHubFetch;
   getSecretValue: (secretId: string) => Promise<string>;
   now?: DateTime;
@@ -65,7 +48,11 @@ export const dispatchReadyProductionCandidate = async ({
     return { status: 'waiting', workflowRunId: candidate.workflowRunId };
   }
 
-  const token = getWorkflowDispatchToken(await getSecretValue(secretId));
+  const credentials = parseGithubAppCredentials(await getSecretValue(secretId));
+  const token = await createInstallationToken({
+    ...credentials,
+    repository,
+  });
   await dispatchProductionSwitchWorkflow({
     fetchFunction,
     repository,
