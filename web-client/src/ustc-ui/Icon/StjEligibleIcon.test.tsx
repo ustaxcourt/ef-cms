@@ -1,4 +1,6 @@
 import { STJ_ELIGIBLE_TEXT, StjEligibleIcon } from './StjEligibleIcon';
+import { faScaleBalanced } from '@fortawesome/free-solid-svg-icons';
+import { library } from '@fortawesome/fontawesome-svg-core';
 import { renderToStaticMarkup } from 'react-dom/server';
 import React from 'react';
 
@@ -36,6 +38,8 @@ jest.mock('@web-client/ustc-ui/Button/Button', () => ({
   },
 }));
 
+library.add(faScaleBalanced);
+
 const iconSelector = '[data-testid="case-stj-eligible-icon-101-26"]';
 
 const renderStjEligibleIcon = (
@@ -70,6 +74,20 @@ describe('StjEligibleIcon', () => {
     expect(
       container.querySelector(iconSelector)?.getAttribute('tabindex'),
     ).toEqual('0');
+  });
+
+  it('should announce the focusable icon as an image named "Case is STJ eligible"', () => {
+    const container = renderStjEligibleIcon({
+      isStjEligible: true,
+      tabIndex: 0,
+    });
+
+    const icon = container.querySelector(iconSelector);
+    expect(icon?.getAttribute('role')).toEqual('img');
+    expect(icon?.getAttribute('aria-label')).toEqual(STJ_ELIGIBLE_TEXT);
+    expect(icon?.querySelector('svg')?.getAttribute('aria-hidden')).toEqual(
+      'true',
+    );
   });
 
   it('should render a hidden icon when the case is not eligible', () => {
