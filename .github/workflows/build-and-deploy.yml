@@ -2,6 +2,7 @@ name: Build and Deploy
 
 on:
   push:
+    # GitHub event filters are static; the runtime allowlist reads the registry below.
     branches:
       - prod
   workflow_dispatch:
@@ -22,17 +23,33 @@ concurrency:
   queue: max
 
 jobs:
+  validate-deployment-branch:
+    runs-on: ubuntu-latest
+    outputs:
+      supported: ${{ steps.check-supported.outputs.supported }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Check supported deployment branch
+        id: check-supported
+        env:
+          DEPLOYMENT_BRANCH: ${{ github.ref_name }}
+        run: |
+          supported=false
+          if jq --exit-status --arg branch "$DEPLOYMENT_BRANCH" \
+            'any(.[]; .branch == $branch)' \
+            scripts/env/deployment-environments.json >/dev/null; then
+            supported=true
+          fi
+          echo "supported=$supported" >> "$GITHUB_OUTPUT"
+
   deployment-gate:
+    needs: [validate-deployment-branch]
     if: >-
       ${{
+        needs.validate-deployment-branch.outputs.supported == 'true' &&
         (
-          github.event_name == 'workflow_dispatch' &&
-          github.ref_name != 'prod' &&
-          contains(fromJSON('["develop","experimental1","experimental2","experimental3","experimental4","experimental5","experimental6","experimental7","experimental8","experimental9","irs","migration","staging","test"]'), github.ref_name)
-        ) ||
-        (
-          github.event_name == 'push' &&
-          github.ref_name == 'prod'
+          (github.event_name == 'workflow_dispatch' && github.ref_name != 'prod') ||
+          (github.event_name == 'push' && github.ref_name == 'prod')
         )
       }}
     runs-on: ubuntu-latest
@@ -127,18 +144,18 @@ jobs:
         run: ./web-api/setup-elasticsearch-index.sh $ENV
       - name: Setup test users
         run: |
-          if [ "$ENV" != "prod" ]; then
+          if [ "$ENV" != "$PRODUCTION_ENVIRONMENT_CODE" ]; then
             ./scripts/user/setup-test-users.ts
           else
             echo "skipping…"
           fi
       - name: Setup judge users
         run: |
-          if [ "$ENV" == "prod" ]; then
+          if [ "$ENV" == "$PRODUCTION_ENVIRONMENT_CODE" ]; then
             echo "skipping…"
             exit 0
           fi
-          if [ "$ENV" != "test" ]; then
+          if [ "$ENV" != "$TEST_ENVIRONMENT_CODE" ]; then
             npx ts-node --transpile-only ./scripts/judge/bulkImportJudgeUsers.ts | tee bulk-import-log.txt
           fi
       - name: Deploy private web client to S3
@@ -373,6 +390,7 @@ jobs:
 
   switch-and-cleanup-lower:
     needs:
+      - docker-image-zipper
       - smoketests
       - loadtests
       - smoketests-readonly
@@ -509,4 +527,4 @@ jobs:
       - name: Rotate deployment artifacts and report retained sizes
         env:
           GITHUB_TOKEN: ${{ github.token }}
-        run: scripts/github-actions/rotate-deployment-artifacts.ts build-and-deploy.yml
+        run: scripts/github-actions/rotate-deployment-artifacts.ts

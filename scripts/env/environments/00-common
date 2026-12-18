@@ -8,8 +8,8 @@ SOURCE_TABLE_VERSION="${SOURCE_TABLE//efcms-${ENV}-/}"
 DB_HOST=$(./scripts/postgres/get-host.sh -h -w)
 
 GITHUB_ENVIRONMENT=$(./scripts/github-actions/get-github-actions-environment.ts) || return $?
-GITHUB_ACTIONS_DISPATCH_SECRET_ID="${GITHUB_ACTIONS_DISPATCH_SECRET_ID:-prod-github-actions-deployment-dispatch}"
-GITHUB_REPOSITORY="${GITHUB_REPOSITORY:-ustaxcourt/ef-cms}"
+GITHUB_ACTIONS_DISPATCH_SECRET_ID="efcms-deployer"
+GITHUB_REPOSITORY=$(./scripts/github-actions/get-github-repository.ts) || return $?
 
 # region hard-coded; all ES domains and Cognito user pools are in us-east-1
 ELASTICSEARCH_ENDPOINT=$(aws es describe-elasticsearch-domain \

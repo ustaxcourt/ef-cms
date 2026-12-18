@@ -1,48 +1,80 @@
-import { getGitHubActionsEnvironmentName } from './deployment-environment.helpers';
+import { execFileSync } from 'node:child_process';
+import {
+  getGitHubActionsEnvironmentNameFromParameter,
+  PRODUCTION_ENVIRONMENT_BRANCH,
+} from './deployment-environment.helpers';
 
-export const getDeploymentDispatchArguments = ({
-  activeEnvironment,
+export const getGitHubRepositoryFromRemoteUrl = (remoteUrl: string): string => {
+  const trimmedRemoteUrl = remoteUrl.trim();
+  const scpRemoteMatch = /^(?:[^@/]+@)?github\.com:(.+)$/iu.exec(
+    trimmedRemoteUrl,
+  );
+  let repositoryPath: string;
+
+  if (scpRemoteMatch?.[1]) {
+    repositoryPath = scpRemoteMatch[1];
+  } else {
+    let parsedRemoteUrl: URL;
+    try {
+      parsedRemoteUrl = new URL(trimmedRemoteUrl);
+    } catch {
+      throw new Error(`Unsupported GitHub origin remote URL: ${remoteUrl}`);
+    }
+
+    if (
+      parsedRemoteUrl.hostname.toLowerCase() !== 'github.com' ||
+      !['https:', 'ssh:', 'git:'].includes(parsedRemoteUrl.protocol)
+    ) {
+      throw new Error(`Unsupported GitHub origin remote URL: ${remoteUrl}`);
+    }
+
+    repositoryPath = parsedRemoteUrl.pathname;
+  }
+
+  const normalizedPath = repositoryPath
+    .replace(/^\/+/u, '')
+    .replace(/\/+$/u, '')
+    .replace(/\.git$/iu, '');
+  const repositoryParts = normalizedPath.split('/');
+
+  if (repositoryParts.length !== 2 || repositoryParts.some(part => !part)) {
+    throw new Error(
+      `Invalid GitHub repository path in origin remote: ${remoteUrl}`,
+    );
+  }
+
+  return normalizedPath;
+};
+
+export const dispatchDeploymentToEnvironment = ({
   environment,
-  githubEnvironment,
-  repository,
+  getOriginRemoteUrl = (): string =>
+    execFileSync('git', ['remote', 'get-url', 'origin'], {
+      encoding: 'utf8',
+    }),
+  runGitHubCli = (arguments_: string[]): void => {
+    execFileSync('gh', arguments_, { stdio: 'inherit' });
+  },
 }: {
-  activeEnvironment: string;
   environment: string;
-  githubEnvironment: string;
-  repository: string;
-}): string[] => {
-  if (environment !== activeEnvironment) {
+  getOriginRemoteUrl?: () => string;
+  runGitHubCli?: (arguments_: string[]) => void;
+}): void => {
+  const branch = getGitHubActionsEnvironmentNameFromParameter(environment);
+  if (branch === PRODUCTION_ENVIRONMENT_BRANCH) {
     throw new Error(
-      `Requested environment "${environment}" does not match active environment "${activeEnvironment}".`,
+      `Production builds cannot be dispatched manually; merge or push to ${PRODUCTION_ENVIRONMENT_BRANCH} instead.`,
     );
   }
 
-  const expectedGitHubEnvironment =
-    getGitHubActionsEnvironmentName(environment);
-
-  if (githubEnvironment !== expectedGitHubEnvironment) {
-    throw new Error(
-      `GITHUB_ENVIRONMENT "${githubEnvironment}" does not match "${expectedGitHubEnvironment}" for ENV "${environment}".`,
-    );
-  }
-
-  if (environment === 'prod') {
-    throw new Error(
-      'Production builds cannot be dispatched manually; merge or push to prod instead.',
-    );
-  }
-
-  if (!repository.trim()) {
-    throw new Error('GITHUB_REPOSITORY is required to dispatch a deployment.');
-  }
-
-  return [
+  const repository = getGitHubRepositoryFromRemoteUrl(getOriginRemoteUrl());
+  runGitHubCli([
     'workflow',
     'run',
     'build-and-deploy.yml',
     '--repo',
     repository,
     '--ref',
-    githubEnvironment,
-  ];
+    branch,
+  ]);
 };

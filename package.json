@@ -208,7 +208,6 @@
     "print:success": "echo 'Build successful. You can access the site at http://localhost:1234'",
     "reindex:elasticsearch": "./reindex-elasticsearch.sh",
     "reset:env": "scripts/persistence/truncate-all-persistence.ts",
-    "secrets:rotate-github-actions-dispatch": "./scripts/github-actions/rotate-github-actions-dispatch-secret.ts",
     "secrets:rotate-environment": "./scripts/user/rotate-environment-secrets.ts",
     "seed": "npm run seed:s3",
     "seed:opensearch": "./web-api/seed-opensearch.sh",

@@ -1,6 +1,12 @@
 import fs from 'node:fs';
+import { calculateISODate } from '@shared/business/utilities/DateHandler';
 
 type FetchFunction = typeof fetch;
+
+type WorkflowRun = {
+  head_branch: string;
+  id: number;
+};
 
 export type DeploymentArtifact = {
   created_at: string;
@@ -19,7 +25,29 @@ type ArtifactsResponse = {
   total_count: number;
 };
 
+type WorkflowRunsResponse = {
+  total_count: number;
+  workflow_runs: WorkflowRun[];
+};
+
 type ArtifactCategory = 'Cypress videos' | 'JUnit results' | 'test timings';
+
+const MAX_ARTIFACT_RETENTION_DAYS = 30;
+
+export const getWorkflowFilenameFromRef = (workflowRef: string): string => {
+  const workflowPath = /^.+\/\.github\/workflows\/(.+)@.+$/u.exec(
+    workflowRef,
+  )?.[1];
+  const workflowFilename = workflowPath?.split('/').pop();
+
+  if (!workflowFilename) {
+    throw new Error(
+      'GITHUB_WORKFLOW_REF must identify a workflow file under .github/workflows.',
+    );
+  }
+
+  return workflowFilename;
+};
 
 export type ArtifactRotationResult = {
   deletedArtifactIds: number[];
@@ -85,14 +113,60 @@ const deleteArtifact = async ({
   }
 };
 
-const getAllArtifacts = async ({
+const getWorkflowRuns = async ({
+  branch,
   fetchFunction,
   headers,
   repository,
+  workflowFilename,
+}: {
+  branch: string;
+  fetchFunction: FetchFunction;
+  headers: HeadersInit;
+  repository: string;
+  workflowFilename: string;
+}): Promise<WorkflowRun[]> => {
+  const workflowRuns: WorkflowRun[] = [];
+  const createdAfter = calculateISODate({
+    howMuch: -MAX_ARTIFACT_RETENTION_DAYS,
+    units: 'days',
+  }).slice(0, 10);
+  let page = 1;
+  let totalCount = 0;
+
+  do {
+    const url = new URL(
+      `https://api.github.com/repos/${repository}/actions/workflows/${encodeURIComponent(workflowFilename)}/runs`,
+    );
+    url.searchParams.set('branch', branch);
+    url.searchParams.set('created', `>${createdAfter}`);
+    url.searchParams.set('per_page', '100');
+    url.searchParams.set('page', String(page));
+
+    const response = await requestJson<WorkflowRunsResponse>({
+      fetchFunction,
+      headers,
+      url: url.toString(),
+    });
+
+    workflowRuns.push(...response.workflow_runs);
+    totalCount = response.total_count;
+    page += 1;
+  } while (workflowRuns.length < totalCount);
+
+  return workflowRuns;
+};
+
+const getArtifactsForWorkflowRun = async ({
+  fetchFunction,
+  headers,
+  repository,
+  workflowRun,
 }: {
   fetchFunction: FetchFunction;
   headers: HeadersInit;
   repository: string;
+  workflowRun: WorkflowRun;
 }): Promise<DeploymentArtifact[]> => {
   const artifacts: DeploymentArtifact[] = [];
   let page = 1;
@@ -102,13 +176,58 @@ const getAllArtifacts = async ({
     const response = await requestJson<ArtifactsResponse>({
       fetchFunction,
       headers,
-      url: `https://api.github.com/repos/${repository}/actions/artifacts?per_page=100&page=${page}`,
+      url: `https://api.github.com/repos/${repository}/actions/runs/${workflowRun.id}/artifacts?per_page=100&page=${page}`,
     });
 
-    artifacts.push(...response.artifacts);
+    artifacts.push(
+      ...response.artifacts.map(artifact => ({
+        ...artifact,
+        workflow_run: {
+          ...artifact.workflow_run,
+          head_branch: workflowRun.head_branch,
+          id: workflowRun.id,
+        },
+      })),
+    );
     totalCount = response.total_count;
     page += 1;
   } while (artifacts.length < totalCount);
+
+  return artifacts;
+};
+
+const getAllWorkflowArtifacts = async ({
+  branch,
+  fetchFunction,
+  headers,
+  repository,
+  workflowFilename,
+}: {
+  branch: string;
+  fetchFunction: FetchFunction;
+  headers: HeadersInit;
+  repository: string;
+  workflowFilename: string;
+}): Promise<DeploymentArtifact[]> => {
+  const workflowRuns = await getWorkflowRuns({
+    branch,
+    fetchFunction,
+    headers,
+    repository,
+    workflowFilename,
+  });
+  const artifacts: DeploymentArtifact[] = [];
+
+  for (const workflowRun of workflowRuns) {
+    artifacts.push(
+      ...(await getArtifactsForWorkflowRun({
+        fetchFunction,
+        headers,
+        repository,
+        workflowRun,
+      })),
+    );
+  }
 
   return artifacts;
 };
@@ -184,10 +303,12 @@ export const rotateDeploymentArtifacts = async ({
   workflowFilename: string;
 }): Promise<ArtifactRotationResult> => {
   const headers = GITHUB_API_HEADERS({ token });
-  const allArtifacts = await getAllArtifacts({
+  const allArtifacts = await getAllWorkflowArtifacts({
+    branch,
     fetchFunction,
     headers,
     repository,
+    workflowFilename,
   });
   const branchArtifacts = allArtifacts.filter(
     artifact =>
@@ -288,7 +409,7 @@ export const rotateDeploymentArtifactsAndWriteSummary = async ({
   repository,
   summaryPath,
   token,
-  workflowFilename,
+  workflowRef,
 }: {
   branch: string;
   currentRunId: string;
@@ -296,13 +417,14 @@ export const rotateDeploymentArtifactsAndWriteSummary = async ({
   repository: string;
   summaryPath: string;
   token: string;
-  workflowFilename: string;
+  workflowRef: string;
 }): Promise<void> => {
   const parsedRunId = Number(currentRunId);
   if (!Number.isSafeInteger(parsedRunId) || parsedRunId < 1) {
     throw new Error('GITHUB_RUN_ID must be a positive safe integer');
   }
 
+  const workflowFilename = getWorkflowFilenameFromRef(workflowRef);
   const result = await rotateDeploymentArtifacts({
     branch,
     currentRunId: parsedRunId,

@@ -4,7 +4,7 @@ set -e
 # shellcheck disable=SC1091
 ENVIRONMENT=$1
 export ENVIRONMENT="${ENVIRONMENT}"
-GITHUB_ACTIONS_DISPATCH_SECRET_ID="${GITHUB_ACTIONS_DISPATCH_SECRET_ID:-${TF_VAR_github_actions_dispatch_secret_id:-prod-github-actions-deployment-dispatch}}"
+GITHUB_ACTIONS_DISPATCH_SECRET_ID="${GITHUB_ACTIONS_DISPATCH_SECRET_ID:-${TF_VAR_github_actions_dispatch_secret_id:-efcms-deployer}}"
 
 [ -z "${ENVIRONMENT}" ] && echo "You must pass in ENVIRONMENT as command line argument 1" && exit 1
 [ -z "${EFCMS_DOMAIN}" ] && echo "You must set EFCMS_DOMAIN as an environment variable" && exit 1

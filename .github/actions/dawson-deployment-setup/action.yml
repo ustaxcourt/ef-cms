@@ -18,12 +18,12 @@ runs:
         GITHUB_REF_NAME: ${{ github.ref_name }}
       run: ./scripts/github-actions/validate-deployment-environment.ts
 
-    - uses: hashicorp/setup-terraform@v3
+    - uses: hashicorp/setup-terraform@v4
       with:
         terraform_version: 1.17.3
         terraform_wrapper: false
 
-    - uses: aws-actions/configure-aws-credentials@v4
+    - uses: aws-actions/configure-aws-credentials@v6
       with:
         aws-region: us-east-1
         role-session-name: dawson-${{ github.run_id }}-${{ github.run_attempt }}
