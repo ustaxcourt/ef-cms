@@ -1,6 +1,10 @@
 import { ClientApplicationContext } from '@web-client/applicationContext';
 import { Get } from 'cerebral';
 import { state } from '@web-client/presenter/app.cerebral';
+import {
+  CLERK_OF_COURT_DASHBOARD_LABELS,
+  TRIAL_SESSION_PROCEEDING_TYPES,
+} from '@shared/business/entities/EntityConstants';
 import { TrialSessionInfoDTO } from '@shared/business/dto/trialSessions/TrialSessionInfoDTO';
 
 export type FormattedTrialSession = {
@@ -9,6 +13,8 @@ export type FormattedTrialSession = {
   formattedEstimatedEndDate: string;
   trialLocation?: string;
   proceedingType: string;
+  isReportingSession: boolean;
+  startDateLabel: string;
   sessionType: string;
   judge?: { name: string; userId: string };
   trialClerk?: { name: string; userId: string };
@@ -79,6 +85,9 @@ export const formattedClerkOfCourtDashboardTrialSessions = (
           ? { name: session.alternateTrialClerkName, userId: '' }
           : undefined;
 
+    const isReportingSession =
+      session.proceedingType === TRIAL_SESSION_PROCEEDING_TYPES.reporting;
+
     return {
       trialSessionId: session.trialSessionId,
       formattedStartDate: applicationContext
@@ -91,6 +100,10 @@ export const formattedClerkOfCourtDashboardTrialSessions = (
         : '',
       trialLocation: session.trialLocation || '',
       proceedingType: session.proceedingType || '',
+      isReportingSession,
+      startDateLabel: isReportingSession
+        ? CLERK_OF_COURT_DASHBOARD_LABELS.FIELD_DUE_DATE
+        : CLERK_OF_COURT_DASHBOARD_LABELS.FIELD_START_DATE,
       sessionType: session.sessionType || '',
       judge: session.judge || { name: 'Unassigned', userId: '' },
       trialClerk,

@@ -30,10 +30,6 @@ import {
   loginAsTrialClerk,
 } from '../../../../helpers/authentication/login-as-helpers';
 
-/**
- * Checks the date and description of each deadline on the Tracked Items tab of the
- * displayed case, in any order.
- */
 function assertCaseDeadlines(expected: [string, string][]): void {
   cy.get('.case-deadline-row').should($rows => {
     const actual = [...$rows]
@@ -73,7 +69,6 @@ describe('Set Reporting Calendar', { scrollBehavior: 'center' }, () => {
     it(`should let a ${role} set a Reporting calendar, calendaring the QC complete case with a NAJ, an SSO, and a "PTMs Due" deadline`, () => {
       createCalendaredReportingTrialSession(login).then(
         ({ docketNumber, trialSessionId }: CalendaredReportingTrialSession) => {
-          // The calendared session keeps its Reporting layout and lists the case
           cy.location('pathname').should(
             'eq',
             `/trial-session-detail/${trialSessionId}`,
@@ -86,7 +81,6 @@ describe('Set Reporting Calendar', { scrollBehavior: 'center' }, () => {
           cy.get('[data-testid="set-calendar-button"]').should('not.exist');
           cy.contains('a', docketNumber).should('be.visible');
 
-          // The session displays on the Calendared view
           cy.get('[data-testid="trial-session-link"]').click();
           cy.get('[data-testid="calendared-trial-sessions-tab"]').click();
           cy.get('[data-testid="proceedingType-Reporting"]').click();
@@ -94,7 +88,6 @@ describe('Set Reporting Calendar', { scrollBehavior: 'center' }, () => {
             .should('contain.text', 'Reporting')
             .and('contain.text', REPORTING_DUE_DATE_SHORT);
 
-          // The case is calendared and assigned to the session judge
           goToCase(docketNumber);
           cy.get('[data-testid="case-status"]').should(
             'contain.text',
@@ -104,7 +97,6 @@ describe('Set Reporting Calendar', { scrollBehavior: 'center' }, () => {
             .parent()
             .should('contain.text', REPORTING_JUDGE);
 
-          // A Notice of Assignment of Judge and a Standing Scheduling Order are docketed and served
           cy.contains('[data-testid^="docket-entry-eventCode-"]', /^\s*NAJ\s*$/)
             .closest('tr')
             .as('NAJ_ROW');
@@ -133,13 +125,11 @@ describe('Set Reporting Calendar', { scrollBehavior: 'center' }, () => {
             .find('[data-testid="docket-record-cell-not-served"]')
             .should('not.contain.text', 'Not served');
 
-          // No Notice of Trial or Standing Pretrial Order is docketed
           cy.contains(
             '[data-testid^="docket-entry-eventCode-"]',
             /^\s*(NTD|SPTO|SPOS)\s*$/,
           ).should('not.exist');
 
-          // A deadline for the Pretrial Memorandum is created on the due date
           cy.get('[data-testid="tab-tracked-items"]').click();
           cy.get('[data-testid="case-deadline-description"]')
             .should('have.length', 1)
@@ -161,7 +151,6 @@ describe('Set Reporting Calendar', { scrollBehavior: 'center' }, () => {
         cy.get('[data-testid="set-calendar-button"]').click();
         cy.get('[data-testid="modal-button-confirm"]').click();
 
-        // The notices for the paper service parties must be printed
         cy.location('pathname', { timeout: 120000 }).should(
           'include',
           'print-paper-trial-notices',
@@ -172,7 +161,6 @@ describe('Set Reporting Calendar', { scrollBehavior: 'center' }, () => {
           `/trial-session-detail/${trialSessionId}`,
         );
 
-        // The documents can be printed again from the session
         cy.get('[data-testid="trial-session-open-paper-service-pdfs"]').click();
         cy.get('[data-testid="trial-session-paper-pdf-options"]').should(
           'contain.text',
@@ -213,7 +201,6 @@ describe('Set Reporting Calendar', { scrollBehavior: 'center' }, () => {
           'not.exist',
         );
 
-        // Navigating directly to the minute sheet sends the user back to the trial sessions list
         cy.visit(
           `/trial-session-detail/${trialSessionId}/case/${docketNumber}/minutes`,
         );
@@ -236,7 +223,6 @@ describe('Set Reporting Calendar', { scrollBehavior: 'center' }, () => {
         cy.intercept('PUT', '**/async/trial-sessions').as('editReporting');
         cy.get('[data-testid="submit-edit-trial-session"]').click();
 
-        // The session is saved straight away, with no notice confirmation modal
         cy.wait('@editReporting');
         cy.get('[data-testid="modal-button-confirm"]').should('not.exist');
         cy.get('[data-testid="success-alert"]', { timeout: 60000 }).should(
@@ -247,7 +233,6 @@ describe('Set Reporting Calendar', { scrollBehavior: 'center' }, () => {
           .invoke('text')
           .should('contain', '03/15/99');
 
-        // Only the two documents from setting the calendar are on the docket record
         goToCase(docketNumber);
         cy.contains(
           '[data-testid^="docket-entry-eventCode-"]',
@@ -280,7 +265,6 @@ describe('Set Reporting Calendar', { scrollBehavior: 'center' }, () => {
           markCaseQcCompleteForTrial(removedDocketNumber);
           setCalendarAndWaitForNotices();
 
-          // A docket clerk edits the deadline that the calendar created, and adds their own
           loginAsDocketClerk();
           goToCase(docketNumber);
           cy.get('[data-testid="tab-tracked-items"]').click();
@@ -306,7 +290,6 @@ describe('Set Reporting Calendar', { scrollBehavior: 'center' }, () => {
             'Deadline saved.',
           );
 
-          // A petitions clerk removes the other case, then changes the due date
           loginAsPetitionsClerk();
           goToCase(removedDocketNumber);
           cy.get('[data-testid="tab-case-information"]').click();
@@ -328,7 +311,6 @@ describe('Set Reporting Calendar', { scrollBehavior: 'center' }, () => {
             'Trial session updated',
           );
 
-          // The created deadline moves and loses the user's edits. The user's own deadline stays.
           goToCase(docketNumber);
           cy.get('[data-testid="tab-tracked-items"]').click();
           assertCaseDeadlines([
@@ -336,7 +318,6 @@ describe('Set Reporting Calendar', { scrollBehavior: 'center' }, () => {
             ['03/15/99', 'PTMs Due'],
           ]);
 
-          // The deadline of the removed case stays on the old due date
           goToCase(removedDocketNumber);
           cy.get('[data-testid="tab-tracked-items"]').click();
           assertCaseDeadlines([[REPORTING_DUE_DATE_SHORT, 'PTMs Due']]);
