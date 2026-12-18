@@ -24,10 +24,6 @@ if (environment?.elasticsearchInstanceType) {
 
 if [[ -n "$INSTANCE_TYPE" ]]; then
   echo "$INSTANCE_TYPE"
-elif [[ "$BRANCH" == "master" ]]; then
-  echo "m5.large.elasticsearch"
-elif [[ "$BRANCH" == "dawson" ]]; then
-  echo "t2.small.elasticsearch"
 else
   exit 1
 fi

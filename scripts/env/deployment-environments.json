@@ -7,6 +7,7 @@
     "forcePushProtected": false,
     "isIrs": false,
     "isProduction": false,
+    "isStaging": false,
     "isTest": false
   },
   {
@@ -17,6 +18,7 @@
     "forcePushProtected": false,
     "isIrs": false,
     "isProduction": false,
+    "isStaging": false,
     "isTest": false
   },
   {
@@ -27,6 +29,7 @@
     "forcePushProtected": false,
     "isIrs": false,
     "isProduction": false,
+    "isStaging": false,
     "isTest": false
   },
   {
@@ -37,6 +40,7 @@
     "forcePushProtected": false,
     "isIrs": false,
     "isProduction": false,
+    "isStaging": false,
     "isTest": false
   },
   {
@@ -47,6 +51,7 @@
     "forcePushProtected": false,
     "isIrs": false,
     "isProduction": false,
+    "isStaging": false,
     "isTest": false
   },
   {
@@ -57,6 +62,7 @@
     "forcePushProtected": false,
     "isIrs": false,
     "isProduction": false,
+    "isStaging": false,
     "isTest": false
   },
   {
@@ -67,6 +73,7 @@
     "forcePushProtected": false,
     "isIrs": false,
     "isProduction": false,
+    "isStaging": false,
     "isTest": false
   },
   {
@@ -77,6 +84,7 @@
     "forcePushProtected": false,
     "isIrs": false,
     "isProduction": false,
+    "isStaging": false,
     "isTest": false
   },
   {
@@ -87,6 +95,7 @@
     "forcePushProtected": false,
     "isIrs": false,
     "isProduction": false,
+    "isStaging": false,
     "isTest": false
   },
   {
@@ -97,6 +106,7 @@
     "forcePushProtected": false,
     "isIrs": false,
     "isProduction": false,
+    "isStaging": false,
     "isTest": false
   },
   {
@@ -107,6 +117,7 @@
     "forcePushProtected": false,
     "isIrs": true,
     "isProduction": false,
+    "isStaging": false,
     "isTest": false
   },
   {
@@ -117,6 +128,7 @@
     "forcePushProtected": false,
     "isIrs": false,
     "isProduction": false,
+    "isStaging": false,
     "isTest": false
   },
   {
@@ -127,6 +139,7 @@
     "forcePushProtected": true,
     "isIrs": false,
     "isProduction": true,
+    "isStaging": false,
     "isTest": false
   },
   {
@@ -137,7 +150,8 @@
     "forcePushProtected": true,
     "isIrs": false,
     "isProduction": false,
-    "isStaging": true
+    "isStaging": true,
+    "isTest": false
   },
   {
     "branch": "test",
@@ -147,6 +161,7 @@
     "forcePushProtected": true,
     "isIrs": false,
     "isProduction": false,
+    "isStaging": false,
     "isTest": true
   }
 ]
