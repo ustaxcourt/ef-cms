@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import {
   type DeploymentArtifact,
   formatDeploymentArtifactSummary,
+  getWorkflowFilenameFromRef,
   rotateDeploymentArtifactsAndWriteSummary,
   rotateDeploymentArtifacts,
 } from './rotate-deployment-artifacts.helpers';
@@ -84,6 +85,30 @@ const createArtifactApiFetch = ({
 describe('rotate-deployment-artifacts.helpers', () => {
   afterEach(() => {
     jest.restoreAllMocks();
+  });
+
+  describe('getWorkflowFilenameFromRef', () => {
+    it('extracts the workflow filename from GITHUB_WORKFLOW_REF', () => {
+      expect(
+        getWorkflowFilenameFromRef(
+          'ustaxcourt/ef-cms/.github/workflows/build-and-deploy.yml@refs/heads/prod',
+        ),
+      ).toBe('build-and-deploy.yml');
+    });
+
+    it('extracts the filename from a nested workflow path', () => {
+      expect(
+        getWorkflowFilenameFromRef(
+          'ustaxcourt/ef-cms/.github/workflows/deploy/build.yml@refs/heads/prod',
+        ),
+      ).toBe('build.yml');
+    });
+
+    it('rejects a value that does not contain a workflow file reference', () => {
+      expect(() => getWorkflowFilenameFromRef('build-and-deploy.yml')).toThrow(
+        'GITHUB_WORKFLOW_REF must identify a workflow file under .github/workflows.',
+      );
+    });
   });
 
   it('keeps current failure videos, deletes older videos, and reports retained sizes', async () => {
@@ -461,7 +486,8 @@ describe('rotate-deployment-artifacts.helpers', () => {
         repository: 'ustaxcourt/ef-cms',
         summaryPath: 'summary.md',
         token: 'actions-token',
-        workflowFilename: 'build-and-deploy.yml',
+        workflowRef:
+          'ustaxcourt/ef-cms/.github/workflows/build-and-deploy.yml@refs/heads/prod',
       };
 
       await expect(
@@ -511,7 +537,8 @@ describe('rotate-deployment-artifacts.helpers', () => {
         repository: 'ustaxcourt/ef-cms',
         summaryPath: 'summary.md',
         token: 'actions-token',
-        workflowFilename: 'build-and-deploy.yml',
+        workflowRef:
+          'ustaxcourt/ef-cms/.github/workflows/build-and-deploy.yml@refs/heads/prod',
       });
 
       expect(appendFileSync).toHaveBeenCalledWith(

@@ -179,7 +179,7 @@ jobs:
       - run:
           name: Test Users Setup
           command: |
-            if [ "${CIRCLE_BRANCH}" != "prod" ]; then
+            if [ "$ENV" != "$PRODUCTION_ENVIRONMENT_CODE" ]; then
               ./scripts/user/setup-test-users.ts
             else
               echo "skipping…"
@@ -187,11 +187,11 @@ jobs:
       - run:
           name: Users Setup
           command: |
-            if [ "${CIRCLE_BRANCH}" == "prod" ]; then
+            if [ "$ENV" == "$PRODUCTION_ENVIRONMENT_CODE" ]; then
               echo "skipping…"
               exit 0
             fi
-            if [ "${CIRCLE_BRANCH}" != "test" ]; then
+            if [ "$ENV" != "$TEST_ENVIRONMENT_CODE" ]; then
               npx ts-node --transpile-only ./scripts/judge/bulkImportJudgeUsers.ts | tee bulk-import-log.txt
             fi
       - run:
@@ -785,12 +785,9 @@ jobs:
                 --data "{\"branch\":\"${CIRCLE_BRANCH}\"}" | jq -r '.id')
               exit 0
             fi
-            if [[ -z "${GITHUB_ACTIONS_DEPLOY_TOKEN}" ]]; then
-              echo "GitHub Actions deploy token is not configured."
-              exit 1
-            fi
             GITHUB_REPOSITORY="${CIRCLE_PROJECT_USERNAME}/${CIRCLE_PROJECT_REPONAME}" \
-              ./scripts/github-actions/dispatch-deployment-workflow.ts "$CIRCLE_BRANCH"
+              GITHUB_ACTIONS_DISPATCH_SECRET_ID="efcms-deployer" \
+              ./scripts/github-actions/dispatch-deployment-workflow.ts
 
   sync-s3-buckets-with-timeout:
     docker:

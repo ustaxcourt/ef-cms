@@ -1,5 +1,6 @@
 import { environment } from '@web-api/environment';
 import { shuffle } from 'lodash';
+import { PRODUCTION_ENVIRONMENT_CODE } from '../github-actions/deployment-environment.helpers';
 
 export const makeNewPassword = (
   validCharacterSets: string[] = [
@@ -55,7 +56,7 @@ export const makeNewPassword = (
 };
 
 export const getNewPasswordForEnvironment = (): string => {
-  if (environment.stage === 'prod') {
+  if (environment.stage === PRODUCTION_ENVIRONMENT_CODE) {
     return makeNewPassword();
   }
   return environment.defaultAccountPass;

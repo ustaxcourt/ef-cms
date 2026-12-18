@@ -6,6 +6,17 @@ if [[ -z "${ENV:-}" ]]; then
   exit 1
 fi
 
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+ENVIRONMENT_ROLE_CODES="$(node -e '
+const environments = require(process.argv[1]);
+const production = environments.find(({ isProduction }) => isProduction);
+const test = environments.find(({ isTest }) => isTest);
+if (!production) throw new Error("No production environment is configured");
+if (!test) throw new Error("No test environment is configured");
+process.stdout.write([production.code, test.code].join("\t"));
+' "${SCRIPT_DIR}/deployment-environments.json")"
+IFS=$'\t' read -r PRODUCTION_ENVIRONMENT_CODE TEST_ENVIRONMENT_CODE <<< "$ENVIRONMENT_ROLE_CODES"
+
 if [[ "${GITHUB_ACTIONS:-}" == "true" && -n "${AWS_SESSION_TOKEN:-}" ]]; then
   GITHUB_AWS_ACCESS_KEY_ID="${AWS_ACCESS_KEY_ID:-}"
   GITHUB_AWS_SECRET_ACCESS_KEY="${AWS_SECRET_ACCESS_KEY:-}"
@@ -58,4 +69,6 @@ SOURCE_TABLE=$(./scripts/ssm/get-source-table.sh "$ENV")
   echo "export STAGE=${ENV}"
   echo "export USER_POOL_ID=${USER_POOL_ID}"
   echo "export USER_POOL_IRS_ID=${USER_POOL_IRS_ID}"
+  echo "export PRODUCTION_ENVIRONMENT_CODE=${PRODUCTION_ENVIRONMENT_CODE}"
+  echo "export TEST_ENVIRONMENT_CODE=${TEST_ENVIRONMENT_CODE}"
 } >> "${BASH_ENV}"

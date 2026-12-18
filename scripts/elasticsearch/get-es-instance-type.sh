@@ -3,7 +3,7 @@
 # Returns the elasticsearch instance count defined in each environment
 
 # Usage
-#   ./get-keys.sh develop
+#   ./get-es-instance-type.sh <deployment branch>
 
 # Arguments
 #   - $1 - the branch to check
@@ -12,32 +12,22 @@
 
 BRANCH=$1
 
-if [[ $BRANCH == 'develop' ]] ; then
-  echo "t2.small.elasticsearch"
-elif [[ $BRANCH == 'experimental1' ]] ; then
-  echo "t2.small.elasticsearch"
-elif [[ $BRANCH == 'experimental2' ]] ; then
-  echo "t2.small.elasticsearch"
-elif [[ $BRANCH == 'experimental3' ]] ; then
-  echo "t2.small.elasticsearch"
-elif [[ $BRANCH == 'experimental4' ]] ; then
-  echo "t2.small.elasticsearch"
-elif [[ $BRANCH == 'experimental5' ]] ; then
-  echo "t2.small.elasticsearch"
-elif [[ $BRANCH == 'irs' ]] ; then
-  echo "t2.small.elasticsearch"
-elif [[ $BRANCH == 'staging' ]] ; then
-  echo "t2.medium.elasticsearch"
-elif [[ $BRANCH == 'test' ]] ; then
-  echo "r5.xlarge.elasticsearch"
-elif [[ $BRANCH == 'migration' ]] ; then
-  echo "r5.xlarge.elasticsearch"
-elif [[ $BRANCH == 'master' ]] ; then
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+ENVIRONMENTS_FILE="${SCRIPT_DIR}/../env/deployment-environments.json"
+INSTANCE_TYPE="$(node -e '
+const environments = require(process.argv[1]);
+const environment = environments.find(({ branch }) => branch === process.argv[2]);
+if (environment?.elasticsearchInstanceType) {
+  process.stdout.write(environment.elasticsearchInstanceType);
+}
+' "$ENVIRONMENTS_FILE" "$BRANCH")"
+
+if [[ -n "$INSTANCE_TYPE" ]]; then
+  echo "$INSTANCE_TYPE"
+elif [[ "$BRANCH" == "master" ]]; then
   echo "m5.large.elasticsearch"
-elif [[ $BRANCH == 'dawson' ]] ; then
+elif [[ "$BRANCH" == "dawson" ]]; then
   echo "t2.small.elasticsearch"
-elif [[ $BRANCH == 'prod' ]] ; then
-  echo "r5.xlarge.elasticsearch"
 else
-  exit 1;
+  exit 1
 fi

@@ -34,6 +34,21 @@ type ArtifactCategory = 'Cypress videos' | 'JUnit results' | 'test timings';
 
 const MAX_ARTIFACT_RETENTION_DAYS = 30;
 
+export const getWorkflowFilenameFromRef = (workflowRef: string): string => {
+  const workflowPath = /^.+\/\.github\/workflows\/(.+)@.+$/u.exec(
+    workflowRef,
+  )?.[1];
+  const workflowFilename = workflowPath?.split('/').pop();
+
+  if (!workflowFilename) {
+    throw new Error(
+      'GITHUB_WORKFLOW_REF must identify a workflow file under .github/workflows.',
+    );
+  }
+
+  return workflowFilename;
+};
+
 export type ArtifactRotationResult = {
   deletedArtifactIds: number[];
   retainedVideoArtifactIds: number[];
@@ -394,7 +409,7 @@ export const rotateDeploymentArtifactsAndWriteSummary = async ({
   repository,
   summaryPath,
   token,
-  workflowFilename,
+  workflowRef,
 }: {
   branch: string;
   currentRunId: string;
@@ -402,13 +417,14 @@ export const rotateDeploymentArtifactsAndWriteSummary = async ({
   repository: string;
   summaryPath: string;
   token: string;
-  workflowFilename: string;
+  workflowRef: string;
 }): Promise<void> => {
   const parsedRunId = Number(currentRunId);
   if (!Number.isSafeInteger(parsedRunId) || parsedRunId < 1) {
     throw new Error('GITHUB_RUN_ID must be a positive safe integer');
   }
 
+  const workflowFilename = getWorkflowFilenameFromRef(workflowRef);
   const result = await rotateDeploymentArtifacts({
     branch,
     currentRunId: parsedRunId,
