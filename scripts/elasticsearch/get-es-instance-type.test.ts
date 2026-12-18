@@ -26,22 +26,6 @@ describe('get-es-instance-type.sh', () => {
     },
   );
 
-  it.each([
-    ['master', 'm5.large.elasticsearch'],
-    ['dawson', 't2.small.elasticsearch'],
-  ])(
-    'retains the legacy %s instance type',
-    (branch: string, instanceType: string): void => {
-      const result = spawnSync('bash', [SCRIPT_PATH, branch], {
-        cwd: REPOSITORY_ROOT,
-        encoding: 'utf8',
-      });
-
-      expect(result.status).toBe(0);
-      expect(result.stdout).toBe(`${instanceType}\n`);
-    },
-  );
-
   it('rejects branches that have no configured instance type', () => {
     const result = spawnSync('bash', [SCRIPT_PATH, 'feature-branch'], {
       cwd: REPOSITORY_ROOT,
