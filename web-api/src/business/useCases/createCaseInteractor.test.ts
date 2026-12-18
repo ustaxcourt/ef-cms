@@ -5,13 +5,16 @@ import '@web-api/persistence/postgres/users/mocks.jest';
 import '@web-api/persistence/postgres/utils/mocks.jest';
 import {
   CASE_STATUS_TYPES,
+  CASE_TYPES,
   CASE_TYPES_MAP,
   CONTACT_TYPES,
   COUNTRY_TYPES,
+  DOCKET_ENTRY_SEALED_TO_TYPES,
   INITIAL_DOCUMENT_TYPES,
   PARTY_TYPES,
   ROLES,
   SERVICE_INDICATOR_TYPES,
+  STIN_DOCKET_ENTRY_TYPE,
 } from '@shared/business/entities/EntityConstants';
 import { PrivatePractitioner } from '@shared/business/entities/PrivatePractitioner';
 import { User } from '@shared/business/entities/User';
@@ -655,5 +658,95 @@ describe('createCaseInteractor', () => {
       ),
     ).rejects.toThrow('Database error');
     expect(mockOpenSearchQueueSync).not.toHaveBeenCalled();
+  });
+
+  describe('Whistleblower Cases', () => {
+    it('should automatically seal whistleblower cases and initial documents', async () => {
+      const returnValue = await createCaseInteractor(
+        applicationContext,
+        {
+          attachmentToPetitionFileIds: [
+            'f09116b1-6a8c-4198-b661-0f06e9c6cbdc',
+            '550e8400-e29b-41d4-a716-446655440000',
+          ],
+          corporateDisclosureFileId: '413f62ce-7c8d-446e-aeda-14a2a625a611',
+          petitionFileId: '413f62ce-d7c8-446e-aeda-14a2a625a626',
+          petitionMetadata: {
+            ...mockPetitionMetadata,
+            caseType: CASE_TYPES_MAP.whistleblower,
+          },
+          stinFileId: '413f62ce-7c8d-446e-aeda-14a2a625a611',
+        } as any,
+        user,
+      );
+
+      const callToCreateCaseAndAssociations =
+        applicationContext.getUseCaseHelpers().createCaseAndAssociations.mock
+          .calls[0][0].caseToCreate;
+
+      [callToCreateCaseAndAssociations, returnValue].forEach(result => {
+        expect(result).toMatchObject({
+          isSealed: true,
+          sealedDate: createISODateString(),
+        });
+
+        result.docketEntries
+          .filter(
+            entry =>
+              entry.isFileAttached &&
+              entry.eventCode !== STIN_DOCKET_ENTRY_TYPE.eventCode,
+          )
+          .forEach(entry => {
+            expect(entry).toMatchObject({
+              isSealed: true,
+              sealedTo: DOCKET_ENTRY_SEALED_TO_TYPES.PUBLIC,
+            });
+          });
+      });
+    });
+
+    it.each(CASE_TYPES.filter(type => type !== CASE_TYPES_MAP.whistleblower))(
+      'should not automatically seal %s cases and their initial documents',
+      async caseType => {
+        const returnedValue = await createCaseInteractor(
+          applicationContext,
+          {
+            attachmentToPetitionFileIds: [
+              'f09116b1-6a8c-4198-b661-0f06e9c6cbdc',
+              '550e8400-e29b-41d4-a716-446655440000',
+            ],
+            corporateDisclosureFileId: '413f62ce-7c8d-446e-aeda-14a2a625a611',
+            petitionFileId: '413f62ce-d7c8-446e-aeda-14a2a625a626',
+            petitionMetadata: {
+              ...mockPetitionMetadata,
+              caseType,
+            },
+            stinFileId: '413f62ce-7c8d-446e-aeda-14a2a625a611',
+          } as any,
+          user,
+        );
+
+        const callToCreateCaseAndAssociations =
+          applicationContext.getUseCaseHelpers().createCaseAndAssociations.mock
+            .calls[0][0].caseToCreate;
+
+        expect(callToCreateCaseAndAssociations.isSealed).toBeUndefined();
+        expect(callToCreateCaseAndAssociations.sealedDate).toBeUndefined();
+
+        expect(returnedValue).toMatchObject({
+          isSealed: false,
+          sealedDate: undefined,
+        });
+
+        [callToCreateCaseAndAssociations, returnedValue].forEach(result => {
+          result.docketEntries.forEach(entry => {
+            expect(entry).toMatchObject({
+              isSealed: undefined,
+              sealedTo: undefined,
+            });
+          });
+        });
+      },
+    );
   });
 });
