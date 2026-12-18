@@ -175,7 +175,7 @@
     "docker:build": "./scripts/ecr/build-docker-image.sh",
     "docker:scan-vulnerabilities": "./scripts/ecr/scan-docker-vulnerabilities.sh",
     "ecr:check-version": "./scripts/ecr/check-version.sh",
-    "ecr:compare-vulnerabilities": "./scripts/ecr/compare-docker-vulnerabilities.sh",
+    "ecr:compare-vulnerabilities": "ts-node ./scripts/ecr/compare-docker-vulnerabilities.ts",
     "ecr:compare-sarif": "ts-node --transpile-only scripts/ecr/compare-docker-sarif.ts",
     "esbuild:build": "node esbuild.config.mjs",
     "esbuild:start": "node esbuild.config.mjs -w",

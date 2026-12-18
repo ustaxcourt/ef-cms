@@ -1,5 +1,6 @@
 #!/usr/bin/env -S npx ts-node --transpile-only
 
+import { path } from 'node_modules/cerebral';
 import {
   type ScriptConfig,
   parseArgsAndEnvVars,
@@ -83,6 +84,38 @@ async function app() {
   );
 
   // todo: add scanning logic here
+  const baselineImage =
+    `${accountId}.dkr.ecr.${region}.amazonaws.com/` +
+    `${batchDockerImageName}:latest`;
+
+  const candidateImage = 'docket-entry-zipper:local';
+
+  const outputDir = path.resolve(
+    __dirname,
+    '../../.trivy-reports/daw-29/batch',
+  );
+
+  console.log('Comparing Batch Docker image vulnerabilities...');
+
+  await runCommand(
+    'bash',
+    [
+      'scripts/ecr/compare-docker-vulnerabilities.sh',
+      '--baseline',
+      baselineImage,
+      '--candidate',
+      candidateImage,
+      '--output-dir',
+      outputDir,
+    ],
+    undefined,
+    {
+      captureStdout: false,
+      streamStdout: true,
+    },
+  );
+
+  console.log(`Batch vulnerability report: ${outputDir}/comparison.json`);
 }
 
 void app();
