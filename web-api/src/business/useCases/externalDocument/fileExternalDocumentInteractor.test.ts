@@ -1647,7 +1647,7 @@ describe('fileExternalDocumentInteractor', () => {
       });
     });
 
-    it('should not make a later-filed BRF public when the root motion is not public', async () => {
+    it('should make a later-filed BRF public when the root motion is not public', async () => {
       const { brfEntry, savedCases } = await filePractitionerMotionBundle({
         filingDate: beforeMotionFilingDate,
       });
@@ -1660,9 +1660,9 @@ describe('fileExternalDocumentInteractor', () => {
       assertOnSavedCases(savedCases, rawCase => {
         expectDownloadabilityForViewers(laterFiledBrf, rawCase, {
           party: true,
-          public: false,
+          public: true,
           terminal: true,
-          unassociated: false,
+          unassociated: true,
         });
       });
     });
