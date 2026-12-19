@@ -146,7 +146,7 @@ describe('switch-colors-cron', () => {
 
   it('creates AWS clients and dispatches through the configured Lambda handler', async () => {
     process.env.CANDIDATE_PARAMETER_NAME = '/DAWSON/prod/candidate';
-    process.env.GITHUB_ACTIONS_DISPATCH_SECRET_ID = 'github-actions-dispatch';
+    process.env.GHA_DEPLOYMENT_DISPATCH_SECRET_ID = 'github-actions-dispatch';
     process.env.GITHUB_REPOSITORY = 'ustaxcourt/ef-cms';
     process.env.SWITCH_WORKFLOW_FILE = 'switch-colors-and-cleanup.yml';
     process.env.AWS_REGION = 'us-west-2';
@@ -236,18 +236,18 @@ describe('switch-colors-cron', () => {
 
   it('requires all dispatch configuration before starting clients', async () => {
     delete process.env.CANDIDATE_PARAMETER_NAME;
-    delete process.env.GITHUB_ACTIONS_DISPATCH_SECRET_ID;
+    delete process.env.GHA_DEPLOYMENT_DISPATCH_SECRET_ID;
     delete process.env.GITHUB_REPOSITORY;
     delete process.env.SWITCH_WORKFLOW_FILE;
 
     await expect(handler()).rejects.toThrow(
-      'CANDIDATE_PARAMETER_NAME, GITHUB_ACTIONS_DISPATCH_SECRET_ID, GITHUB_REPOSITORY, and SWITCH_WORKFLOW_FILE are required',
+      'CANDIDATE_PARAMETER_NAME, GHA_DEPLOYMENT_DISPATCH_SECRET_ID, GITHUB_REPOSITORY, and SWITCH_WORKFLOW_FILE are required',
     );
   });
 
   it('handles a missing SSM parameter as an empty scheduled evaluation', async () => {
     process.env.CANDIDATE_PARAMETER_NAME = '/DAWSON/prod/candidate';
-    process.env.GITHUB_ACTIONS_DISPATCH_SECRET_ID = 'github-actions-dispatch';
+    process.env.GHA_DEPLOYMENT_DISPATCH_SECRET_ID = 'github-actions-dispatch';
     process.env.GITHUB_REPOSITORY = 'ustaxcourt/ef-cms';
     process.env.SWITCH_WORKFLOW_FILE = 'switch-colors-and-cleanup.yml';
     delete process.env.AWS_REGION;
