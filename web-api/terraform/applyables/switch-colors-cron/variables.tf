@@ -14,7 +14,7 @@ variable "circle_workflow_id" {
   default     = ""
 }
 
-variable "github_actions_dispatch_secret_id" {
+variable "gha_deployment_dispatch_secret_id" {
   description = "Secrets Manager secret containing a GitHub token with Actions write access."
   type        = string
 }

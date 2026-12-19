@@ -4,11 +4,10 @@ set -e
 # shellcheck disable=SC1091
 ENVIRONMENT=$1
 export ENVIRONMENT="${ENVIRONMENT}"
-GITHUB_ACTIONS_DISPATCH_SECRET_ID="${GITHUB_ACTIONS_DISPATCH_SECRET_ID:-${TF_VAR_github_actions_dispatch_secret_id:-efcms-deployer}}"
+GHA_DEPLOYMENT_DISPATCH_SECRET_ID="efcms-deployer"
 
 [ -z "${ENVIRONMENT}" ] && echo "You must pass in ENVIRONMENT as command line argument 1" && exit 1
 [ -z "${EFCMS_DOMAIN}" ] && echo "You must set EFCMS_DOMAIN as an environment variable" && exit 1
-[ -z "${GITHUB_ACTIONS_DISPATCH_SECRET_ID:-}" ] && echo "You must set GITHUB_ACTIONS_DISPATCH_SECRET_ID as an environment variable" && exit 1
 
 echo "Running terraform with the following environment configs:"
 echo "  - ENVIRONMENT=${ENVIRONMENT}"
@@ -26,7 +25,7 @@ rm -rf .terraform
 rm -f .terraform.lock.hcl
 
 export TF_VAR_environment=$ENVIRONMENT
-export TF_VAR_github_actions_dispatch_secret_id="${GITHUB_ACTIONS_DISPATCH_SECRET_ID}"
+export TF_VAR_gha_deployment_dispatch_secret_id="${GHA_DEPLOYMENT_DISPATCH_SECRET_ID}"
 
 terraform init -upgrade -backend=true \
  -backend-config=bucket="$BUCKET" \
