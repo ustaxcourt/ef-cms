@@ -786,7 +786,7 @@ jobs:
               exit 0
             fi
             GITHUB_REPOSITORY="${CIRCLE_PROJECT_USERNAME}/${CIRCLE_PROJECT_REPONAME}" \
-              GITHUB_ACTIONS_DISPATCH_SECRET_ID="efcms-deployer" \
+              GHA_DEPLOYMENT_DISPATCH_SECRET_ID="efcms-deployer" \
               ./scripts/github-actions/dispatch-deployment-workflow.ts
 
   sync-s3-buckets-with-timeout:
