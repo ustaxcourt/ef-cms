@@ -94,6 +94,7 @@ export const EditRespondentCounsel = connect(
             <Button
               link
               className="red-warning"
+              data-testid="remove-respondent-btn"
               icon="trash"
               id="remove-respondent-btn"
               onClick={() => {

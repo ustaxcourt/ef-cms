@@ -131,6 +131,49 @@ describe('associatePrivatePractitionerToCase', () => {
     expect(updateCaseAndAssociations).toHaveBeenCalled();
   });
 
+  it('should allow a court user to add a private practitioner to a sealed case without an entry of appearance', async () => {
+    verifyCaseForUser.mockResolvedValue(false);
+    getCaseByDocketNumber.mockResolvedValue({
+      ...caseRecord,
+      docketEntries: [],
+      isSealed: true,
+      sealedDate: '2020-01-01T00:00:00.000Z',
+    });
+
+    await associatePrivatePractitionerToCase({
+      authorizedUser: mockDocketClerkUser,
+      docketNumber: caseRecord.docketNumber,
+      representing: [caseRecord.petitioners[0].contactId],
+      user: MOCK_PRACTITIONER,
+    });
+
+    expect(
+      updateCaseAndAssociations.mock.calls[0][0].caseToUpdate,
+    ).toMatchObject({
+      privatePractitioners: [{ userId: MOCK_PRACTITIONER.userId }],
+    });
+  });
+
+  it('should throw and not update the case when any represented party is not a petitioner on the case', async () => {
+    verifyCaseForUser.mockResolvedValue(false);
+
+    await expect(
+      associatePrivatePractitionerToCase({
+        authorizedUser: mockDocketClerkUser,
+        docketNumber: caseRecord.docketNumber,
+        representing: [
+          caseRecord.petitioners[0].contactId,
+          'c54ba5a9-b37b-479d-9201-067ec6e335bb',
+        ],
+        user: MOCK_PRACTITIONER,
+      }),
+    ).rejects.toThrow(
+      'Private Practitioner must be associated with a petitioner on the case',
+    );
+
+    expect(updateCaseAndAssociations).not.toHaveBeenCalled();
+  });
+
   it('should set petitioners to receive no service if the practitioner is representing them', async () => {
     verifyCaseForUser.mockResolvedValue(false);
 
