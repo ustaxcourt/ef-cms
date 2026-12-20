@@ -5,6 +5,7 @@ import '@web-api/persistence/postgres/cases/mocks.jest';
 import '@web-api/persistence/postgres/docketEntries/mocks.jest';
 import '@web-api/persistence/postgres/workitems/mocks.jest';
 import '@web-api/persistence/postgres/utils/mocks.jest';
+import { getDocketEntriesByDocumentIds } from '@web-api/persistence/postgres/docketEntries/getDocketEntriesByDocumentIds';
 jest.mock(
   '@web-api/business/useCaseHelper/caseAssociation/updateCaseAndAssociations',
 );
@@ -337,6 +338,89 @@ describe('fileExternalDocumentInteractor', () => {
     expect(
       applicationContext.getUseCaseHelpers().sendServedPartiesEmails,
     ).not.toHaveBeenCalled();
+  });
+
+  it('should throw InvalidRequest and not update the case when a supplied document id is already attached to a docket entry', async () => {
+    jest.mocked(getDocketEntriesByDocumentIds).mockResolvedValueOnce([
+      {
+        docketEntryId: 'existing-entry',
+        docketNumber: '101-20',
+        documentContentsId: null,
+        documentIdBeforeSignature: null,
+        documentStorageId: 'existing-storage',
+      },
+    ]);
+    const briefDocketEntryId = applicationContext.getUniqueId();
+    const primaryDocumentId = applicationContext.getUniqueId();
+
+    await expect(
+      fileExternalDocumentInteractor(
+        applicationContext,
+        {
+          documentMetadata: {
+            docketNumber: caseRecord.docketNumber,
+            documentTitle: 'Motion for Continuance',
+            documentType: 'Motion for Continuance',
+            eventCode: 'M006',
+            filedBy: 'Test Practitioner',
+            objections: OBJECTIONS_OPTIONS_MAP.NO,
+            primaryDocumentId,
+            supportingDocuments: [
+              {
+                docketEntryId: briefDocketEntryId,
+                documentTitle: 'Brief in Support of Motion for Continuance',
+                documentType: 'Brief in Support',
+                eventCode: 'BRF',
+                previousDocument: {
+                  documentType: 'Motion for Continuance',
+                  documentTitle: 'Motion for Continuance',
+                },
+              },
+            ],
+          },
+        },
+        mockIrsPractitionerUser,
+      ),
+    ).rejects.toThrow(InvalidRequest);
+
+    expect(getDocketEntriesByDocumentIds).toHaveBeenCalledWith({
+      documentIds: [primaryDocumentId, briefDocketEntryId],
+    });
+    expect(
+      applicationContext.getUseCaseHelpers().countPagesInDocument,
+    ).not.toHaveBeenCalled();
+    expect(updateCaseAndAssociations).not.toHaveBeenCalled();
+  });
+
+  it('should ignore client-supplied storage ids in the document metadata', async () => {
+    const primaryDocumentId = applicationContext.getUniqueId();
+
+    await fileExternalDocumentInteractor(
+      applicationContext,
+      {
+        documentMetadata: {
+          docketNumber: caseRecord.docketNumber,
+          documentContentsId: 'spoofed-contents-id',
+          documentIdBeforeSignature: 'spoofed-before-signature-id',
+          documentStorageId: 'spoofed-storage-id',
+          documentTitle: 'Motion for Continuance',
+          documentType: 'Motion for Continuance',
+          eventCode: 'M006',
+          filedBy: 'Test Practitioner',
+          objections: OBJECTIONS_OPTIONS_MAP.NO,
+          primaryDocumentId,
+        } as any,
+      },
+      mockIrsPractitionerUser,
+    );
+
+    const savedEntry =
+      updateCaseAndAssociations.mock.calls[0][0].caseToUpdate.docketEntries.find(
+        de => de.docketEntryId === primaryDocumentId,
+      );
+    expect(savedEntry).toMatchObject({ documentStorageId: primaryDocumentId });
+    expect(savedEntry?.documentContentsId).toBeUndefined();
+    expect(savedEntry?.documentIdBeforeSignature).toBeUndefined();
   });
 
   it('should link same-filing primary supporting documents to the primary document docket entry id', async () => {
