@@ -13,7 +13,7 @@ const scriptConfig: ScriptConfig = {
     branch: 'CIRCLE_BRANCH',
     region: 'AWS_REGION',
     repository: 'GITHUB_REPOSITORY',
-    secretId: 'GITHUB_ACTIONS_DISPATCH_SECRET_ID',
+    secretId: 'GHA_DEPLOYMENT_DISPATCH_SECRET_ID',
   },
   preventExecutionAgainst: [PRODUCTION_ENVIRONMENT_CODE],
   requireActiveAwsSession: true,

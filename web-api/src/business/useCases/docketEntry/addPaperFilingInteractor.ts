@@ -13,6 +13,7 @@ import {
 } from '@shared/authorization/authorizationClientService';
 import { ServerApplicationContext } from '@web-api/applicationContext';
 import { NotFoundError, UnauthorizedError } from '@web-api/errors/errors';
+import { verifyUploadedDocumentIdsAreUnused } from '@web-api/business/useCaseHelper/caseAssociation/verifyUploadedDocumentIdsAreUnused';
 import { UnknownAuthUser } from '@shared/business/entities/authUser/AuthUser';
 import { WorkItem } from '@shared/business/entities/WorkItem';
 import { aggregatePartiesForService } from '@shared/business/utilities/aggregatePartiesForService';
@@ -53,7 +54,11 @@ export const addPaperFiling = async (
     throw new UnauthorizedError('Unauthorized');
   }
 
-  if (!documentStorageId) {
+  if (documentStorageId) {
+    await verifyUploadedDocumentIdsAreUnused({
+      documentIds: [documentStorageId],
+    });
+  } else {
     documentStorageId = getUniqueId();
   }
 
@@ -134,6 +139,8 @@ export const addPaperFiling = async (
         {
           ...documentMetadata,
           docketEntryId,
+          documentContentsId: undefined,
+          documentIdBeforeSignature: undefined,
           documentStorageId,
           documentTitle: documentMetadata.documentTitle,
           documentType: documentMetadata.documentType,

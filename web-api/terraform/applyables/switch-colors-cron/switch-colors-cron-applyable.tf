@@ -20,7 +20,7 @@ module "switch-colors-cron" {
   environment                       = var.environment
   circle_machine_user_token         = var.circle_machine_user_token
   circle_workflow_id                = var.circle_workflow_id
-  github_actions_dispatch_secret_id = var.github_actions_dispatch_secret_id
+  gha_deployment_dispatch_secret_id = var.gha_deployment_dispatch_secret_id
   github_repository                 = var.github_repository
   switch_workflow_file              = var.switch_workflow_file
 }

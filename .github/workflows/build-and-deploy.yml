@@ -425,12 +425,12 @@ jobs:
     environment:
       name: prod
     env:
-      TF_VAR_github_actions_dispatch_secret_id: ${{ vars.GITHUB_ACTIONS_DISPATCH_SECRET_ID }}
+      TF_VAR_gha_deployment_dispatch_secret_id: ${{ vars.GHA_DEPLOYMENT_DISPATCH_SECRET_ID }}
     steps:
       - uses: actions/checkout@v7
       - name: Validate the GitHub Actions dispatch secret configuration
         env:
-          DISPATCH_SECRET_ID: ${{ vars.GITHUB_ACTIONS_DISPATCH_SECRET_ID }}
+          DISPATCH_SECRET_ID: ${{ vars.GHA_DEPLOYMENT_DISPATCH_SECRET_ID }}
         run: test -n "$DISPATCH_SECRET_ID"
       - uses: ./.github/actions/dawson-deployment-setup
         with:
