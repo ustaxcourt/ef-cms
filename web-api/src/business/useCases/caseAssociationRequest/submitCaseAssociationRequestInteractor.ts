@@ -1,24 +1,26 @@
-import { ROLES } from '../../../../../shared/src/business/entities/EntityConstants';
+import {
+  IMMEDIATE_ASSOCIATION_EVENT_CODES,
+  ROLES,
+} from '@shared/business/entities/EntityConstants';
 import {
   ROLE_PERMISSIONS,
   isAuthorized,
-} from '../../../../../shared/src/authorization/authorizationClientService';
+} from '@shared/authorization/authorizationClientService';
 import { ServerApplicationContext } from '@web-api/applicationContext';
 import { NotFoundError, UnauthorizedError } from '@web-api/errors/errors';
 import { UnknownAuthUser } from '@shared/business/entities/authUser/AuthUser';
 import { getUserById } from '@web-api/persistence/postgres/users/getUserById';
 import { withLocking } from '@web-api/persistence/postgres/utils/mutex';
 import { RawPractitioner } from '@shared/business/entities/Practitioner';
+import {
+  isSealedCase,
+  userIsDirectlyAssociated,
+} from '@shared/business/entities/cases/Case';
+import { FIRST_IRS_DOCUMENT_EVENT_CODES } from '@shared/business/entities/docketEntry/externalFilingEvents';
+import { canUserFileFirstIrsFiling } from '@shared/business/utilities/canUserFileFirstIrsFiling';
+import { getCaseByDocketNumber } from '@web-api/persistence/postgres/cases/getCaseByDocketNumber';
 
-/**
- * submitCaseAssociationRequestInteractor
- * @param {object} applicationContext the application context
- * @param {object} providers the providers object
- * @param {array}  providers.consolidatedCasesDocketNumbers a list of the docketNumbers on which to file the case association document
- * @param {string} providers.docketNumber the docket number of the case
- * @param {string} providers.filers the parties represented by the practitioner
- * @returns {Promise<CaseDTO | PublicCaseDTO | RestrictedCaseDTO>} the promise of the case association request
- */
+// Associates the logged-in practitioner with a case, based on a document they have already filed on it.
 const submitCaseAssociationRequest = async (
   applicationContext: ServerApplicationContext,
   {
@@ -26,7 +28,7 @@ const submitCaseAssociationRequest = async (
     filers = [],
   }: {
     docketNumber: string;
-    filers: string[];
+    filers?: string[];
   },
   authorizedUser: UnknownAuthUser,
 ): Promise<void> => {
@@ -34,6 +36,21 @@ const submitCaseAssociationRequest = async (
     !isAuthorized(authorizedUser, ROLE_PERMISSIONS.ASSOCIATE_SELF_WITH_CASE)
   ) {
     throw new UnauthorizedError('Unauthorized');
+  }
+
+  const caseEntity = await getCaseByDocketNumber({ docketNumber });
+
+  if (
+    userIsDirectlyAssociated({
+      aCase: caseEntity,
+      userId: authorizedUser.userId,
+    })
+  ) {
+    throw new UnauthorizedError('Practitioner is already associated with case');
+  }
+
+  if (isSealedCase(caseEntity)) {
+    throw new UnauthorizedError('Cannot self associate with a sealed case');
   }
 
   const user = await getUserById({ userId: authorizedUser.userId });
@@ -46,7 +63,32 @@ const submitCaseAssociationRequest = async (
     authorizedUser.role === ROLES.privatePractitioner;
   const isIrsPractitioner = authorizedUser.role === ROLES.irsPractitioner;
 
+  const entriesFiledByUser = caseEntity.docketEntries.filter(
+    entry => entry.userId === user.userId && !entry.isStricken,
+  );
+  const entriesOfAppearance = entriesFiledByUser.filter(entry =>
+    IMMEDIATE_ASSOCIATION_EVENT_CODES.includes(entry.eventCode),
+  );
+
   if (isPrivatePractitioner && filers) {
+    if (!filers.length) {
+      throw new UnauthorizedError(
+        'Private practitioner must select at least one petitioner to represent',
+      );
+    }
+
+    // Private practitioners must have filed a document with allowImmediateAssociation (EA, LEA, or SOC)
+    // that lists every petitioner they are claiming to represent.
+    const hasFiledForAllFilers = entriesOfAppearance.some(entry =>
+      filers.every(filer => entry.filers?.includes(filer)),
+    );
+
+    if (!hasFiledForAllFilers) {
+      throw new UnauthorizedError(
+        'Private practitioner must file an entry of appearance that lists every petitioner they choose to represent',
+      );
+    }
+
     await applicationContext
       .getUseCaseHelpers()
       .associatePrivatePractitionerToCase({
@@ -59,6 +101,18 @@ const submitCaseAssociationRequest = async (
   }
 
   if (isIrsPractitioner) {
+    const hasFiledFirstIrsDocument =
+      canUserFileFirstIrsFiling(user, caseEntity) &&
+      entriesFiledByUser.some(entry =>
+        FIRST_IRS_DOCUMENT_EVENT_CODES.includes(entry.eventCode),
+      );
+
+    if (!entriesOfAppearance.length && !hasFiledFirstIrsDocument) {
+      throw new UnauthorizedError(
+        'IRS practitioner must file an entry of appearance to be associated with the case',
+      );
+    }
+
     await applicationContext
       .getUseCaseHelpers()
       .associateIrsPractitionerToCase({

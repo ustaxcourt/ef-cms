@@ -50,6 +50,7 @@ export const RespondentCounsel = connect(
                         <Button
                           link
                           className="width-auto white-edit-link padding-0 margin-right-0 float-right"
+                          data-testid="edit-respondent-counsel-link"
                           href={`/case-detail/${caseDetail.docketNumber}/edit-respondent-counsel/${irsPractitioner.barNumber}`}
                           icon="edit"
                           id="edit-respondent-counsel"

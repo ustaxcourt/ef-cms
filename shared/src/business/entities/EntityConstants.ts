@@ -1181,6 +1181,11 @@ export const PRACTITIONER_ASSOCIATION_DOCUMENT_TYPES_MAP = [
 export const PRACTITIONER_ASSOCIATION_DOCUMENT_TYPES =
   PRACTITIONER_ASSOCIATION_DOCUMENT_TYPES_MAP.map(d => d.documentType);
 
+export const IMMEDIATE_ASSOCIATION_EVENT_CODES =
+  PRACTITIONER_ASSOCIATION_DOCUMENT_TYPES_MAP.filter(
+    d => d.allowImmediateAssociation,
+  ).map(d => d.eventCode);
+
 export const PAY_GOV_METHOD = 'Pay.gov';
 
 export const PAYMENT_STATUS = {
