@@ -18,7 +18,7 @@ variable "circle_workflow_id" {
   default     = ""
 }
 
-variable "github_actions_dispatch_secret_id" {
+variable "gha_deployment_dispatch_secret_id" {
   description = "Secrets Manager secret containing the GitHub App client ID and private key used to mint installation tokens."
   type        = string
 }

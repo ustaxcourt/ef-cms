@@ -140,7 +140,7 @@ export const createSwitchColorHandler =
     }
 
     const candidateParameterName = process.env.CANDIDATE_PARAMETER_NAME;
-    const secretId = process.env.GITHUB_ACTIONS_DISPATCH_SECRET_ID;
+    const secretId = process.env.GHA_DEPLOYMENT_DISPATCH_SECRET_ID;
     const repository = process.env.GITHUB_REPOSITORY;
     const workflowFileName = process.env.SWITCH_WORKFLOW_FILE;
 
@@ -151,7 +151,7 @@ export const createSwitchColorHandler =
       !workflowFileName
     ) {
       throw new Error(
-        'CANDIDATE_PARAMETER_NAME, GITHUB_ACTIONS_DISPATCH_SECRET_ID, GITHUB_REPOSITORY, and SWITCH_WORKFLOW_FILE are required',
+        'CANDIDATE_PARAMETER_NAME, GHA_DEPLOYMENT_DISPATCH_SECRET_ID, GITHUB_REPOSITORY, and SWITCH_WORKFLOW_FILE are required',
       );
     }
 
