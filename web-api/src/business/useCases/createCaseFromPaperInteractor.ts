@@ -11,7 +11,12 @@ import {
 } from '@shared/authorization/authorizationClientService';
 import { RawUser } from '@shared/business/entities/User';
 import { ServerApplicationContext } from '@web-api/applicationContext';
-import { NotFoundError, UnauthorizedError } from '@web-api/errors/errors';
+import {
+  InvalidRequest,
+  NotFoundError,
+  UnauthorizedError,
+} from '@web-api/errors/errors';
+import { verifyUploadedDocumentIdsAreUnused } from '@web-api/business/useCaseHelper/caseAssociation/verifyUploadedDocumentIdsAreUnused';
 import {
   AuthUser,
   UnknownAuthUser,
@@ -26,6 +31,7 @@ import { getUserById } from '@web-api/persistence/postgres/users/getUserById';
 import { acquireLock } from '@web-api/persistence/postgres/utils/mutex';
 import { withTransaction } from '@web-api/persistence/postgres/utils/transactions';
 import { CaseDTO } from '@shared/business/dto/cases/CaseDTO';
+import { omit } from 'lodash';
 
 const addPetitionDocketEntryWithWorkItemToCase = ({
   caseToAdd,
@@ -83,7 +89,17 @@ const createCaseMetadata = async (
   },
   authorizedUser: AuthUser,
 ) => {
-  const petitionEntity = new PaperPetition(petitionMetadata, {
+  // Docket entries and correspondence on a new case are built only from the
+  // server-checked file ids above; never accept them from client metadata,
+  // or they could point at documents belonging to other cases.
+  const sanitizedPetitionMetadata = omit(petitionMetadata, [
+    'archivedCorrespondences',
+    'archivedDocketEntries',
+    'correspondence',
+    'docketEntries',
+  ]);
+
+  const petitionEntity = new PaperPetition(sanitizedPetitionMetadata, {
     authorizedUser,
   }).validate();
 
@@ -307,6 +323,23 @@ export const createCaseFromPaperInteractor = async (
   if (!user) {
     throw new NotFoundError(`Could not find user ${authorizedUser.userId}`);
   }
+
+  // Without it, DocketEntry would invent an id pointing at no stored file,
+  // leaving the petition stuck in processing forever. A paper STIN is optional.
+  if (!petitionFileId) {
+    throw new InvalidRequest('petitionFileId is required');
+  }
+
+  await verifyUploadedDocumentIdsAreUnused({
+    documentIds: [
+      petitionFileId,
+      applicationForWaiverOfFilingFeeFileId,
+      attachmentToPetitionFileId,
+      corporateDisclosureFileId,
+      requestForPlaceOfTrialFileId,
+      stinFileId,
+    ],
+  });
 
   const removeLockFunction = await acquireLock({
     applicationContext,
