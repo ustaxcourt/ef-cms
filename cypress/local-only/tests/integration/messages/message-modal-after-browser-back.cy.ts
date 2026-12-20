@@ -1,0 +1,335 @@
+import {
+  MessageRecipient,
+  sendMessageOnCase,
+} from '../../../../helpers/messages/send-message-on-case';
+import {
+  createMessage,
+  selectSection,
+} from '../../../support/pages/document-qc';
+import { checkA11y } from '../../../support/generalCommands/checkA11y';
+import { createAndServePaperPetition } from '../../../../helpers/fileAPetition/create-and-serve-paper-petition';
+import { getCurrentDateTimeInMillis } from '@shared/business/utilities/DateHandler';
+import {
+  loginAsColvin,
+  loginAsColvinChambers,
+  loginAsDocketClerk,
+  loginAsPetitionsClerk1,
+} from '../../../../helpers/authentication/login-as-helpers';
+
+type MessageRecipientCase = {
+  description: string;
+  goToMessageList: () => void;
+  login: () => void;
+  messageLink: (subject: string) => Cypress.Chainable<JQuery<HTMLElement>>;
+  messageListPath: string;
+  to: MessageRecipient;
+};
+
+const openRecentMessagesTab = (): void => {
+  cy.get('#tabButton-recentMessages').click();
+};
+
+const recentMessagesLink = (
+  subject: string,
+): Cypress.Chainable<JQuery<HTMLElement>> =>
+  cy.contains('[data-testid="message-header-link"]', subject);
+
+const recipientCases: MessageRecipientCase[] = [
+  {
+    description: 'Judge, from the dashboard',
+    goToMessageList: openRecentMessagesTab,
+    login: loginAsColvin,
+    messageLink: recentMessagesLink,
+    messageListPath: '/',
+    to: {
+      chambers: 'colvinsChambers',
+      recipient: 'Judge Colvin',
+      section: 'Chambers',
+    },
+  },
+  {
+    description: 'Chambers, from the dashboard',
+    goToMessageList: openRecentMessagesTab,
+    login: loginAsColvinChambers,
+    messageLink: recentMessagesLink,
+    messageListPath: '/',
+    to: {
+      chambers: 'colvinsChambers',
+      recipient: "Test Colvin's Chambers",
+      section: 'Chambers',
+    },
+  },
+  {
+    description: 'Docket Clerk, from My Messages',
+    goToMessageList: () => cy.visit('/messages/my/inbox'),
+    login: loginAsDocketClerk,
+    messageLink: subject =>
+      cy.contains(
+        '[data-testid^="messages-individual-inbox-subject-cell-"]',
+        subject,
+      ),
+    messageListPath: '/messages/my/inbox',
+    to: {
+      recipient: 'Test Docketclerk',
+      section: 'docket',
+    },
+  },
+];
+
+describe('Message detail - Forward/Reply modal after browser back navigation', () => {
+  recipientCases.forEach(
+    ({
+      description,
+      goToMessageList,
+      login,
+      messageLink,
+      messageListPath,
+      to,
+    }) => {
+      it(`should not show the previous message's Forward or Reply modal on the next message opened (${description})`, () => {
+        const timestamp = getCurrentDateTimeInMillis();
+        const firstSubject = `Back nav first ${timestamp}`;
+        const secondSubject = `Back nav second ${timestamp}`;
+
+        createAndServePaperPetition().then(({ docketNumber }) => {
+          loginAsPetitionsClerk1();
+          sendMessageOnCase({ docketNumber, subject: firstSubject, to });
+          sendMessageOnCase({ docketNumber, subject: secondSubject, to });
+
+          login();
+          goToMessageList();
+
+          messageLink(firstSubject).click();
+          assertMessageDetailWithoutModal(firstSubject);
+          cy.get('#button-forward').click();
+          cy.get('[data-testid="confirm-modal-header"]').should(
+            'contain.text',
+            'Forward Message',
+          );
+
+          cy.go('back');
+          cy.location('pathname').should('eq', messageListPath);
+          messageLink(secondSubject).click();
+          assertMessageDetailWithoutModal(secondSubject);
+
+          cy.get('#button-reply').click();
+          cy.get('[data-testid="confirm-modal-header"]').should(
+            'contain.text',
+            'Reply to Message',
+          );
+
+          cy.go('back');
+          cy.location('pathname').should('eq', messageListPath);
+          messageLink(firstSubject).click();
+          assertMessageDetailWithoutModal(firstSubject);
+        });
+      });
+    },
+  );
+});
+
+describe('Message detail - attachment preview after browser back navigation', () => {
+  recipientCases.forEach(recipientCase => {
+    it(`should not show the previous message attachment in the preview when the next message has no attachments (${recipientCase.description})`, () => {
+      const timestamp = getCurrentDateTimeInMillis();
+      const withAttachmentSubject = `Back nav attachment ${timestamp}`;
+      const noAttachmentSubject = `Back nav no attachment ${timestamp}`;
+      const otherAttachmentSubject = `Back nav other attachment ${timestamp}`;
+
+      createAndServePaperPetition().then(({ docketNumber }) => {
+        loginAsPetitionsClerk1();
+        sendMessageOnCase({
+          attachDocumentAtIndex: 1,
+          docketNumber,
+          subject: withAttachmentSubject,
+          to: recipientCase.to,
+        });
+        sendMessageOnCase({
+          docketNumber,
+          subject: noAttachmentSubject,
+          to: recipientCase.to,
+        });
+        sendMessageOnCase({
+          attachDocumentAtIndex: 2,
+          docketNumber,
+          subject: otherAttachmentSubject,
+          to: recipientCase.to,
+        });
+
+        recipientCase.login();
+        recipientCase.goToMessageList();
+
+        recipientCase.messageLink(withAttachmentSubject).click();
+        assertMessageDetailWithoutModal(withAttachmentSubject);
+        assertAttachmentPreviewShown();
+        cy.get('#button-reply').click();
+        cy.get('[data-testid="confirm-modal-header"]').should(
+          'contain.text',
+          'Reply to Message',
+        );
+
+        cy.go('back');
+        cy.location('pathname').should('eq', recipientCase.messageListPath);
+        recipientCase.messageLink(noAttachmentSubject).click();
+        assertMessageDetailWithoutModal(noAttachmentSubject);
+        cy.get('[data-testid="message-attachments"]').should(
+          'contain.text',
+          'There are no attachments',
+        );
+        cy.contains('There are no attachments to preview').should('exist');
+        cy.contains('button', 'View Full PDF').should('not.exist');
+        cy.get('iframe[title="pdf"]').should('not.exist');
+        checkA11y();
+
+        cy.get('#button-forward').click();
+        cy.get('[data-testid="confirm-modal-header"]').should(
+          'contain.text',
+          'Forward Message',
+        );
+        cy.go('back');
+        cy.location('pathname').should('eq', recipientCase.messageListPath);
+        cy.intercept('GET', '**/case-documents/*/*/document-download-url').as(
+          'documentDownloadUrl',
+        );
+        recipientCase.messageLink(withAttachmentSubject).click();
+        assertMessageDetailWithoutModal(withAttachmentSubject);
+        assertAttachmentPreviewShown();
+        cy.wait('@documentDownloadUrl').then(({ request }) => {
+          cy.wrap(documentKeyFromUrl(request.url)).as('firstAttachmentKey', {
+            type: 'static',
+          });
+        });
+
+        activeAttachmentTitle().as('firstAttachmentTitle', { type: 'static' });
+        cy.get('#button-reply').click();
+        cy.get('[data-testid="confirm-modal-header"]').should(
+          'contain.text',
+          'Reply to Message',
+        );
+        cy.go('back');
+        cy.location('pathname').should('eq', recipientCase.messageListPath);
+        recipientCase.messageLink(otherAttachmentSubject).click();
+        assertMessageDetailWithoutModal(otherAttachmentSubject);
+        assertAttachmentPreviewShown();
+        cy.get<string>('@firstAttachmentTitle').then(firstTitle => {
+          activeAttachmentTitle().should('not.eq', firstTitle);
+        });
+        cy.get<string>('@firstAttachmentKey').then(firstKey => {
+          cy.wait('@documentDownloadUrl')
+            .its('request.url')
+            .then(url => {
+              expect(documentKeyFromUrl(url)).not.to.eq(firstKey);
+            });
+        });
+      });
+    });
+  });
+});
+
+describe('Message detail - Forward/Reply modal form state after browser back navigation', () => {
+  recipientCases.forEach(recipientCase => {
+    it(`should not show the validation errors or the open add document form of the previous message modal (${recipientCase.description})`, () => {
+      const timestamp = getCurrentDateTimeInMillis();
+      const firstSubject = `Back nav form first ${timestamp}`;
+      const secondSubject = `Back nav form second ${timestamp}`;
+
+      createAndServePaperPetition().then(({ docketNumber }) => {
+        loginAsPetitionsClerk1();
+        [firstSubject, secondSubject].forEach(subject =>
+          sendMessageOnCase({
+            attachDocumentAtIndex: 1,
+            docketNumber,
+            subject,
+            to: recipientCase.to,
+          }),
+        );
+
+        recipientCase.login();
+        recipientCase.goToMessageList();
+
+        recipientCase.messageLink(firstSubject).click();
+        assertMessageDetailWithoutModal(firstSubject);
+        cy.get('#button-forward').click();
+        leaveMessageModalWithStaleFormState();
+        recipientCase.messageLink(secondSubject).click();
+        assertMessageDetailWithoutModal(secondSubject);
+        cy.get('#button-forward').click();
+        assertMessageModalHasNoStaleFormState('Forward Message');
+
+        cy.get('[data-testid="confirm-modal-cancel-btn"]').click();
+        cy.get('#button-reply').click();
+        leaveMessageModalWithStaleFormState();
+        recipientCase.messageLink(firstSubject).click();
+        assertMessageDetailWithoutModal(firstSubject);
+        cy.get('#button-reply').click();
+        assertMessageModalHasNoStaleFormState('Reply to Message');
+
+        cy.get('[data-testid="modal-confirm"]').click();
+        cy.get('.usa-error-message').should('exist');
+        cy.go('back');
+        cy.location('pathname').should('eq', recipientCase.messageListPath);
+        recipientCase.messageLink(secondSubject).click();
+        assertMessageDetailWithoutModal(secondSubject);
+        createMessage();
+        cy.get('[data-testid="confirm-modal-header"]').should(
+          'contain.text',
+          'Create Message',
+        );
+        selectSection('docket');
+        cy.get('.usa-error-message').should('not.exist');
+        checkA11y();
+      });
+
+      function leaveMessageModalWithStaleFormState(): void {
+        cy.contains('button', 'Add More Document(s)').click();
+        cy.get('[data-testid="select-document"]').should('exist');
+        cy.get('[data-testid="modal-confirm"]').click();
+        cy.get('.usa-error-message').should('exist');
+        cy.go('back');
+        cy.location('pathname').should('eq', recipientCase.messageListPath);
+      }
+    });
+  });
+});
+
+function assertMessageModalHasNoStaleFormState(modalTitle: string): void {
+  cy.get('[data-testid="confirm-modal-header"]').should(
+    'contain.text',
+    modalTitle,
+  );
+  cy.contains('button', 'Add More Document(s)').should('exist');
+  cy.get('[data-testid="select-document"]').should('not.exist');
+  cy.get('#subject').type(' edited');
+  cy.get('.usa-error-message').should('not.exist');
+  checkA11y();
+}
+
+function assertAttachmentPreviewShown(): void {
+  cy.get('[data-testid="message-attachments"]')
+    .find('button')
+    .should('have.length', 1);
+  cy.contains('There are no attachments to preview').should('not.exist');
+  cy.contains('button', 'View Full PDF').should('exist');
+}
+
+function documentKeyFromUrl(url: string): string {
+  return url.split('?')[0].split('/').slice(-2)[0];
+}
+
+function activeAttachmentTitle(): Cypress.Chainable<string> {
+  return cy
+    .get('[data-testid="message-attachments"] .attachment-viewer-button.active')
+    .invoke('text')
+    .then(text => text.replace('Not served', '').trim());
+}
+
+function assertMessageDetailWithoutModal(subject: string): void {
+  cy.location('pathname').should('include', '/message-detail/');
+  // MessageDetail and its modals are not mounted on the Interstitial page,
+  // so the "not.exist" check below must wait for the new message to render.
+  cy.get('[data-testid="message-detail-container"]').should(
+    'contain.text',
+    subject,
+  );
+  cy.get('[data-testid="confirm-modal-header"]').should('not.exist');
+}

@@ -4,16 +4,14 @@ set -e
 # shellcheck disable=SC1091
 ENVIRONMENT=$1
 export ENVIRONMENT="${ENVIRONMENT}"
+GHA_DEPLOYMENT_DISPATCH_SECRET_ID="efcms-deployer"
 
 [ -z "${ENVIRONMENT}" ] && echo "You must pass in ENVIRONMENT as command line argument 1" && exit 1
 [ -z "${EFCMS_DOMAIN}" ] && echo "You must set EFCMS_DOMAIN as an environment variable" && exit 1
-[ -z "${CIRCLE_MACHINE_USER_TOKEN}" ] && echo "You must set CIRCLE_MACHINE_USER_TOKEN as an environment variable" && exit 1
-[ -z "${CIRCLE_WORKFLOW_ID}" ] && echo "You must set CIRCLE_WORKFLOW_ID as an environment variable" && exit 1
 
 echo "Running terraform with the following environment configs:"
 echo "  - ENVIRONMENT=${ENVIRONMENT}"
 echo "  - EFCMS_DOMAIN=${EFCMS_DOMAIN}"
-echo "  - CIRCLE_WORKFLOW_ID=${CIRCLE_WORKFLOW_ID}"
 
 ../../../../scripts/verify-terraform-version.sh
 
@@ -26,9 +24,10 @@ REGION=us-east-1
 rm -rf .terraform
 rm -f .terraform.lock.hcl
 
-export TF_VAR_circle_machine_user_token=$CIRCLE_MACHINE_USER_TOKEN
-export TF_VAR_circle_workflow_id=$CIRCLE_WORKFLOW_ID
 export TF_VAR_environment=$ENVIRONMENT
+export TF_VAR_gha_deployment_dispatch_secret_id="${GHA_DEPLOYMENT_DISPATCH_SECRET_ID}"
+export TF_VAR_circle_machine_user_token="${CIRCLE_MACHINE_USER_TOKEN}"
+export TF_VAR_circle_workflow_id="${CIRCLE_WORKFLOW_ID}"
 
 npm run build:assets
 
