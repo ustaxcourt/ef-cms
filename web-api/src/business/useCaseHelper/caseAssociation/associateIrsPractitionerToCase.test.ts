@@ -89,4 +89,27 @@ describe('associateIrsPractitionerToCase', () => {
       ],
     });
   });
+
+  it('should allow a court user to add an irsPractitioner to a sealed case without an entry of appearance', async () => {
+    verifyCaseForUser.mockResolvedValue(false);
+    getCaseByDocketNumber.mockResolvedValue({
+      ...caseRecord,
+      docketEntries: [],
+      isSealed: true,
+      sealedDate: '2020-01-01T00:00:00.000Z',
+    });
+
+    await associateIrsPractitionerToCase({
+      authorizedUser: mockDocketClerkUser,
+      docketNumber: caseRecord.docketNumber,
+      serviceIndicator: SERVICE_INDICATOR_TYPES.SI_ELECTRONIC,
+      user: irsPractitionerUser,
+    });
+
+    expect(
+      updateCaseAndAssociations.mock.calls[0][0].caseToUpdate,
+    ).toMatchObject({
+      irsPractitioners: [{ userId: irsPractitionerUser.userId }],
+    });
+  });
 });
