@@ -42,6 +42,13 @@ jobs:
           repository: ustaxcourt/ef-cms
           ref: ${{ env.TARGET_BRANCH }}
           path: targetBranch
+      - name: NPM Install in Target Branch
+        uses: ./.github/actions/dawson-node-bootstrap
+        with:
+          node-version-file: targetBranch/.nvmrc
+          restore-cache: 'false'
+          save-cache: 'false'
+          working-directory: ./targetBranch
       - name: NPM Install in Current Branch
         uses: ./.github/actions/dawson-node-bootstrap
         with:
@@ -49,12 +56,5 @@ jobs:
           restore-cache: 'false'
           save-cache: 'false'
           working-directory: ./currentBranch
-      - name: NPM Install in Target Branch
-        uses: ./.github/actions/dawson-node-bootstrap
-        with:
-          restore-cache: 'false'
-          save-cache: 'false'
-          setup-node: 'false'
-          working-directory: ./targetBranch
       - name: Check files for increased error count
         run: npx ts-node currentBranch/scripts/checkAllFilesForTypeErrorCount.ts

@@ -34,6 +34,13 @@ jobs:
         uses: actions/checkout@v7
         with:
           path: branchToBeCompared
+      - name: NPM Install in USTC Staging
+        uses: ./.github/actions/dawson-node-bootstrap
+        with:
+          node-version-file: stagingBranch/.nvmrc
+          restore-cache: 'false'
+          save-cache: 'false'
+          working-directory: ./stagingBranch
       - name: NPM Install in Current Branch
         uses: ./.github/actions/dawson-node-bootstrap
         with:
@@ -41,13 +48,6 @@ jobs:
           restore-cache: 'false'
           save-cache: 'false'
           working-directory: ./branchToBeCompared
-      - name: NPM Install in USTC Staging
-        uses: ./.github/actions/dawson-node-bootstrap
-        with:
-          restore-cache: 'false'
-          save-cache: 'false'
-          setup-node: 'false'
-          working-directory: ./stagingBranch
       - name: Compare errors between your branch and staging
         working-directory: ./branchToBeCompared
         run: npx ts-node scripts/compareTypescriptErrors.ts
