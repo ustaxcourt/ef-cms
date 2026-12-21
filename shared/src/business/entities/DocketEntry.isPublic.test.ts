@@ -678,6 +678,11 @@ describe('DocketEntry isPublic', () => {
                   eventCode: supportingEventCode,
                   filingDate: afterMotionVisibilityChangeDate,
                   filedByRole: role,
+                  previousDocument: {
+                    documentType: '',
+                    documentTitle: '',
+                    docketEntryId: '1234abcd',
+                  },
                 },
                 {
                   rootDocument: {
@@ -686,6 +691,26 @@ describe('DocketEntry isPublic', () => {
                     filingDate: afterMotionVisibilityChangeDate,
                     filedByRole: role,
                   },
+                  docketEntries: [
+                    {
+                      ...baseDocketEntry,
+                      eventCode: supportingEventCode,
+                      filingDate: afterMotionVisibilityChangeDate,
+                      filedByRole: role,
+                      previousDocument: {
+                        documentType: '',
+                        documentTitle: '',
+                        docketEntryId: '1234abcd',
+                      },
+                    },
+                    {
+                      ...baseDocketEntry,
+                      docketEntryId: '1234abcd',
+                      eventCode: motionEventCode,
+                      filingDate: afterMotionVisibilityChangeDate,
+                      filedByRole: role,
+                    },
+                  ],
                   visibilityChangeDate,
                   motionVisibilityChangeDate,
                 },
@@ -703,6 +728,11 @@ describe('DocketEntry isPublic', () => {
                   eventCode: supportingEventCode,
                   filingDate: afterMotionFilingDate,
                   filedByRole: role,
+                  previousDocument: {
+                    documentType: '',
+                    documentTitle: '',
+                    docketEntryId: '1234abcd',
+                  },
                 },
                 {
                   rootDocument: {
@@ -711,6 +741,26 @@ describe('DocketEntry isPublic', () => {
                     filingDate: afterMotionVisibilityChangeDate,
                     filedByRole: role,
                   },
+                  docketEntries: [
+                    {
+                      ...baseDocketEntry,
+                      eventCode: supportingEventCode,
+                      filingDate: afterMotionVisibilityChangeDate,
+                      filedByRole: role,
+                      previousDocument: {
+                        documentType: '',
+                        documentTitle: '',
+                        docketEntryId: '1234abcd',
+                      },
+                    },
+                    {
+                      ...baseDocketEntry,
+                      docketEntryId: '1234abcd',
+                      eventCode: motionEventCode,
+                      filingDate: afterMotionVisibilityChangeDate,
+                      filedByRole: role,
+                    },
+                  ],
                   visibilityChangeDate,
                   motionVisibilityChangeDate,
                 },
@@ -1183,6 +1233,11 @@ describe('DocketEntry isPublic', () => {
                   eventCode: supportingEventCode,
                   filingDate: motionVisibilityChangeDate,
                   filedByRole: role,
+                  previousDocument: {
+                    documentType: '',
+                    documentTitle: '',
+                    docketEntryId: '1234abcd',
+                  },
                 },
                 {
                   rootDocument: {
@@ -1191,6 +1246,26 @@ describe('DocketEntry isPublic', () => {
                     filingDate: motionVisibilityChangeDate,
                     filedByRole: role,
                   },
+                  docketEntries: [
+                    {
+                      ...baseDocketEntry,
+                      eventCode: supportingEventCode,
+                      filingDate: afterMotionVisibilityChangeDate,
+                      filedByRole: role,
+                      previousDocument: {
+                        documentType: '',
+                        documentTitle: '',
+                        docketEntryId: '1234abcd',
+                      },
+                    },
+                    {
+                      ...baseDocketEntry,
+                      docketEntryId: '1234abcd',
+                      eventCode: motionEventCode,
+                      filingDate: afterMotionVisibilityChangeDate,
+                      filedByRole: role,
+                    },
+                  ],
                   visibilityChangeDate,
                   motionVisibilityChangeDate,
                 },

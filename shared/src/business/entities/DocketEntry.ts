@@ -610,15 +610,17 @@ export class DocketEntry extends JoiValidationEntity {
 
     // a response filed across a consolidated group can target a motion that
     // is only on one case; fall back to the target type saved at filing time
-    return DocketEntry.isFiledByPractitioner(entry.filedByRole) &&
+    return (
+      DocketEntry.isFiledByPractitioner(entry.filedByRole) &&
       !entry.isPaper &&
-      previousDocument
-      ? DocketEntry.isMotionOrAmmendedMotion(
-          previousDocument,
-          docketEntries,
-          false,
-        )
-      : MOTION_DOCUMENT_TYPES.includes(entry.previousDocument.documentType);
+      (previousDocument
+        ? DocketEntry.isMotionOrAmmendedMotion(
+            previousDocument,
+            docketEntries,
+            false,
+          )
+        : MOTION_DOCUMENT_TYPES.includes(entry.previousDocument.documentType))
+    );
   }
 
   static isMotionResponseSupport(
