@@ -98,9 +98,11 @@ async function app() {
   console.log('Comparing Batch Docker image vulnerabilities...');
 
   await runCommand(
-    'bash',
+    'npx',
     [
-      'scripts/ecr/compare-docker-vulnerabilities.sh',
+      'ts-node',
+      '--transpile-only',
+      'scripts/ecr/compare-docker-vulnerabilities.ts',
       '--baseline',
       baselineImage,
       '--candidate',
