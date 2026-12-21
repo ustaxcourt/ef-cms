@@ -5,8 +5,8 @@
   "license": "CC0-1.0",
   "repository": "https://github.com/ustaxcourt/ef-cms",
   "engines": {
-    "node": ">=24.22.1 <25.0.0",
-    "npm": ">=11.19.1 <12.0.0"
+    "node": ">=26.15.1 <27.0.0",
+    "npm": ">=11.21.3 <12.0.0"
   },
   "dependencies": {
     "@18f/us-federal-holidays": "4.0.0",
@@ -323,7 +323,7 @@
     "@types/uuid": "10.0.0",
     "@types/websocket": "1.0.10",
     "@typescript/native": "npm:typescript@7.0.2",
-    "@ustaxcourt/payment-portal": "1.0.1",
+    "@ustaxcourt/payment-portal": "1.1.0",
     "autoprefixer": "10.7.1",
     "aws-sdk-client-mock": "4.1.0",
     "axe-core": "4.14.1",

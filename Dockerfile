@@ -1,6 +1,6 @@
 ARG TARGETARCH=amd64
 
-FROM cypress/browsers:node-24.22.1-chrome-156.0.8078.73-1-ff-159.0-edge-156.0.4314.50-1
+FROM cypress/browsers:node-26.15.1-chrome-159.0.8154.112-1-ff-162.0.1-edge-159.0.4402.70-1
 WORKDIR /home/app
 
 # needed to install jre successfully
