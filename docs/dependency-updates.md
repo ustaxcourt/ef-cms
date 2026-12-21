@@ -108,93 +108,134 @@ When updating Node.js, keep in mind:
 - As of 11/09/2026: Node **24.22.2** is available on nodejs.org, but there is no matching `cypress/browsers` tag on Docker Hub for **24.22.2** yet. Held at **24.22.1** in `.nvmrc` and the CI `Dockerfile` until a `node-24.22.2` (or compatible) `cypress/browsers` image is published.
 - As of 11/19/2026: Node 24.22.3 is available, but there's still no matching cypress/browsers image. Held at 24.22.1.
 
-#### 2.2 Update `Dockerfile` as needed
+#### 2.2 Update Batch Dockerfile as needed
 
-Use the published images in **AWS ECR for staging** as the baseline, not a build from the Git `staging` branch. Pair each ECR image with its local build:
+During dependency updates, review the Batch Dockerfile for changes to its base image, installed packages, and dependencies.
 
-- Main (`ef-cms-us-east-1`): build locally from [Dockerfile](../Dockerfile). [Dockerfile-local](../Dockerfile-local) builds a separate test runner on top of the main image.
-- Batch (`docket-entry-zipper`): build locally from the [Batch Dockerfile](../web-api/terraform/modules/batch/docker-image/Dockerfile). Use its containing directory as the build context.
+The Batch Dockerfile is located at:
 
-Check if updates are necessary for the main `Dockerfile`. We base this image on `cypress/browsers`, a debian linux image that contains the latest (headless) versions of Chrome, Firefox, and Edge.
+`web-api/terraform/modules/batch/docker-image/Dockerfile`
 
-- Base image - `cypress/browsers`
-  - Check [DockerHub](https://hub.docker.com/r/cypress/browsers/tags?page=1&name=node-24) if an update is available for the current node version the project is using
-  - Change the `FROM` line in the `Dockerfile` to use the new version
-- `terraform`
-  - Check the [Terraform site](https://developer.hashicorp.com/terraform/install) if an update is available
-  - Change the version of the `terraform.zip` that we retrieve in `./Dockerfile`
-  - Change the version in `scripts/verify-terraform-version.sh`
-- `aws-cli`
-  - Check for the latest 2.x version of the [AWS CLI](https://github.com/aws/aws-cli/tags)
-  - Change the version of the `awscliv2.zip` that we retrieve in `./DockerFile`
+Changes to the Batch image can introduce or resolve vulnerabilities, even when the Dockerfile itself has not changed. For example, updates to `package.json` or `package-lock.json` may change the installed dependencies.
 
-#### 2.3 Compare Docker Image Vulnerabilities Locally
+Use the deployed Batch Docker image from AWS ECR as the vulnerability comparison baseline rather than rebuilding the Git `staging` branch.
 
-Before publishing updated Docker images to ECR or merging dependency updates,
-run a local vulnerability comparison against the staging baseline.
+See [Batch Docker Image Vulnerability Comparison](./security/docker-vulnerability-comparison.md) for instructions.
 
-Docker image contents can change even when their Dockerfiles remain unchanged.
-For example, updates to `package.json` or `package-lock.json` in
-`web-api/runtimes/puppeteer/` or
-`web-api/terraform/modules/batch/docker-image/` can change the dependencies
-installed in the Puppeteer and Batch images, even when only the npm lockfiles
-are updated.
 
-Run the local comparison:
+#### 2.3 Compare Batch Docker Image Vulnerabilities
+
+Before merging dependency updates, compare the locally built Batch Docker image against the deployed Batch image stored in AWS ECR.
+
+This process uses Trivy to identify introduced, resolved, and remaining vulnerabilities.
+
+##### Configure AWS Access
+
+Authenticate with AWS SSO:
 
 ```bash
-npm run docker:scan-vulnerabilities
+aws sso login --profile ustc-dev
 ```
 
-The script builds and scans the CI, Puppeteer, and Batch Docker images,
-compares them against locally reconstructed staging baselines, and
-summarizes introduced, resolved, and remaining vulnerabilities.
+Load the environment:
 
-See [Local Docker Image Vulnerability Comparison](./security/docker-vulnerability-comparison.md)
-for instructions on running the scans and reviewing the results.
+```bash
+source scripts/env/set-env.zsh ustc-dev
+```
 
-> **Note:** Reconstructed staging baselines may differ from the exact
-> images deployed to staging. Treat these comparisons as provisional.
+Verify AWS authentication:
 
-This process is informational only. It does not publish Docker images,
-modify CI/CD workflows, or update the repository's Security and Findings
-inventory.
+```bash
+aws sts get-caller-identity
+```
 
-#### 2.4 Publish new ECR docker image if needed
+Ensure that `CURRENT_COLOR` corresponds to the active Batch deployment.
 
-Complete the local Docker vulnerability comparison in Section 2.3 before
-publishing an updated CI image to ECR.
+##### Run the Vulnerability Comparison
 
-After publishing the CI image to dev ECR, separately scan the published
-image to verify the exact artifact that will be promoted. Refer to
-[Container Finding Triage](./security/container-findings-triage.md)
-for instructions.
+From the repository root:
 
-The local comparison supplements, rather than replaces, scanning the
-published ECR artifact.
+```bash
+npm run ecr:scan-batch
+```
 
-If the `Dockerfile` has changed, you will need to build a new docker image and publish it to the **dev** environment's ECR first. We always publish CI images to dev before promoting them to other environments so vulnerability scanning can target the exact image tag that CircleCI will run—not a one-off rebuild that may not match what deploys. See [Appendix: CI images, scanning, and dev](#appendix-ci-images-scanning-and-dev).
+This command:
 
-1. Increment the docker image version being used in `.circleci/config.yml` in the `&efcms-docker-image` variable. See [PR #5980](https://github.com/ustaxcourt/ef-cms/pull/5980/files#diff-78a8a19706dbd2a4425dd72bdab0502ed7a2cef16365ab7030a5a0588927bf47) for an example.
-1. Review previously accepted container vulnerability findings and reassess any that may be affected by dependency or image changes. Refer to [Container Finding Triage](./security/container-findings-triage.md) for guidance.
-1. Select the **dev** environment. Use the [environment switcher](./additional-resources/environment-switcher.md) to load AWS credentials for dev (`develop` in CircleCI; `dev` or `develop` both work with the switcher):
-   ```bash
-   . scripts/env/set-env.zsh dev
-   ```
-1. Publish a docker image tagged with the incremented version number to ECR:
-   ```bash
-   npm run deploy:ci-image
-   ```
-1. To verify the image was published, run:
-   ```bash
-   aws ecr describe-images --repository-name ef-cms-us-east-1 --query 'sort_by(imageDetails,& imagePushedAt)[-1].imageTags[0]'
-   ```
-1. If you run into any errors similar to 'At least one invalid signature was encountered', try running `docker builder prune` or `docker system prune` on your local machine. https://stackoverflow.com/questions/62473932/at-least-one-invalid-signature-was-encountered
+1. Builds the local Batch Docker image from the current branch.
+2. Authenticates with AWS ECR.
+3. Pulls the Batch image for the configured environment and deployment color.
+4. Scans both images using Trivy.
+5. Compares introduced, resolved, and remaining vulnerabilities.
+6. Generates a vulnerability comparison report.
+7. Displays the vulnerability counts.
 
-   > Refer to [ci-cd.md](ci-cd.md#docker) for more info on this as needed
+##### Review the Results
 
-1. Update the `CHANGES.md` file with instructions for promoting this new docker image from **dev** to other environments (for example with `npm run deploy:ci-image:from dev`). See [df83cf3](https://github.com/ustaxcourt/ef-cms/commit/df83cf3db69f2c6149cbef3ae213db488822cc2b) for an example.
+View the vulnerability counts:
 
+```bash
+jq '.counts' .trivy-reports/daw-29/batch/comparison.json
+```
+
+View introduced vulnerabilities:
+
+```bash
+jq '.introduced' .trivy-reports/daw-29/batch/comparison.json
+```
+
+View resolved vulnerabilities:
+
+```bash
+jq '.resolved' .trivy-reports/daw-29/batch/comparison.json
+```
+
+View remaining vulnerabilities:
+
+```bash
+jq '.remaining' .trivy-reports/daw-29/batch/comparison.json
+```
+
+Review unexpected differences, including unusually large introduced and resolved counts, before drawing conclusions from the report.
+
+See [Batch Docker Image Vulnerability Comparison](./security/docker-vulnerability-comparison.md) for detailed instructions.
+
+> **Important:** The current workflow selects the ECR image using the configured environment, deployment color, and `latest` tag.
+>
+> Verify that this image corresponds to the actual deployed AWS Batch job definition. Resolving the deployed image to an immutable digest is recommended for reproducible comparisons.
+
+This process is informational only. It does not publish Docker images, deploy applications, modify CI/CD workflows, or update the repository's Security and Findings inventory.
+
+#### 2.4 Review Batch Docker Image Vulnerability Findings
+
+After completing the comparison in Section 2.3, review the vulnerability report before merging dependency updates.
+
+The comparison report is saved locally at:
+
+```text
+.trivy-reports/daw-29/batch/comparison.json
+```
+
+Findings are categorized as follows:
+
+| Category | Description |
+|---|---|
+| Introduced | Vulnerabilities detected only in the local Batch image |
+| Resolved | Vulnerabilities detected only in the ECR baseline |
+| Remaining | Vulnerabilities detected in both images |
+
+For introduced vulnerabilities:
+
+1. Review the affected packages, installed versions, and severity levels.
+2. Determine whether the findings are related to the dependency updates.
+3. Investigate unexpected differences between the local and deployed images.
+4. Document relevant findings in the dependency update pull request.
+5. Create follow-up tickets when additional investigation or remediation is necessary.
+
+Refer to [Container Finding Triage](./security/container-findings-triage.md) for additional guidance.
+
+The comparison is informational and does not automatically block merging.
+
+No Docker images are pushed to ECR, and the repository's Security and Findings inventory remains unchanged.
 
 ### 3. Update Terraform AWS provider
 
