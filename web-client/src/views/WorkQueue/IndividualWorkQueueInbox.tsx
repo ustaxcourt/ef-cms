@@ -1,5 +1,5 @@
 import { CaseLink } from '@web-client/ustc-ui/CaseLink/CaseLink';
-import { Icon } from '@web-client/ustc-ui/Icon/Icon';
+import { Icon, WrappedIcon } from '@web-client/ustc-ui/Icon/Icon';
 import { ConsolidatedCaseIcon } from '@web-client/ustc-ui/Icon/ConsolidatedCaseIcon';
 import { connect } from '@web-client/presenter/shared.cerebral';
 import { state } from '@web-client/presenter/app.cerebral';
@@ -49,6 +49,44 @@ export const IndividualWorkQueueInbox = connect(
                         className="consolidated-icons-stack"
                         aria-hidden="true"
                       >
+                        <div>
+                          <WrappedIcon
+                            icon={'lock'}
+                            iconClass={`sealed-docket-entry ${item.isCaseSealed ? '' : 'sealed-hide-lock'}`}
+                            title={'Sealed'}
+                          />
+                          <ConsolidatedCaseIcon
+                            consolidatedIconTooltipText={
+                              item.consolidatedIconTooltipText
+                            }
+                            inConsolidatedGroup={item.inConsolidatedGroup}
+                            showLeadCaseIcon={item.inLeadCase}
+                          />
+                        </div>
+                        {item.groupedMemberCases.map(c => (
+                          <div key={`icon-group-${c.docketNumber}`}>
+                            <WrappedIcon
+                              icon={'lock'}
+                              iconClass={`sealed-docket-entry ${c.isCaseSealed ? '' : 'sealed-hide-lock'}`}
+                              title={'Sealed'}
+                            />
+                            <ConsolidatedCaseIcon
+                              consolidatedIconTooltipText={
+                                c.inLeadCase ? 'Lead case' : 'Consolidated case'
+                              }
+                              inConsolidatedGroup={true}
+                              showLeadCaseIcon={c.inLeadCase}
+                            />
+                          </div>
+                        ))}
+                      </div>
+                    ) : (
+                      <div>
+                        <WrappedIcon
+                          icon={'lock'}
+                          iconClass={`sealed-docket-entry ${item.isCaseSealed ? '' : 'sealed-hide-lock'}`}
+                          title={'Sealed'}
+                        />
                         <ConsolidatedCaseIcon
                           consolidatedIconTooltipText={
                             item.consolidatedIconTooltipText
@@ -56,25 +94,7 @@ export const IndividualWorkQueueInbox = connect(
                           inConsolidatedGroup={item.inConsolidatedGroup}
                           showLeadCaseIcon={item.inLeadCase}
                         />
-                        {item.groupedMemberCases.map(c => (
-                          <ConsolidatedCaseIcon
-                            key={`icon-${c.docketNumber}`}
-                            consolidatedIconTooltipText={
-                              c.inLeadCase ? 'Lead case' : 'Consolidated case'
-                            }
-                            inConsolidatedGroup={true}
-                            showLeadCaseIcon={c.inLeadCase}
-                          />
-                        ))}
                       </div>
-                    ) : (
-                      <ConsolidatedCaseIcon
-                        consolidatedIconTooltipText={
-                          item.consolidatedIconTooltipText
-                        }
-                        inConsolidatedGroup={item.inConsolidatedGroup}
-                        showLeadCaseIcon={item.inLeadCase}
-                      />
                     )}
                   </td>
                   <td
@@ -83,12 +103,14 @@ export const IndividualWorkQueueInbox = connect(
                   >
                     {item.groupedMemberCases ? (
                       <div className="grouped-cases-row">
-                        <CaseLink formattedCase={item} />
+                        <div className="consolidated-case-links-padding">
+                          <CaseLink formattedCase={item} />
+                        </div>
                         <div className="member-case-links">
                           {item.groupedMemberCases.map(c => (
                             <div
                               key={c.docketNumber}
-                              className="member-case-line"
+                              className="member-case-line consolidated-case-links-padding"
                             >
                               <CaseLink formattedCase={c} />
                             </div>

@@ -6,6 +6,7 @@ import { sequences } from '@web-client/presenter/app.cerebral';
 import { state } from '@web-client/presenter/app.cerebral';
 import { FormattedWorkItemWithCaseInfo } from '@web-client/presenter/computeds/formattedWorkQueue';
 import React from 'react';
+import { WrappedIcon } from '@web-client/ustc-ui/Icon/Icon';
 
 export const SectionWorkQueueInProgress = connect(
   {
@@ -144,6 +145,11 @@ function SectionWorkQueueInProgressRow({
         </td>
       )}
       <td className="consolidated-case-column">
+        <WrappedIcon
+          icon={'lock'}
+          iconClass={`sealed-docket-entry ${item.isCaseSealed ? '' : 'sealed-hide-lock'}`}
+          title={'Sealed'}
+        />
         <ConsolidatedCaseIcon
           consolidatedIconTooltipText={item.consolidatedIconTooltipText}
           inConsolidatedGroup={item.inConsolidatedGroup}
