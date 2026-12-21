@@ -14,6 +14,7 @@ import { PaperServiceStatusModal } from '../PaperServiceStatusModal';
 import { ReprintPaperServiceDocumentsModal } from '@web-client/views/TrialSessions/ReprintPaperServiceDocumentsModal';
 import { ServeThirtyDayNoticeModal } from './ServeThirtyDayNoticeModal';
 import { SetCalendarModalDialog } from './SetCalendarModalDialog';
+import { StjEligibleModal } from './StjEligibleModal';
 import { SuccessNotification } from '../SuccessNotification';
 import { Tab, Tabs } from '../../ustc-ui/Tabs/Tabs';
 import { TrialSessionDetailsHeader } from './TrialSessionDetailsHeader';
@@ -250,6 +251,7 @@ export const TrialSessionDetails = connect(
         )}
         {showModal === 'DeleteTrialSessionModal' && <DeleteTrialSessionModal />}
         {showModal === 'NewMinuteSheetModal' && <NewMinuteSheetModal />}
+        {showModal === 'StjEligibleModal' && <StjEligibleModal />}
       </>
     );
   },
