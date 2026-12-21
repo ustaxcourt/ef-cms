@@ -177,6 +177,7 @@
     "ecr:check-version": "./scripts/ecr/check-version.sh",
     "ecr:compare-vulnerabilities": "ts-node ./scripts/ecr/compare-docker-vulnerabilities.ts",
     "ecr:compare-sarif": "ts-node --transpile-only scripts/ecr/compare-docker-sarif.ts",
+    "ecr:scan-image": "ts-node --transpile-only ./scripts/ecr/scan-ecr-image.ts",
     "esbuild:build": "node esbuild.config.mjs",
     "esbuild:start": "node esbuild.config.mjs -w",
     "git:backmerge-staging": "scripts/git/merge-staging-to.sh",

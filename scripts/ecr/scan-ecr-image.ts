@@ -1,6 +1,6 @@
 #!/usr/bin/env -S npx ts-node --transpile-only
 
-import { path } from 'node_modules/cerebral';
+import path from 'node:path';
 import {
   type ScriptConfig,
   parseArgsAndEnvVars,
