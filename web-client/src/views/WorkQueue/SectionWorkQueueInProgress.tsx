@@ -118,7 +118,7 @@ function SectionWorkQueueInProgressRow({
   showSelectColumn: boolean;
 }) {
   return (
-    <tr>
+    <tr data-testid={`${item.docketNumber}-qc-item-row`}>
       {showSelectColumn && (
         <td className="message-select-control">
           <div className="usa-checkbox">
@@ -168,7 +168,11 @@ function SectionWorkQueueInProgressRow({
       <td className="message-queue-row max-width-25">
         <div className="message-document-title">
           {item.editLink ? (
-            <a className="case-link" href={item.editLink}>
+            <a
+              className="case-link"
+              href={item.editLink}
+              data-testid={`work-item-document-link-${item.docketNumber}`}
+            >
               {item.docketEntry.descriptionDisplay ||
                 item.docketEntry.documentType}
             </a>

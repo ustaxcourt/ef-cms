@@ -373,13 +373,15 @@ export function fillBusinessandOtherContact({
   fillInCareOf = false,
   fillSecondaryName = false,
   fillTitle = false,
+  businessName,
 }: {
   fillInCareOf?: boolean;
   fillSecondaryName?: boolean;
   fillTitle?: boolean;
+  businessName?: string;
 }) {
   cy.get('[data-testid="contact-primary-name"]').type(
-    businessAndOtherContactInfo.name,
+    businessName || businessAndOtherContactInfo.name,
   );
   if (fillSecondaryName) {
     cy.get('[data-testid="contact-primary-secondary-name"]').type(

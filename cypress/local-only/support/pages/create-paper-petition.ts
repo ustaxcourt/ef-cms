@@ -53,12 +53,11 @@ export const fillInCreateCaseFromPaperForm = (
     stinFile: 'sample.pdf',
   },
 ): void => {
-  const petitionerName = `${faker.person.firstName()} ${faker.person.lastName()}`;
+  const petitionerName =
+    testData?.testPetitionerName ||
+    `${faker.person.firstName()} ${faker.person.lastName()}`;
   cy.get('#party-type').select('Petitioner');
   cy.get('#name').type(petitionerName);
-  if (testData) {
-    testData.testPetitionerName = petitionerName;
-  }
   cy.get('input[name="contactPrimary.address1"]').type(
     faker.location.streetAddress(),
   );

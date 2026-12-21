@@ -153,6 +153,7 @@ export const IndividualWorkQueueInbox = connect(
                             item.isRead ? 'case-link' : 'link case-link-bold'
                           }
                           href={item.editLink}
+                          data-testid={`work-item-document-link-${item.docketNumber}`}
                         >
                           {item.docketEntry.descriptionDisplay ||
                             item.docketEntry.documentType}
