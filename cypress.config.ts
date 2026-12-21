@@ -18,6 +18,11 @@ import {
 } from './cypress/helpers/cypressTasks/postgres/postgres-helpers';
 import { changeUserAccountStatus } from './cypress/helpers/cypressTasks/postgres/changeUserAccountStatus';
 import { parsePdf } from './cypress/helpers/cypressTasks/pdf/parsePdf';
+import {
+  getPetitionPaymentColumns,
+  triggerUpdatePendingPetitionPaymentsLambda,
+  waitForPetitionPaymentToSettle,
+} from './cypress/helpers/cypressTasks/paymentPortal/triggerUpdatePendingPetitionPaymentsLambda';
 import { overrideIdleTimeouts } from './cypress/local-only/support/idleLogoutHelpers';
 import { unzipFile } from './cypress/helpers/file/unzip-file';
 import { waitForNoce } from './cypress/helpers/cypressTasks/postgres/wait-for-noce';
@@ -119,6 +124,9 @@ export default defineConfig({
             flagValue: ipAddresses,
           });
         },
+        getPetitionPaymentColumns({ docketNumber }) {
+          return getPetitionPaymentColumns({ docketNumber });
+        },
         table(message) {
           console.table(message);
           return null;
@@ -126,8 +134,14 @@ export default defineConfig({
         toggleFeatureFlag(args) {
           return toggleFeatureFlag(args);
         },
+        triggerUpdatePendingPetitionPaymentsLambda() {
+          return triggerUpdatePendingPetitionPaymentsLambda();
+        },
         unzipFile({ fileName }) {
           return unzipFile({ fileName });
+        },
+        waitForPetitionPaymentToSettle({ docketNumber }) {
+          return waitForPetitionPaymentToSettle({ docketNumber });
         },
         waitForNoce({ docketNumber }: { docketNumber: string }) {
           return waitForNoce({ docketNumber });

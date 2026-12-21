@@ -317,6 +317,59 @@ describe('updateCaseDetailsInteractor', () => {
     );
   });
 
+  it('clears the pay.gov transaction reference when the petition payment status is changed', async () => {
+    getCaseByDocketNumber.mockResolvedValue({
+      ...MOCK_CASE,
+      petitionPaymentDate: '2019-11-30T09:10:11.000Z',
+      petitionPaymentMethod: 'pay.gov',
+      petitionPaymentStatus: PAYMENT_STATUS.PAID,
+      petitionPaymentTransactionReferenceId:
+        'a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d',
+    });
+
+    await updateCaseDetailsInteractor(
+      applicationContext,
+      {
+        caseDetails: {
+          ...mockCase,
+          petitionPaymentStatus: PAYMENT_STATUS.PENDING,
+        },
+        docketNumber: mockCase.docketNumber,
+      },
+      mockDocketClerkUser,
+    );
+
+    const updatedCase = updateCaseAndAssociations.mock.calls[0][0].caseToUpdate;
+    expect(updatedCase.petitionPaymentStatus).toEqual(PAYMENT_STATUS.PENDING);
+    expect(updatedCase.petitionPaymentTransactionReferenceId).toBeNull();
+  });
+
+  it('keeps the pay.gov transaction reference when the petition payment status is not changed', async () => {
+    getCaseByDocketNumber.mockResolvedValue({
+      ...MOCK_CASE,
+      petitionPaymentStatus: PAYMENT_STATUS.PENDING,
+      petitionPaymentTransactionReferenceId:
+        'a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d',
+    });
+
+    await updateCaseDetailsInteractor(
+      applicationContext,
+      {
+        caseDetails: {
+          ...mockCase,
+          petitionPaymentStatus: PAYMENT_STATUS.PENDING,
+        },
+        docketNumber: mockCase.docketNumber,
+      },
+      mockDocketClerkUser,
+    );
+
+    const updatedCase = updateCaseAndAssociations.mock.calls[0][0].caseToUpdate;
+    expect(updatedCase.petitionPaymentTransactionReferenceId).toEqual(
+      'a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d',
+    );
+  });
+
   it('does not allow fields that do not exist on the editableFields list to be updated on the case', async () => {
     getCaseByDocketNumber.mockResolvedValue({
       ...generalDocketReadyForTrialCase,
