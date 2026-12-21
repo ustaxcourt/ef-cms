@@ -173,7 +173,6 @@
     "dev:app-local": "./run-api-local.sh",
     "docs": "npx docsify-cli serve ./docs",
     "docker:build": "ts-node ./scripts/ecr/build-docker-image.ts",
-    "docker:scan-vulnerabilities": "./scripts/ecr/scan-docker-vulnerabilities.sh",
     "ecr:check-version": "./scripts/ecr/check-version.sh",
     "ecr:compare-vulnerabilities": "ts-node ./scripts/ecr/compare-docker-vulnerabilities.ts",
     "ecr:compare-sarif": "ts-node --transpile-only scripts/ecr/compare-docker-sarif.ts",
