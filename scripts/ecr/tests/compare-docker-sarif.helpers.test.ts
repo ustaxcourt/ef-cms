@@ -2,18 +2,25 @@ import {
   compareDockerSarif,
   parseArgs,
   toReportFinding,
-} from './compare-docker-sarif.helpers';
+} from '../compare-docker-sarif.helpers';
 
+import { mkdirSync, writeFileSync } from 'node:fs';
 import {
   readSarifFindings,
   compareToolFindings,
-} from '../github-actions/compare-security-findings.helpers';
-import { mkdirSync, writeFileSync } from 'node:fs';
+} from '../../github-actions/compare-security-findings.helpers';
 
-jest.mock('../github-actions/compare-security-findings.helpers', () => ({
-  compareToolFindings: jest.fn(),
-  readSarifFindings: jest.fn(),
-}));
+jest.mock('../../github-actions/compare-security-findings.helpers', () => {
+  const originalModule = jest.requireActual(
+    '../../github-actions/compare-security-findings.helpers',
+  );
+
+  return {
+    ...originalModule,
+    compareToolFindings: jest.fn(),
+    readSarifFindings: jest.fn(),
+  };
+});
 
 jest.mock('node:fs', () => ({
   mkdirSync: jest.fn(),
