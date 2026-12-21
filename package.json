@@ -177,7 +177,7 @@
     "ecr:compare-vulnerabilities": "ts-node ./scripts/ecr/compare-docker-vulnerabilities.ts",
     "ecr:compare-sarif": "ts-node --transpile-only scripts/ecr/compare-docker-sarif.ts",
     "ecr:scan-image": "ts-node --transpile-only ./scripts/ecr/scan-ecr-image.ts",
-    "ecr:scan-batch": "npm run docker:build -- --image batch --context \"$PWD\" --tag local && npm run ecr:scan-image && jq '.counts' .trivy-reports/daw-29/batch/comparison.json",
+    "ecr:scan-batch": "npm run docker:build -- --image batch --context \"$PWD\" --tag local && npm run ecr:scan-image && jq '.counts' .trivy-reports/batch/comparison.json",
     "esbuild:build": "node esbuild.config.mjs",
     "esbuild:start": "node esbuild.config.mjs -w",
     "git:backmerge-staging": "scripts/git/merge-staging-to.sh",

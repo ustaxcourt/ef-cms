@@ -90,10 +90,7 @@ async function app() {
 
   const candidateImage = 'docket-entry-zipper:local';
 
-  const outputDir = path.resolve(
-    __dirname,
-    '../../.trivy-reports/daw-29/batch',
-  );
+  const outputDir = path.resolve(__dirname, '../../.trivy-reports/batch');
 
   console.log('Comparing Batch Docker image vulnerabilities...');
 

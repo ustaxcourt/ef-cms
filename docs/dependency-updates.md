@@ -174,25 +174,25 @@ This command:
 View the vulnerability counts:
 
 ```bash
-jq '.counts' .trivy-reports/daw-29/batch/comparison.json
+jq '.counts' .trivy-reports/batch/comparison.json
 ```
 
 View introduced vulnerabilities:
 
 ```bash
-jq '.introduced' .trivy-reports/daw-29/batch/comparison.json
+jq '.introduced' .trivy-reports/batch/comparison.json
 ```
 
 View resolved vulnerabilities:
 
 ```bash
-jq '.resolved' .trivy-reports/daw-29/batch/comparison.json
+jq '.resolved' .trivy-reports/batch/comparison.json
 ```
 
 View remaining vulnerabilities:
 
 ```bash
-jq '.remaining' .trivy-reports/daw-29/batch/comparison.json
+jq '.remaining' .trivy-reports/batch/comparison.json
 ```
 
 Review unexpected differences, including unusually large introduced and resolved counts, before drawing conclusions from the report.
@@ -212,7 +212,7 @@ After completing the comparison in Section 2.3, review the vulnerability report 
 The comparison report is saved locally at:
 
 ```text
-.trivy-reports/daw-29/batch/comparison.json
+.trivy-reports/batch/comparison.json
 ```
 
 Findings are categorized as follows:
