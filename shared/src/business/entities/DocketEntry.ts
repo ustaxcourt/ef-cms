@@ -538,6 +538,7 @@ export class DocketEntry extends JoiValidationEntity {
   static isMotionOrAmmendedMotion(
     entry: RawDocketEntry,
     docketEntries: RawDocketEntry[],
+    checkPractitionerFiled = true,
   ): boolean {
     if (PUBLIC_MOTION_OPPOSITION_AMMENDED_CODES.includes(entry.eventCode)) {
       const previousDocument = DocketEntry.fetchPreviousDocument(
@@ -546,11 +547,20 @@ export class DocketEntry extends JoiValidationEntity {
       );
       return (
         !!previousDocument &&
-        DocketEntry.isMotionOrAmmendedMotion(previousDocument, docketEntries)
+        DocketEntry.isMotionOrAmmendedMotion(
+          previousDocument,
+          docketEntries,
+          checkPractitionerFiled,
+        )
       );
     }
 
-    return DocketEntry.isMotion(entry.eventCode);
+    return (
+      DocketEntry.isMotion(entry.eventCode) &&
+      (!checkPractitionerFiled ||
+        (DocketEntry.isFiledByPractitioner(entry.filedByRole) &&
+          !entry.isPaper))
+    );
   }
 
   static isMotionSupport(
@@ -600,8 +610,14 @@ export class DocketEntry extends JoiValidationEntity {
 
     // a response filed across a consolidated group can target a motion that
     // is only on one case; fall back to the target type saved at filing time
-    return previousDocument
-      ? DocketEntry.isMotionOrAmmendedMotion(previousDocument, docketEntries)
+    return DocketEntry.isFiledByPractitioner(entry.filedByRole) &&
+      !entry.isPaper &&
+      previousDocument
+      ? DocketEntry.isMotionOrAmmendedMotion(
+          previousDocument,
+          docketEntries,
+          false,
+        )
       : MOTION_DOCUMENT_TYPES.includes(entry.previousDocument.documentType);
   }
 
