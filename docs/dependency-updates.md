@@ -53,6 +53,10 @@ This command informs us of known security vulnerabilities. If transitive depende
 > **Why am I seeing a vulnerability for `aws-sdk` v2 or `cognito-local`?**
 > These are dev dependencies with known vulnerabilities. The aws-sdk v2 vulnerability doesn't affect our use case as it's related to region parameter validation and we're only using it for local development/testing.
 
+> **Why am I seeing a vulnerability for `parse5` ?**
+> > **Why am I seeing a high severity for `parse5`?**
+> `parse5` is a transitive dependency of `jest-environment-jsdom` (via `jsdom`). It is a dev dependency used only when running tests and is not part of the production code. The vulnerability ([GHSA-wp8c-jm64-5g84](https://github.com/advisories/GHSA-wp8c-jm64-5g84)) is a denial of service from parsing crafted HTML, which does not apply to the test markup we control. It cannot be fixed with an override because the patched `parse5` 8.x is ESM-only and `jsdom` 26 loads it with `require()`. Do not run `npm audit fix --force`, which suggests downgrading `jest-environment-jsdom`. This will resolve once `jest-environment-jsdom` releases a version that depends on `jsdom` 27 or later.
+
 #### 1.3 Approve or deny scripts as needed
 
 Once we upgrade to `npm` v12, package install scripts will be opt-in instead of automatically being allowed to run. As of v11, we can approve deny scripts using `npm approve-scripts <pkg>` or `npm deny-scripts <pkg>`, so for the week of 7/13/2026 we approved the following packages and denied the rest: `cypress` and `puppeteer`. Note the approvals are version-specific, so these packages will likely have to be reapproved when they are upgraded.
