@@ -78,7 +78,7 @@ jobs:
     steps:
       - name: Create badge bot token
         id: badge-bot-token
-        uses: actions/create-github-app-token@v1
+        uses: actions/create-github-app-token@v3
         with:
           app-id: ${{ secrets.BADGE_BOT_APP_ID }}
           owner: ${{ github.repository_owner }}
@@ -159,7 +159,7 @@ jobs:
       - name: Commit badges to staging
         env:
           GITHUB_TOKEN: ${{ steps.badge-bot-token.outputs.token }}
-        uses: stefanzweifel/git-auto-commit-action@v5
+        uses: stefanzweifel/git-auto-commit-action@v7
         with:
           branch: staging
           commit_author: 'efcms-badge-bot[bot] <efcms-badge-bot[bot]@users.noreply.github.com>'
