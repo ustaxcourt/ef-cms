@@ -435,7 +435,7 @@ Used in: `.github/workflows/security-sast.yml` — installed via `curl` in the `
 1. Check the latest release at [https://github.com/koalaman/shellcheck/releases](https://github.com/koalaman/shellcheck/releases)
 2. Search the project for `SHELLCHECK_VERSION=` and update the version variable. For example:
    ```bash
-   SHELLCHECK_VERSION=0.11.0
+   SHELLCHECK_VERSION=0.12.0
    ```
 3. The install URL and filename derive from the variable automatically — no other changes needed.
 
