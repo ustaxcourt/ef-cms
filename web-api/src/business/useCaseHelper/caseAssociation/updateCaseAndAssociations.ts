@@ -21,7 +21,7 @@ import { UnknownAuthUser } from '@shared/business/entities/authUser/AuthUser';
 import { getCaseByDocketNumber } from '@web-api/persistence/postgres/cases/getCaseByDocketNumber';
 import { getMessagesByDocketNumber } from '@web-api/persistence/postgres/messages/getMessagesByDocketNumber';
 import { getCaseDeadlinesByDocketNumber } from '@web-api/persistence/postgres/caseDeadlines/getCaseDeadlinesByDocketNumber';
-import { isEmpty, isEqualWith, omit } from 'lodash';
+import { isEmpty, isEqual, omit } from 'lodash';
 import { upsertCaseCorrespondences } from '@web-api/persistence/postgres/caseCorrespondences/upsertCaseCorrespondences';
 import { upsertCaseDeadlines } from '@web-api/persistence/postgres/caseDeadlines/upsertCaseDeadlines';
 import diff from 'diff-arrays-of-objects';
@@ -38,6 +38,14 @@ import {
 import { removeCasesFromHearings } from '@web-api/persistence/postgres/trialSessions/removeCasesFromHearings';
 import { upsertMessages } from '@web-api/persistence/postgres/messages/upsertMessages';
 import { withTransaction } from '@web-api/persistence/postgres/utils/transactions';
+
+const getStjStatisticAmounts = (
+  statistics?: { irsDeficiencyAmount?: number; irsTotalPenalties?: number }[],
+) =>
+  (statistics ?? []).map(({ irsDeficiencyAmount, irsTotalPenalties }) => ({
+    irsDeficiencyAmount,
+    irsTotalPenalties,
+  }));
 
 export const updateCaseAndAssociations = async ({
   authorizedUser,
@@ -67,12 +75,9 @@ export const updateCaseAndAssociations = async ({
   newCaseEntity.recomputeHasPendingItems();
   if (
     (newCaseEntity.caseType == CASE_TYPES_MAP.deficiency &&
-      !isEqualWith(
-        newCaseEntity.statistics,
-        oldCaseEntity.statistics,
-        (a, b) =>
-          a?.irsDeficiencyAmount === b?.irsDeficiencyAmount &&
-          a?.irsTotalPenalties === b?.irsTotalPenalties,
+      !isEqual(
+        getStjStatisticAmounts(newCaseEntity.statistics),
+        getStjStatisticAmounts(oldCaseEntity.statistics),
       )) ||
     newCaseEntity.caseType !== oldCaseEntity.caseType ||
     newCaseEntity.procedureType !== oldCaseEntity.procedureType
