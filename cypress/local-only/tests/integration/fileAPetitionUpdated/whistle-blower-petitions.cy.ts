@@ -11,6 +11,9 @@ import {
   fillGeneratePetitionFileInformation,
   fillIrsNoticeInformation,
   fillStinInformation,
+  fillPetitionerInformation,
+  fillPetitionFileInformation,
+  fillIrsNotice,
 } from './petition-helper';
 import { getCreateACaseButton } from '../../../support/pages/document-qc';
 import {
@@ -26,7 +29,7 @@ import { faker } from '@faker-js/faker';
 describe('File a Whistleblower Petition', () => {
   const VALID_FILE = 'sample.pdf';
 
-  it('should seal e-filed whistle blower case and all initial documents', () => {
+  it('should seal e-filed whistle blower case and all initial documents without an IRS notice', () => {
     const businessName = faker.company.name();
 
     loginAsPetitioner();
@@ -171,6 +174,47 @@ describe('File a Whistleblower Petition', () => {
           .children()
           .should('not.have.class', 'sealed-hide-lock');
       });
+  });
+
+  it('should seal e-filed whistle blower case and all initial documents with an IRS notice', () => {
+    loginAsPetitioner();
+    cy.visit('/file-a-petition/new');
+
+    fillPetitionerInformation();
+    fillPetitionFileInformation(VALID_FILE);
+    cy.get('[data-testid="irs-notice-Yes"]').click();
+    fillIrsNotice(0, VALID_FILE, CASE_TYPES_MAP.whistleblower);
+    cy.get('[data-testid="add-another-irs-notice-button"]').click();
+    fillIrsNotice(1, VALID_FILE, CASE_TYPES_MAP.deficiency);
+    cy.get('[data-testid="redaction-acknowledgement-label"]').click();
+    cy.get('[data-testid="step-3-next-button"]').click();
+    fillCaseProcedureInformation();
+    fillStinInformation(VALID_FILE);
+    cy.get('[data-testid="step-6-next-button"]').click();
+
+    cy.get('[data-testid="case-link"]').click();
+
+    cy.get('span[title="sealed case"]').should('exist');
+    cy.get('span[title="sealed case"]')
+      .parent()
+      .should('contain.text', 'This case is sealed');
+
+    cy.contains('[data-testid^="docket-entry-eventCode-"]', 'P')
+      .parents('tr')
+      .find('span[title="Sealed to the public"]')
+      .should('exist');
+
+    cy.get('[data-testid^="docket-entry-eventCode-"]:contains("ATP")')
+      .eq(0)
+      .parents('tr')
+      .find('span[title="Sealed to the public"]')
+      .should('exist');
+
+    cy.get('[data-testid^="docket-entry-eventCode-"]:contains("ATP")')
+      .eq(1)
+      .parents('tr')
+      .find('span[title="Sealed to the public"]')
+      .should('exist');
   });
 
   it('should seal paper filed whistle blower case and all initial documents', () => {

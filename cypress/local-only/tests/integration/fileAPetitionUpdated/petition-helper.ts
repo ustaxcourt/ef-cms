@@ -176,13 +176,19 @@ export function fillIrsNoticeInformation(
   cy.get('[data-testid="step-3-next-button"]').click();
 }
 
-export function fillIrsNotice(index: number, filePath: string) {
+export function fillIrsNotice(
+  index: number,
+  filePath: string,
+  caseType: string,
+) {
   attachFile({
     filePath,
     selector: `[data-testid="irs-notice-upload-${index}"]`,
     selectorToAwaitOnSuccess: '[data-testid^="upload-file-success"]',
   });
-  cy.get('[data-testid="case-type-select"]').eq(index).select('Deficiency');
+  cy.get('[data-testid="case-type-select"]')
+    .eq(index)
+    .select(caseType || 'Deficiency');
   cy.get(`[data-testid="irs-notice-tax-year-${index}"]`).type(
     `Tax Year ${index}`,
   );
