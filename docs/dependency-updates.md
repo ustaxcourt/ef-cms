@@ -425,7 +425,7 @@ Used in: `.github/workflows/security-supply-chain.yml` (line 61)
 1. Check the latest release at [https://www.npmjs.com/package/lockfile-lint](https://www.npmjs.com/package/lockfile-lint)
 1. Search the project for `lockfile-lint@` and update the version. For example:
    ```bash
-   npx lockfile-lint@5.1.0 \
+   npx lockfile-lint@5.1.1 \
    ```
 
 #### 8.5 shellcheck binary
