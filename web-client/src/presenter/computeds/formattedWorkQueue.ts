@@ -33,6 +33,7 @@ export type WorkItemWithGroupedMemberCases =
       workItemId: string;
       docketNumber: string;
       inLeadCase: boolean;
+      isCaseSealed?: boolean;
     }[];
   };
 
@@ -92,6 +93,7 @@ export const groupConsolidatedWorkItems = (
             workItemId: item.workItemId,
             docketNumber: item.docketNumber,
             inLeadCase: isLeadCase(item),
+            isCaseSealed: item.isCaseSealed,
           };
         }),
     );
@@ -614,5 +616,6 @@ export type FormattedWorkItemWithCaseInfo =
       docketNumber: string;
       inLeadCase: boolean;
       workItemId: string;
+      isCaseSealed: boolean;
     }[];
   };

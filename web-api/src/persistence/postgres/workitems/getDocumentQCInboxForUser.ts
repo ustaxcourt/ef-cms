@@ -57,6 +57,7 @@ export const workItemQCQueryBase = (dbReader: Kysely<Database>) => {
     .select([
       'c.status',
       'c.caption',
+      'c.isSealed',
       'c.leadDocketNumber',
       'c.trialDate',
       'c.trialLocation',

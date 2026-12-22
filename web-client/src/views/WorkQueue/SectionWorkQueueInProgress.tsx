@@ -6,6 +6,7 @@ import { sequences } from '@web-client/presenter/app.cerebral';
 import { state } from '@web-client/presenter/app.cerebral';
 import { FormattedWorkItemWithCaseInfo } from '@web-client/presenter/computeds/formattedWorkQueue';
 import React from 'react';
+import { WrappedIcon } from '@web-client/ustc-ui/Icon/Icon';
 
 export const SectionWorkQueueInProgress = connect(
   {
@@ -117,7 +118,7 @@ function SectionWorkQueueInProgressRow({
   showSelectColumn: boolean;
 }) {
   return (
-    <tr>
+    <tr data-testid={`${item.docketNumber}-qc-item-row`}>
       {showSelectColumn && (
         <td className="message-select-control">
           <div className="usa-checkbox">
@@ -144,6 +145,11 @@ function SectionWorkQueueInProgressRow({
         </td>
       )}
       <td className="consolidated-case-column">
+        <WrappedIcon
+          icon={'lock'}
+          iconClass={`sealed-docket-entry ${item.isCaseSealed ? '' : 'sealed-hide-lock'}`}
+          title={'Sealed'}
+        />
         <ConsolidatedCaseIcon
           consolidatedIconTooltipText={item.consolidatedIconTooltipText}
           inConsolidatedGroup={item.inConsolidatedGroup}
@@ -162,7 +168,11 @@ function SectionWorkQueueInProgressRow({
       <td className="message-queue-row max-width-25">
         <div className="message-document-title">
           {item.editLink ? (
-            <a className="case-link" href={item.editLink}>
+            <a
+              className="case-link"
+              href={item.editLink}
+              data-testid={`work-item-document-link-${item.docketNumber}`}
+            >
               {item.docketEntry.descriptionDisplay ||
                 item.docketEntry.documentType}
             </a>
