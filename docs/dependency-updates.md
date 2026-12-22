@@ -393,7 +393,7 @@ Used in: `.github/workflows/security-sast.yml`
 1. Check the latest release at [https://github.com/semgrep/semgrep/releases](https://github.com/semgrep/semgrep/releases)
 1. Search the project for `semgrep/semgrep:` and update the version tag. For example:
    ```yaml
-   image: semgrep/semgrep:1.180.0
+   image: semgrep/semgrep:1.190.0
    ```
 
 #### 8.2 Checkov pip install
