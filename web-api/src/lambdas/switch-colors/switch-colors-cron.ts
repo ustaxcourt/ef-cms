@@ -6,12 +6,14 @@ import { GetParameterCommand, SSMClient } from '@aws-sdk/client-ssm';
 import type { DateTime } from 'luxon';
 import { approvePendingJob } from '../../../../shared/admin-tools/circleci/circleci-helper';
 import { getDawsonLogger } from '@web-api/utilities/logger/getDawsonLogger';
+import { createGithubAppInstallationToken } from '../../../../scripts/github-actions/github-app-auth.helpers';
 import { dispatchReadyProductionCandidate } from './switch-colors-cron.helpers';
 
 const logger = getDawsonLogger();
 
 type SwitchColorDispatcherDependencies = {
   candidateParameterName: string;
+  createInstallationToken?: typeof createGithubAppInstallationToken;
   fetchFunction?: typeof fetch;
   getCandidateValue: (parameterName: string) => Promise<string | undefined>;
   getSecretValue: (secretId: string) => Promise<string>;
@@ -23,6 +25,7 @@ type SwitchColorDispatcherDependencies = {
 
 type SwitchColorHandlerDependencies = {
   approveCircleWorkflow?: typeof approvePendingJob;
+  createInstallationToken?: typeof createGithubAppInstallationToken;
   fetchFunction?: typeof fetch;
   createSecretsManagerClient?: (
     region: string,
@@ -77,6 +80,7 @@ export const getDispatchSecretValue = async (
 
 export const runSwitchColorDispatcher = async ({
   candidateParameterName,
+  createInstallationToken,
   fetchFunction,
   getCandidateValue: readCandidateValue,
   getSecretValue: readSecretValue,
@@ -88,6 +92,7 @@ export const runSwitchColorDispatcher = async ({
   const candidateValue = await readCandidateValue(candidateParameterName);
   const result = await dispatchReadyProductionCandidate({
     candidateValue,
+    createInstallationToken,
     fetchFunction,
     getSecretValue: readSecretValue,
     now,
@@ -108,6 +113,7 @@ export const createSwitchColorHandler =
     createSecretsManagerClient:
       makeSecretsManagerClient = createSecretsManagerClient,
     createSsmClient: makeSsmClient = createSsmClient,
+    createInstallationToken,
     fetchFunction,
     now,
   }: SwitchColorHandlerDependencies = {}): (() => Promise<void>) =>
@@ -134,7 +140,7 @@ export const createSwitchColorHandler =
     }
 
     const candidateParameterName = process.env.CANDIDATE_PARAMETER_NAME;
-    const secretId = process.env.GITHUB_ACTIONS_DISPATCH_SECRET_ID;
+    const secretId = process.env.GHA_DEPLOYMENT_DISPATCH_SECRET_ID;
     const repository = process.env.GITHUB_REPOSITORY;
     const workflowFileName = process.env.SWITCH_WORKFLOW_FILE;
 
@@ -145,7 +151,7 @@ export const createSwitchColorHandler =
       !workflowFileName
     ) {
       throw new Error(
-        'CANDIDATE_PARAMETER_NAME, GITHUB_ACTIONS_DISPATCH_SECRET_ID, GITHUB_REPOSITORY, and SWITCH_WORKFLOW_FILE are required',
+        'CANDIDATE_PARAMETER_NAME, GHA_DEPLOYMENT_DISPATCH_SECRET_ID, GITHUB_REPOSITORY, and SWITCH_WORKFLOW_FILE are required',
       );
     }
 
@@ -155,6 +161,7 @@ export const createSwitchColorHandler =
 
     await runSwitchColorDispatcher({
       candidateParameterName,
+      createInstallationToken,
       fetchFunction,
       getCandidateValue: parameterName =>
         getCandidateParameterValue(ssmClient, parameterName),

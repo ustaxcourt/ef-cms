@@ -1,155 +1,263 @@
+import '@web-api/persistence/postgres/cases/mocks.jest';
 import '@web-api/persistence/postgres/users/mocks.jest';
 import '@web-api/persistence/postgres/utils/mocks.jest';
 import {
-  COUNTRY_TYPES,
+  PRACTICE_TYPE,
   ROLES,
-} from '../../../../../shared/src/business/entities/EntityConstants';
-import { MOCK_CASE } from '../../../../../shared/src/test/mockCase';
-import { applicationContext } from '../../../../../shared/src/business/test/createTestApplicationContext';
-import { getContactPrimary } from '../../../../../shared/src/business/entities/cases/Case';
+} from '@shared/business/entities/EntityConstants';
+import { MOCK_CASE } from '@shared/test/mockCase';
+import { applicationContext } from '@shared/business/test/createTestApplicationContext';
+import { getContactPrimary } from '@shared/business/entities/cases/Case';
+import { getCaseByDocketNumber as getCaseByDocketNumberMock } from '@web-api/persistence/postgres/cases/getCaseByDocketNumber';
+import { getUserById as getUserByIdMock } from '@web-api/persistence/postgres/users/getUserById';
 import {
   mockAdcUser,
   mockIrsPractitionerUser,
   mockPrivatePractitionerUser,
 } from '@shared/test/mockAuthUsers';
 import { submitCaseAssociationRequestInteractor } from './submitCaseAssociationRequestInteractor';
-import { getUserById as getUserByIdMock } from '@web-api/persistence/postgres/users/getUserById';
 
 describe('submitCaseAssociationRequest', () => {
   const mockContactId = getContactPrimary(MOCK_CASE).contactId;
+  const otherContactId = 'c54ba5a9-b37b-479d-9201-067ec6e335bb';
+  const noFilersError =
+    'Private practitioner must select at least one petitioner to represent';
+  const filersNotListedError =
+    'Private practitioner must file an entry of appearance that lists every petitioner they choose to represent';
+
   const getUserById = jest.mocked(getUserByIdMock);
+  const getCaseByDocketNumber = getCaseByDocketNumberMock as jest.Mock;
+  const { associateIrsPractitionerToCase, associatePrivatePractitionerToCase } =
+    applicationContext.getUseCaseHelpers();
 
-  let mockGetUserById;
+  const entryOfAppearance = {
+    ...MOCK_CASE.docketEntries[0],
+    eventCode: 'EA',
+    filers: [mockContactId],
+    isStricken: false,
+    userId: mockPrivatePractitionerUser.userId,
+  };
 
-  beforeAll(() => {
-    getUserById.mockImplementation(() => mockGetUserById);
+  const mockCaseWithEntry = (overrides = {}) =>
+    getCaseByDocketNumber.mockResolvedValue({
+      ...MOCK_CASE,
+      docketEntries: [{ ...entryOfAppearance, ...overrides }],
+    });
 
-    applicationContext
-      .getPersistenceGateway()
-      .getCaseByDocketNumber.mockImplementation(() => MOCK_CASE);
+  const submit = (filers: string[] | undefined, user: any) =>
+    submitCaseAssociationRequestInteractor(
+      applicationContext,
+      { docketNumber: MOCK_CASE.docketNumber, filers },
+      user,
+    );
 
-    applicationContext
-      .getPersistenceGateway()
-      .verifyCaseForUser.mockReturnValue(false);
-
-    applicationContext
-      .getUseCaseHelpers()
-      .associatePrivatePractitionerToCase.mockResolvedValue(MOCK_CASE);
-
-    applicationContext
-      .getUseCaseHelpers()
-      .associateIrsPractitionerToCase.mockResolvedValue(MOCK_CASE);
+  beforeEach(() => {
+    mockCaseWithEntry();
+    getUserById.mockImplementation(
+      ({ userId }) => Promise.resolve({ userId }) as any,
+    );
   });
 
   it('should throw an error when not authorized', async () => {
+    await expect(submit([], mockAdcUser)).rejects.toThrow('Unauthorized');
+  });
+
+  it('should throw an error when the user is not found', async () => {
+    getUserById.mockResolvedValue(undefined as any);
+
     await expect(
-      submitCaseAssociationRequestInteractor(
-        applicationContext,
-        {
+      submit([mockContactId], mockPrivatePractitionerUser),
+    ).rejects.toThrow('Could not find user');
+  });
+
+  it.each([
+    ['isSealed', { isSealed: true }],
+    ['sealedDate', { sealedDate: '2020-01-01T00:00:00.000Z' }],
+  ])(
+    'should throw an error when the case is sealed (%s)',
+    async (_field, sealedProps) => {
+      getCaseByDocketNumber.mockResolvedValue({
+        ...MOCK_CASE,
+        docketEntries: [entryOfAppearance],
+        ...sealedProps,
+      });
+
+      await expect(
+        submit([mockContactId], mockPrivatePractitionerUser),
+      ).rejects.toThrow('Cannot self associate with a sealed case');
+      expect(associatePrivatePractitionerToCase).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(['EA', 'LEA', 'SOC'])(
+    'should associate a private practitioner who filed a(n) %s for the filers',
+    async eventCode => {
+      mockCaseWithEntry({ eventCode });
+
+      await submit([mockContactId], mockPrivatePractitionerUser);
+
+      expect(associatePrivatePractitionerToCase).toHaveBeenCalledWith({
+        authorizedUser: mockPrivatePractitionerUser,
+        docketNumber: MOCK_CASE.docketNumber,
+        representing: [mockContactId],
+        user: { userId: mockPrivatePractitionerUser.userId },
+      });
+    },
+  );
+
+  it.each([
+    ['was filed by another user', { userId: otherContactId }],
+    ['has been stricken', { isStricken: true }],
+    ['does not allow immediate association', { eventCode: 'NOI' }],
+    ['was filed for a different petitioner', { filers: [otherContactId] }],
+    ['has no filers', { filers: undefined }],
+  ])(
+    'should not associate a private practitioner when the entry %s',
+    async (_description, overrides) => {
+      mockCaseWithEntry(overrides);
+
+      await expect(
+        submit([mockContactId], mockPrivatePractitionerUser),
+      ).rejects.toThrow(filersNotListedError);
+      expect(associatePrivatePractitionerToCase).not.toHaveBeenCalled();
+    },
+  );
+
+  it('should not associate a private practitioner when the entry covers only some of the filers', async () => {
+    await expect(
+      submit([mockContactId, otherContactId], mockPrivatePractitionerUser),
+    ).rejects.toThrow(filersNotListedError);
+    expect(associatePrivatePractitionerToCase).not.toHaveBeenCalled();
+  });
+
+  it.each([[[]], [undefined]])(
+    'should not associate a private practitioner when filers is %p',
+    async filers => {
+      await expect(submit(filers, mockPrivatePractitionerUser)).rejects.toThrow(
+        noFilersError,
+      );
+      expect(associatePrivatePractitionerToCase).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([
+    ['private', mockPrivatePractitionerUser, 'privatePractitioners'],
+    ['IRS', mockIrsPractitionerUser, 'irsPractitioners'],
+  ])(
+    'should throw an error when the %s practitioner is already on the case, even if it is sealed',
+    async (_description, user, practitionersKey) => {
+      getCaseByDocketNumber.mockResolvedValue({
+        ...MOCK_CASE,
+        docketEntries: [],
+        isSealed: true,
+        [practitionersKey]: [{ userId: user.userId }],
+      });
+
+      await expect(submit([], user)).rejects.toThrow(
+        'Practitioner is already associated with case',
+      );
+      expect(associatePrivatePractitionerToCase).not.toHaveBeenCalled();
+      expect(associateIrsPractitionerToCase).not.toHaveBeenCalled();
+    },
+  );
+
+  describe('IRS practitioner', () => {
+    const irsNotFiledError =
+      'IRS practitioner must file an entry of appearance to be associated with the case';
+    const existingRespondent = { userId: otherContactId };
+
+    const mockIrsCase = ({
+      entry = {},
+      irsPractitioners = [existingRespondent],
+    }: { entry?: object; irsPractitioners?: object[] } = {}) =>
+      getCaseByDocketNumber.mockResolvedValue({
+        ...MOCK_CASE,
+        docketEntries: [
+          {
+            ...entryOfAppearance,
+            filers: [],
+            userId: mockIrsPractitionerUser.userId,
+            ...entry,
+          },
+        ],
+        irsPractitioners,
+      });
+
+    const mockIrsUser = (practiceType: string) =>
+      getUserById.mockResolvedValue({
+        practiceType,
+        role: ROLES.irsPractitioner,
+        userId: mockIrsPractitionerUser.userId,
+      } as any);
+
+    beforeEach(() => {
+      mockIrsUser(PRACTICE_TYPE.IRS);
+    });
+
+    it.each(['EA', 'LEA', 'SOC'])(
+      'should associate them when they filed a(n) %s, without requiring filers',
+      async eventCode => {
+        mockIrsCase({ entry: { eventCode } });
+
+        await submit(undefined, mockIrsPractitionerUser);
+
+        expect(associateIrsPractitionerToCase).toHaveBeenCalledWith({
+          authorizedUser: mockIrsPractitionerUser,
           docketNumber: MOCK_CASE.docketNumber,
-          filers: [],
-        },
-        mockAdcUser,
-      ),
-    ).rejects.toThrow('Unauthorized');
-  });
-
-  it('should not add mapping if already there', async () => {
-    mockGetUserById = {
-      barNumber: 'BN1234',
-      contact: {
-        address1: '234 Main St',
-        address2: 'Apartment 4',
-        address3: 'Under the stairs',
-        city: 'Chicago',
-        countryType: COUNTRY_TYPES.DOMESTIC,
-        phone: '+1 (555) 555-5555',
-        postalCode: '61234',
-        state: 'IL',
+          user: expect.objectContaining({
+            userId: mockIrsPractitionerUser.userId,
+          }),
+        });
+        expect(associatePrivatePractitionerToCase).not.toHaveBeenCalled();
       },
-      name: mockPrivatePractitionerUser.name,
-      role: ROLES.privatePractitioner,
-      userId: mockPrivatePractitionerUser.userId,
-    };
-    applicationContext
-      .getPersistenceGateway()
-      .verifyCaseForUser.mockReturnValue(true);
-
-    await submitCaseAssociationRequestInteractor(
-      applicationContext,
-      {
-        docketNumber: MOCK_CASE.docketNumber,
-        filers: [],
-      },
-      mockPrivatePractitionerUser,
     );
 
-    expect(
-      applicationContext.getUseCaseHelpers().updateCaseAndAssociations,
-    ).not.toHaveBeenCalled();
-  });
+    it('should associate them when they filed an Answer and the case has no respondent', async () => {
+      mockIrsCase({ entry: { eventCode: 'A' }, irsPractitioners: [] });
 
-  it('should add mapping for a practitioner', async () => {
-    mockGetUserById = {
-      barNumber: 'BN1234',
-      contact: {
-        address1: '234 Main St',
-        address2: 'Apartment 4',
-        address3: 'Under the stairs',
-        city: 'Chicago',
-        countryType: COUNTRY_TYPES.DOMESTIC,
-        phone: '+1 (555) 555-5555',
-        postalCode: '61234',
-        state: 'IL',
-      },
-      name: mockPrivatePractitionerUser.name,
-      role: ROLES.privatePractitioner,
-      userId: mockPrivatePractitionerUser.userId,
-    };
+      await submit(undefined, mockIrsPractitionerUser);
 
-    await submitCaseAssociationRequestInteractor(
-      applicationContext,
-      {
-        docketNumber: MOCK_CASE.docketNumber,
-        filers: [mockContactId],
+      expect(associateIrsPractitionerToCase).toHaveBeenCalled();
+    });
+
+    it.each([
+      ['another user filed the entry', { userId: otherContactId }],
+      ['the entry has been stricken', { isStricken: true }],
+      ['the entry does not allow immediate association', { eventCode: 'NOI' }],
+      ['they filed an Answer but a respondent exists', { eventCode: 'A' }],
+    ])('should not associate them when %s', async (_description, entry) => {
+      mockIrsCase({ entry });
+
+      await expect(submit(undefined, mockIrsPractitionerUser)).rejects.toThrow(
+        irsNotFiledError,
+      );
+      expect(associateIrsPractitionerToCase).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['has been stricken', { eventCode: 'A', isStricken: true }],
+      ['was filed by another user', { eventCode: 'A', userId: otherContactId }],
+      ['is not a valid first IRS document', { eventCode: 'NOI' }],
+    ])(
+      'should not associate them as first respondent when the filing %s',
+      async (_description, entry) => {
+        mockIrsCase({ entry, irsPractitioners: [] });
+
+        await expect(
+          submit(undefined, mockIrsPractitionerUser),
+        ).rejects.toThrow(irsNotFiledError);
+        expect(associateIrsPractitionerToCase).not.toHaveBeenCalled();
       },
-      mockPrivatePractitionerUser,
     );
 
-    expect(
-      applicationContext.getUseCaseHelpers().associatePrivatePractitionerToCase,
-    ).toHaveBeenCalled();
-  });
+    it('should not associate a DOJ practitioner based on a first IRS document', async () => {
+      mockIrsUser(PRACTICE_TYPE.DOJ);
+      mockIrsCase({ entry: { eventCode: 'A' }, irsPractitioners: [] });
 
-  it('should add mapping for an irsPractitioner', async () => {
-    mockGetUserById = {
-      barNumber: 'BN1234',
-      contact: {
-        address1: '234 Main St',
-        address2: 'Apartment 4',
-        address3: 'Under the stairs',
-        city: 'Chicago',
-        countryType: COUNTRY_TYPES.DOMESTIC,
-        phone: '+1 (555) 555-5555',
-        postalCode: '61234',
-        state: 'IL',
-      },
-      name: mockIrsPractitionerUser.name,
-      role: ROLES.irsPractitioner,
-      userId: mockIrsPractitionerUser,
-    };
-
-    await submitCaseAssociationRequestInteractor(
-      applicationContext,
-      {
-        docketNumber: MOCK_CASE.docketNumber,
-        filers: ['c54ba5a9-b37b-479d-9201-067ec6e335bb'],
-      },
-      mockIrsPractitionerUser,
-    );
-
-    expect(
-      applicationContext.getUseCaseHelpers().associateIrsPractitionerToCase,
-    ).toHaveBeenCalled();
+      await expect(submit(undefined, mockIrsPractitionerUser)).rejects.toThrow(
+        irsNotFiledError,
+      );
+      expect(associateIrsPractitionerToCase).not.toHaveBeenCalled();
+    });
   });
 });

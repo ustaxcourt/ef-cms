@@ -251,7 +251,8 @@ resource "aws_iam_policy" "ci_cd_policy" {
         "secretsmanager:ListSecretVersionIds"
       ],
       "Resource": [
-        "arn:aws:secretsmanager:*:*:secret:*_deploy*"
+        "arn:aws:secretsmanager:*:*:secret:*_deploy*",
+        "arn:aws:secretsmanager:us-east-1:${data.aws_caller_identity.current.account_id}:secret:efcms-deployer-*"
       ]
     },
     {

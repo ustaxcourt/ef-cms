@@ -88,13 +88,15 @@ describe('switch-colors-cron', () => {
     const send = jest.fn(
       (command: GetSecretValueCommand): Promise<{ SecretString?: string }> => {
         expect(command.input.SecretId).toBe('github-actions-dispatch');
-        return Promise.resolve({ SecretString: '{"token":"dispatch-token"}' });
+        return Promise.resolve({
+          SecretString: '{"clientId":"client-id","privateKey":"private-key"}',
+        });
       },
     );
 
     await expect(
       getDispatchSecretValue({ send }, 'github-actions-dispatch'),
-    ).resolves.toBe('{"token":"dispatch-token"}');
+    ).resolves.toBe('{"clientId":"client-id","privateKey":"private-key"}');
 
     await expect(
       getDispatchSecretValue(
@@ -113,10 +115,14 @@ describe('switch-colors-cron', () => {
     const getCandidateValue = jest.fn().mockResolvedValue(candidateValue);
     const getSecretValue = jest
       .fn()
-      .mockResolvedValue('{"token":"dispatch-token"}');
+      .mockResolvedValue('{"clientId":"client-id","privateKey":"private-key"}');
+    const createInstallationToken = jest
+      .fn()
+      .mockResolvedValue('installation-token');
 
     await runSwitchColorDispatcher({
       candidateParameterName: '/DAWSON/prod/candidate',
+      createInstallationToken,
       fetchFunction,
       getCandidateValue,
       getSecretValue,
@@ -130,12 +136,17 @@ describe('switch-colors-cron', () => {
 
     expect(getCandidateValue).toHaveBeenCalledWith('/DAWSON/prod/candidate');
     expect(getSecretValue).toHaveBeenCalledWith('github-actions-dispatch');
+    expect(createInstallationToken).toHaveBeenCalledWith({
+      clientId: 'client-id',
+      privateKey: 'private-key',
+      repository: 'ustaxcourt/ef-cms',
+    });
     expect(fetchFunction).toHaveBeenCalled();
   });
 
   it('creates AWS clients and dispatches through the configured Lambda handler', async () => {
     process.env.CANDIDATE_PARAMETER_NAME = '/DAWSON/prod/candidate';
-    process.env.GITHUB_ACTIONS_DISPATCH_SECRET_ID = 'github-actions-dispatch';
+    process.env.GHA_DEPLOYMENT_DISPATCH_SECRET_ID = 'github-actions-dispatch';
     process.env.GITHUB_REPOSITORY = 'ustaxcourt/ef-cms';
     process.env.SWITCH_WORKFLOW_FILE = 'switch-colors-and-cleanup.yml';
     process.env.AWS_REGION = 'us-west-2';
@@ -143,12 +154,15 @@ describe('switch-colors-cron', () => {
     const ssmSend = jest
       .fn()
       .mockResolvedValue({ Parameter: { Value: candidateValue } });
-    const secretsSend = jest
-      .fn()
-      .mockResolvedValue({ SecretString: '{"token":"dispatch-token"}' });
+    const secretsSend = jest.fn().mockResolvedValue({
+      SecretString: '{"clientId":"client-id","privateKey":"private-key"}',
+    });
     const fetchFunction = jest
       .fn()
       .mockResolvedValue(new Response(null, { status: 204 }));
+    const createInstallationToken = jest
+      .fn()
+      .mockResolvedValue('installation-token');
     const makeSsmClient = jest.fn().mockReturnValue({ send: ssmSend });
     const makeSecretsManagerClient = jest
       .fn()
@@ -157,6 +171,7 @@ describe('switch-colors-cron', () => {
     await expect(
       createSwitchColorHandler({
         createSecretsManagerClient: makeSecretsManagerClient,
+        createInstallationToken,
         createSsmClient: makeSsmClient,
         fetchFunction,
         now: DateTime.fromISO('2026-03-08T05:00:00Z', { zone: 'utc' }),
@@ -167,6 +182,11 @@ describe('switch-colors-cron', () => {
     expect(makeSecretsManagerClient).toHaveBeenCalledWith('us-west-2');
     expect(ssmSend).toHaveBeenCalledTimes(1);
     expect(secretsSend).toHaveBeenCalledWith(expect.any(GetSecretValueCommand));
+    expect(createInstallationToken).toHaveBeenCalledWith({
+      clientId: 'client-id',
+      privateKey: 'private-key',
+      repository: 'ustaxcourt/ef-cms',
+    });
     expect(fetchFunction).toHaveBeenCalled();
 
     expect(createSsmClient('us-east-1')).toBeDefined();
@@ -216,18 +236,18 @@ describe('switch-colors-cron', () => {
 
   it('requires all dispatch configuration before starting clients', async () => {
     delete process.env.CANDIDATE_PARAMETER_NAME;
-    delete process.env.GITHUB_ACTIONS_DISPATCH_SECRET_ID;
+    delete process.env.GHA_DEPLOYMENT_DISPATCH_SECRET_ID;
     delete process.env.GITHUB_REPOSITORY;
     delete process.env.SWITCH_WORKFLOW_FILE;
 
     await expect(handler()).rejects.toThrow(
-      'CANDIDATE_PARAMETER_NAME, GITHUB_ACTIONS_DISPATCH_SECRET_ID, GITHUB_REPOSITORY, and SWITCH_WORKFLOW_FILE are required',
+      'CANDIDATE_PARAMETER_NAME, GHA_DEPLOYMENT_DISPATCH_SECRET_ID, GITHUB_REPOSITORY, and SWITCH_WORKFLOW_FILE are required',
     );
   });
 
   it('handles a missing SSM parameter as an empty scheduled evaluation', async () => {
     process.env.CANDIDATE_PARAMETER_NAME = '/DAWSON/prod/candidate';
-    process.env.GITHUB_ACTIONS_DISPATCH_SECRET_ID = 'github-actions-dispatch';
+    process.env.GHA_DEPLOYMENT_DISPATCH_SECRET_ID = 'github-actions-dispatch';
     process.env.GITHUB_REPOSITORY = 'ustaxcourt/ef-cms';
     process.env.SWITCH_WORKFLOW_FILE = 'switch-colors-and-cleanup.yml';
     delete process.env.AWS_REGION;

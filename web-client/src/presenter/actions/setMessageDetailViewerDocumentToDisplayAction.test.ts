@@ -154,6 +154,51 @@ describe('setMessageDetailViewerDocumentToDisplayAction', () => {
     expect(result.state.iframeSrc).toBeUndefined();
   });
 
+  it.each([
+    ['the message has no attachments', null, []],
+    [
+      'the attachment to display is archived',
+      { documentId: '1234' },
+      [{ documentId: '1234' }],
+    ],
+  ])(
+    'clears the iframeSrc of the previously displayed document when %s',
+    async (_, messageViewerDocumentToDisplay, attachments) => {
+      const result = await runAction(
+        setMessageDetailViewerDocumentToDisplayAction,
+        {
+          modules: {
+            presenter,
+          },
+          props: {
+            messageViewerDocumentToDisplay,
+            mostRecentMessage: { attachments },
+          },
+          state: {
+            caseDetail: {
+              archivedCorrespondences: [],
+              archivedDocketEntries: [
+                { archived: true, docketEntryId: '1234' },
+              ],
+              correspondence: [],
+              docketEntries: [],
+              docketNumber: '123-45',
+            },
+            iframeSrc: 'www.example.com/previous-message-attachment.pdf',
+            messageViewerDocumentToDisplay: {
+              documentId: 'previous-message-attachment-id',
+            },
+          },
+        },
+      );
+
+      expect(result.state.iframeSrc).toBeUndefined();
+      expect(result.state.messageViewerDocumentToDisplay).toEqual(
+        messageViewerDocumentToDisplay,
+      );
+    },
+  );
+
   it('does not throw an error when mostRecentMessage does not contain attachments', async () => {
     const result = await runAction(
       setMessageDetailViewerDocumentToDisplayAction,

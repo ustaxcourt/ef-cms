@@ -4,10 +4,36 @@ import { Get } from 'cerebral';
 import { type ClientApplicationContext } from '@web-client/applicationContext';
 import { type RawCorrespondence } from '@shared/business/entities/Correspondence';
 
+type MessageModalDocument = RawDocketEntry & {
+  isAlreadyAttached: boolean;
+  title: string;
+};
+
+type MessageModalCorrespondence = RawCorrespondence & {
+  isAlreadyAttached: boolean;
+};
+
+type MessageModalHelperResults = {
+  chambersDisplay: (key: string) => string | undefined;
+  chambersSections: string[];
+  correspondence: MessageModalCorrespondence[];
+  docketNumber: string;
+  documents: MessageModalDocument[];
+  draftDocuments: MessageModalDocument[];
+  hasCorrespondence: boolean;
+  hasDocuments: boolean;
+  hasDraftDocuments: boolean;
+  sectionDisplay: (key: string) => string | undefined;
+  sectionListWithoutSupervisorRole: string[];
+  showAddDocumentForm: boolean;
+  showAddMoreDocumentsButton: boolean;
+  showMessageAttachments: boolean;
+};
+
 export const messageModalHelper = (
   get: Get,
   applicationContext: ClientApplicationContext,
-): any => {
+): MessageModalHelperResults => {
   const {
     CASE_MESSAGE_DOCUMENT_ATTACHMENT_LIMIT,
     CASE_SERVICES_SUPERVISOR_SECTION,
@@ -20,8 +46,8 @@ export const messageModalHelper = (
 
   const caseDetail = get(state.caseDetail);
   const screenMetadata = get(state.screenMetadata);
-  const attachments = get(state.modal.form.attachments);
-  const draftAttachments = get(state.modal.form.draftAttachments);
+  const attachments = get(state.modal.form.attachments) || [];
+  const draftAttachments = get(state.modal.form.draftAttachments) || [];
   const user = get(state.user);
   const currentAttachments = [...attachments, ...draftAttachments];
   const judgesChambers = get(state.judgesChambers) || [];
@@ -39,10 +65,7 @@ export const messageModalHelper = (
       caseDetail,
     });
 
-  const documents: (RawDocketEntry & {
-    isAlreadyAttached: boolean;
-    title: string;
-  })[] = [];
+  const documents: MessageModalDocument[] = [];
   for (const entry of formattedDocketEntries) {
     if (entry.isFileAttached && entry.isOnDocketRecord) {
       documents.push({
@@ -57,10 +80,7 @@ export const messageModalHelper = (
     }
   }
 
-  const draftDocs: (RawDocketEntry & {
-    isAlreadyAttached: boolean;
-    title: string;
-  })[] = [];
+  const draftDocs: MessageModalDocument[] = [];
   for (const entry of draftDocuments) {
     draftDocs.push({
       ...entry,
@@ -73,7 +93,7 @@ export const messageModalHelper = (
     });
   }
 
-  const corrs: (RawCorrespondence & { isAlreadyAttached: boolean })[] = [];
+  const corrs: MessageModalCorrespondence[] = [];
   for (const corr of correspondence) {
     corrs.push({
       ...corr,

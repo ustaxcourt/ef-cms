@@ -4,6 +4,7 @@ import {
   type ScriptConfig,
   parseArgsAndEnvVars,
 } from '../helpers/parseArgsAndEnvVars';
+import { LOCAL_ENVIRONMENT_CODE } from '../github-actions/deployment-environment.helpers';
 import { getRecentUserActivity } from './recent-user-activity.helpers';
 
 const scriptConfig: ScriptConfig = {
@@ -33,7 +34,7 @@ const scriptConfig: ScriptConfig = {
       type: 'boolean',
     },
   },
-  preventExecutionAgainst: ['local'],
+  preventExecutionAgainst: [LOCAL_ENVIRONMENT_CODE],
   requireActiveAwsSession: true,
 };
 

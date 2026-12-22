@@ -87,7 +87,7 @@ describe('gotoMessageDetailSequence', () => {
     cerebralTest.setState('user', docketClerk1User);
   });
 
-  it('should change the page to MyAccount and close the opened menu', async () => {
+  it('should set the message thread and the attachment to display', async () => {
     await cerebralTest.runSequence('gotoMessageDetailSequence', {
       docketNumber: mockDocketNumber,
       documentId: mockDocumentId,
@@ -102,5 +102,45 @@ describe('gotoMessageDetailSequence', () => {
       },
       parentMessageId: mockParentMessageId,
     });
+  });
+
+  it.each(['ForwardMessageModal', 'ReplyToMessageModal'])(
+    'should not show the %s left open on a previously viewed message (e.g. after browser back navigation)',
+    async previousModal => {
+      cerebralTest.setState('modal', {
+        form: { parentMessageId: 'previous-message-id', subject: 'Previous' },
+        showModal: previousModal,
+      });
+
+      await cerebralTest.runSequence('gotoMessageDetailSequence', {
+        docketNumber: mockDocketNumber,
+        parentMessageId: mockParentMessageId,
+      });
+
+      expect(cerebralTest.getState('modal.showModal')).toBeUndefined();
+      expect(cerebralTest.getState('currentPage')).toEqual('MessageDetail');
+    },
+  );
+
+  it('should not show the attachment of a previously viewed message when the next message has no attachments', async () => {
+    await cerebralTest.runSequence('gotoMessageDetailSequence', {
+      docketNumber: mockDocketNumber,
+      parentMessageId: mockParentMessageId,
+    });
+    expect(cerebralTest.getState('iframeSrc')).toEqual(mockPdfUrl);
+
+    applicationContext
+      .getUseCases()
+      .getMessageThreadInteractor.mockReturnValueOnce([
+        { ...mockMessage, attachments: [] },
+      ]);
+
+    await cerebralTest.runSequence('gotoMessageDetailSequence', {
+      docketNumber: mockDocketNumber,
+      parentMessageId: 'a-message-with-no-attachments',
+    });
+
+    expect(cerebralTest.getState('messageViewerDocumentToDisplay')).toBeNull();
+    expect(cerebralTest.getState('iframeSrc')).toBeUndefined();
   });
 });

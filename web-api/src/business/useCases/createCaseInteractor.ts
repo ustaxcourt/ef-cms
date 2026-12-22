@@ -16,7 +16,12 @@ import {
   isAuthorized,
 } from '@shared/authorization/authorizationClientService';
 import { ServerApplicationContext } from '@web-api/applicationContext';
-import { NotFoundError, UnauthorizedError } from '@web-api/errors/errors';
+import {
+  InvalidRequest,
+  NotFoundError,
+  UnauthorizedError,
+} from '@web-api/errors/errors';
+import { verifyUploadedDocumentIdsAreUnused } from '@web-api/business/useCaseHelper/caseAssociation/verifyUploadedDocumentIdsAreUnused';
 import {
   AuthUser,
   UnknownAuthUser,
@@ -307,6 +312,21 @@ export const createCaseInteractor = async (
       `User not found with user id ${authorizedUser.userId}`,
     );
   }
+
+  // Without these, DocketEntry would invent ids pointing at no stored file,
+  // leaving the case's documents stuck in processing forever.
+  if (!petitionFileId || !stinFileId) {
+    throw new InvalidRequest('petitionFileId and stinFileId are required');
+  }
+
+  await verifyUploadedDocumentIdsAreUnused({
+    documentIds: [
+      petitionFileId,
+      stinFileId,
+      corporateDisclosureFileId,
+      ...(attachmentToPetitionFileIds ?? []),
+    ],
+  });
 
   const petitionEntity = new ElectronicPetition(petitionMetadata).validate();
 

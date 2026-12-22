@@ -4,6 +4,7 @@ import {
   type ScriptConfig,
   parseArgsAndEnvVars,
 } from '../helpers/parseArgsAndEnvVars';
+import { PRODUCTION_ENVIRONMENT_CODE } from '../github-actions/deployment-environment.helpers';
 import { prodReleasePrDescription } from './prod-release-pr-description.helpers';
 
 const scriptConfig: ScriptConfig = {
@@ -16,9 +17,9 @@ const scriptConfig: ScriptConfig = {
 };
 
 const { env } = parseArgsAndEnvVars(scriptConfig) as { env: string };
-if (env !== 'prod') {
+if (env !== PRODUCTION_ENVIRONMENT_CODE) {
   console.error(
-    'Error: must be run from a session that is pointed to the prod environment',
+    `Error: must be run from a session that is pointed to the ${PRODUCTION_ENVIRONMENT_CODE} environment`,
   );
   process.exit(1);
 }

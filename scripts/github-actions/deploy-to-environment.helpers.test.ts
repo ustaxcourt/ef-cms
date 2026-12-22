@@ -1,94 +1,169 @@
-import { getDeploymentDispatchArguments } from './deploy-to-environment.helpers';
+import { execFileSync } from 'node:child_process';
 
-describe('getDeploymentDispatchArguments', () => {
-  it('builds a GitHub CLI command for the active lower environment', () => {
-    expect(
-      getDeploymentDispatchArguments({
-        activeEnvironment: 'dev',
-        environment: 'dev',
-        githubEnvironment: 'develop',
-        repository: 'ustaxcourt/ef-cms',
-      }),
-    ).toEqual([
-      'workflow',
-      'run',
-      'build-and-deploy.yml',
-      '--repo',
-      'ustaxcourt/ef-cms',
-      '--ref',
-      'develop',
-    ]);
+jest.mock('node:child_process', () => ({
+  execFileSync: jest.fn(),
+}));
+
+import {
+  dispatchDeploymentToEnvironment,
+  getGitHubRepositoryFromRemoteUrl,
+} from './deploy-to-environment.helpers';
+import {
+  type DawsonDeploymentEnvironment,
+  LOWER_DEPLOYMENT_BRANCHES,
+  PRODUCTION_ENVIRONMENT_BRANCH,
+  PRODUCTION_ENVIRONMENT_CODE,
+  SUPPORTED_DAWSON_DEPLOYMENT_ENVIRONMENTS,
+} from './deployment-environment.helpers';
+
+const execFileSyncMock = jest.mocked(execFileSync);
+const LOWER_ENVIRONMENTS = SUPPORTED_DAWSON_DEPLOYMENT_ENVIRONMENTS.filter(
+  ({ isProduction }) => !isProduction,
+);
+
+describe('getGitHubRepositoryFromRemoteUrl', () => {
+  it.each([
+    ['git@github.com:ustaxcourt/ef-cms.git', 'ustaxcourt/ef-cms'],
+    ['https://github.com/ustaxcourt/ef-cms.git', 'ustaxcourt/ef-cms'],
+    ['ssh://git@github.com/ustaxcourt/ef-cms.git', 'ustaxcourt/ef-cms'],
+  ])('extracts the repository from %s', (remoteUrl, repository) => {
+    expect(getGitHubRepositoryFromRemoteUrl(remoteUrl)).toBe(repository);
   });
 
-  it('maps environment shorthands to the proper GitHub branch', () => {
-    expect(
-      getDeploymentDispatchArguments({
-        activeEnvironment: 'exp4',
-        environment: 'exp4',
-        githubEnvironment: 'experimental4',
-        repository: 'ustaxcourt/ef-cms',
-      }),
-    ).toContain('experimental4');
+  it('rejects remotes that are not GitHub URLs', () => {
+    for (const remoteUrl of [
+      'not-a-url',
+      'https://gitlab.com/ustaxcourt/ef-cms.git',
+      'ftp://github.com/ustaxcourt/ef-cms.git',
+    ]) {
+      expect(() => getGitHubRepositoryFromRemoteUrl(remoteUrl)).toThrow(
+        `Unsupported GitHub origin remote URL: ${remoteUrl}`,
+      );
+    }
   });
 
-  it('rejects a target other than the active environment', () => {
-    expect(() =>
-      getDeploymentDispatchArguments({
-        activeEnvironment: 'exp1',
-        environment: 'dev',
-        githubEnvironment: 'develop',
-        repository: 'ustaxcourt/ef-cms',
-      }),
-    ).toThrow(
-      'Requested environment "dev" does not match active environment "exp1".',
+  it('rejects GitHub URLs that do not identify exactly one owner and repository', () => {
+    for (const remoteUrl of [
+      'https://github.com/owner',
+      'https://github.com/owner/',
+      'https://github.com/owner/repo/subdirectory',
+    ]) {
+      expect(() => getGitHubRepositoryFromRemoteUrl(remoteUrl)).toThrow(
+        `Invalid GitHub repository path in origin remote: ${remoteUrl}`,
+      );
+    }
+  });
+});
+
+describe('dispatchDeploymentToEnvironment', () => {
+  beforeEach(() => {
+    execFileSyncMock.mockReset();
+  });
+
+  it.each(LOWER_ENVIRONMENTS)(
+    'dispatches environment shorthand $code and branch $branch',
+    (environment: DawsonDeploymentEnvironment): void => {
+      const getOriginRemoteUrl = jest
+        .fn()
+        .mockReturnValue('https://github.com/ustaxcourt/ef-cms.git');
+      const runGitHubCli = jest.fn();
+
+      dispatchDeploymentToEnvironment({
+        environment: environment.code,
+        getOriginRemoteUrl,
+        runGitHubCli,
+      });
+
+      dispatchDeploymentToEnvironment({
+        environment: environment.branch,
+        getOriginRemoteUrl,
+        runGitHubCli,
+      });
+
+      expect(getOriginRemoteUrl).toHaveBeenCalledTimes(2);
+      expect(runGitHubCli).toHaveBeenNthCalledWith(1, [
+        'workflow',
+        'run',
+        'build-and-deploy.yml',
+        '--repo',
+        'ustaxcourt/ef-cms',
+        '--ref',
+        environment.branch,
+      ]);
+      expect(runGitHubCli).toHaveBeenNthCalledWith(2, [
+        'workflow',
+        'run',
+        'build-and-deploy.yml',
+        '--repo',
+        'ustaxcourt/ef-cms',
+        '--ref',
+        environment.branch,
+      ]);
+    },
+  );
+
+  it('uses git remote get-url origin and the GitHub CLI by default', () => {
+    execFileSyncMock
+      .mockReturnValueOnce('git@github.com:ustaxcourt/ef-cms.git')
+      .mockReturnValueOnce('');
+
+    const lowerEnvironment = LOWER_DEPLOYMENT_BRANCHES[0];
+    if (!lowerEnvironment) {
+      throw new Error('No lower deployment environment is configured');
+    }
+
+    dispatchDeploymentToEnvironment({
+      environment: lowerEnvironment,
+    });
+
+    expect(execFileSyncMock).toHaveBeenNthCalledWith(
+      1,
+      'git',
+      ['remote', 'get-url', 'origin'],
+      { encoding: 'utf8' },
+    );
+    expect(execFileSyncMock).toHaveBeenNthCalledWith(
+      2,
+      'gh',
+      [
+        'workflow',
+        'run',
+        'build-and-deploy.yml',
+        '--repo',
+        'ustaxcourt/ef-cms',
+        '--ref',
+        lowerEnvironment,
+      ],
+      { stdio: 'inherit' },
     );
   });
 
-  it('rejects an unsupported DAWSON environment shorthand', () => {
-    expect(() =>
-      getDeploymentDispatchArguments({
-        activeEnvironment: 'unknown',
-        environment: 'unknown',
-        githubEnvironment: 'unknown',
-        repository: 'ustaxcourt/ef-cms',
-      }),
-    ).toThrow('Unsupported DAWSON deployment environment code: unknown');
-  });
+  it('rejects production before reading the git remote', () => {
+    const getOriginRemoteUrl = jest.fn();
 
-  it('rejects a mismatched GitHub environment', () => {
     expect(() =>
-      getDeploymentDispatchArguments({
-        activeEnvironment: 'dev',
-        environment: 'dev',
-        githubEnvironment: 'staging',
-        repository: 'ustaxcourt/ef-cms',
+      dispatchDeploymentToEnvironment({
+        environment: PRODUCTION_ENVIRONMENT_CODE,
+        getOriginRemoteUrl,
+        runGitHubCli: jest.fn(),
       }),
     ).toThrow(
-      'GITHUB_ENVIRONMENT "staging" does not match "develop" for ENV "dev".',
+      `Production builds cannot be dispatched manually; merge or push to ${PRODUCTION_ENVIRONMENT_BRANCH} instead.`,
     );
+    expect(getOriginRemoteUrl).not.toHaveBeenCalled();
   });
 
-  it('does not allow manually dispatching production builds', () => {
-    expect(() =>
-      getDeploymentDispatchArguments({
-        activeEnvironment: 'prod',
-        environment: 'prod',
-        githubEnvironment: 'prod',
-        repository: 'ustaxcourt/ef-cms',
-      }),
-    ).toThrow(
-      'Production builds cannot be dispatched manually; merge or push to prod instead.',
-    );
-  });
+  it('propagates GitHub CLI failures', () => {
+    const error = new Error('gh failed');
 
-  it('requires a repository name', () => {
     expect(() =>
-      getDeploymentDispatchArguments({
-        activeEnvironment: 'dev',
-        environment: 'dev',
-        githubEnvironment: 'develop',
-        repository: '  ',
+      dispatchDeploymentToEnvironment({
+        environment: LOWER_DEPLOYMENT_BRANCHES[0],
+        getOriginRemoteUrl: () => 'git@github.com:ustaxcourt/ef-cms.git',
+        runGitHubCli: () => {
+          throw error;
+        },
       }),
-    ).toThrow('GITHUB_REPOSITORY is required to dispatch a deployment.');
+    ).toThrow(error);
   });
 });

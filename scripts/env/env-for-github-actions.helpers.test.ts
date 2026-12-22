@@ -111,6 +111,10 @@ describe('env-for-github-actions.helpers', () => {
           'prepare-deployment-environment.sh',
         ),
       );
+      copyFileSync(
+        path.join(__dirname, 'deployment-environments.json'),
+        path.join(workDir, 'scripts', 'env', 'deployment-environments.json'),
+      );
 
       createExecutable(
         path.join(workDir, 'scripts', 'load-environment-from-secrets.sh'),
@@ -202,6 +206,8 @@ if (args.includes('get-caller-identity')) {
           '\n',
         ),
       );
+      expect(githubEnvironment).toContain('PRODUCTION_ENVIRONMENT_CODE=prod');
+      expect(githubEnvironment).toContain('TEST_ENVIRONMENT_CODE=test');
       expect(githubEnvironment).not.toContain('AWS_ACCESS_KEY_ID=');
       expect(githubEnvironment).not.toContain('static-access-key');
       expect(write).toHaveBeenCalledWith('::add-mask::oidc-access-key\n');
