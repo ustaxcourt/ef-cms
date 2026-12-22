@@ -403,7 +403,7 @@ Used in: `.github/workflows/security-sast.yml`
 1. Check the latest release at [https://pypi.org/project/checkov/](https://pypi.org/project/checkov/)
 1. Search the project for `checkov==` and update the version. For example:
    ```bash
-   pip install checkov==3.3.29
+   pip install checkov==3.4.15
    ```
 1. After bumping, verify the Checkov CI job still passes — Checkov minor versions occasionally change CLI flag behavior.
 
