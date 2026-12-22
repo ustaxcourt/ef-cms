@@ -19,6 +19,7 @@ export function toKyselyNewCaseDeadline(
     docketNumber: deadline.docketNumber,
     sortableDocketNumber: deadline.sortableDocketNumber,
     consolidatedCaseDeadlineId: deadline.consolidatedCaseDeadlineId,
+    trialSessionId: deadline.trialSessionId,
   };
 }
 

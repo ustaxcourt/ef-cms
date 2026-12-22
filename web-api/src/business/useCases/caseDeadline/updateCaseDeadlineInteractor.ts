@@ -19,7 +19,11 @@ export const updateCaseDeadlineInteractor = async (
     throw new UnauthorizedError('Unauthorized for updating case deadline');
   }
 
-  const caseDeadlineToUpdate = new CaseDeadline(caseDeadline)
+  // Only a Reporting calendar links a deadline to its trial session, never a user
+  const caseDeadlineToUpdate = new CaseDeadline({
+    ...caseDeadline,
+    trialSessionId: undefined,
+  })
     .validate()
     .toRawObject();
 

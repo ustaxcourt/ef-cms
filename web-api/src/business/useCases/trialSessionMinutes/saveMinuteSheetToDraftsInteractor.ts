@@ -1,12 +1,13 @@
 import { Case } from '@shared/business/entities/cases/Case';
 import { DOCUMENT_RELATIONSHIPS } from '@shared/business/entities/EntityConstants';
 import { DocketEntry } from '@shared/business/entities/DocketEntry';
-import { UnauthorizedError } from '@web-api/errors/errors';
+import { InvalidRequest, UnauthorizedError } from '@web-api/errors/errors';
 import {
   ROLE_PERMISSIONS,
   isAuthorized,
 } from '@shared/authorization/authorizationClientService';
 import { ServerApplicationContext } from '@web-api/applicationContext';
+import { TrialSession } from '@shared/business/entities/trialSessions/TrialSession';
 import { UnknownAuthUser } from '@shared/business/entities/authUser/AuthUser';
 import { getUniqueId } from '@shared/sharedAppContext';
 import { updateCaseAndAssociations } from '@web-api/business/useCaseHelper/caseAssociation/updateCaseAndAssociations';
@@ -33,6 +34,12 @@ export const saveMinuteSheetToDraftsInteractor = async (
 
   if (!aCase || !trialSession) {
     throw new Error('Case and trial session could not be retrieved');
+  }
+
+  if (new TrialSession(trialSession).isReporting()) {
+    throw new InvalidRequest(
+      'Minute sheets cannot be created for Reporting sessions.',
+    );
   }
 
   const documentStorageId = getUniqueId();

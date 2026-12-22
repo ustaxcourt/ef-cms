@@ -21,6 +21,7 @@ import { updateCaseAndAssociations as updateCaseAndAssociationsMock } from '@web
 import { CaseDeadline } from '@shared/business/entities/CaseDeadline';
 import { MOCK_CASE_DEADLINE } from '@shared/test/mockCaseDeadline';
 import { tryGetLocks as tryGetLocksMock } from '@web-api/persistence/postgres/utils/operation/tryGetLocks';
+import { upsertCaseDeadlines as upsertCaseDeadlinesMock } from '@web-api/persistence/postgres/caseDeadlines/upsertCaseDeadlines';
 
 describe('createCaseDeadlineInteractor', () => {
   const getCaseByDocketNumber = getCaseByDocketNumberMock as jest.Mock;
@@ -81,6 +82,25 @@ describe('createCaseDeadlineInteractor', () => {
       automaticBlockedDate: expect.anything(),
       automaticBlockedReason: AUTOMATIC_BLOCKED_REASONS.dueDate,
     });
+  });
+
+  it('does not save a trial session ID sent by the user, because only a Reporting calendar links a deadline to its trial session', async () => {
+    mockCase = MOCK_CASE_WITHOUT_PENDING;
+
+    await createCaseDeadlineInteractor(
+      applicationContext,
+      {
+        caseDeadline: {
+          ...mockCaseDeadline,
+          trialSessionId: '6805d1ab-18d0-43ec-bafb-654e83405416',
+        } as CaseDeadline,
+      },
+      mockPetitionsClerkUser,
+    );
+
+    const [savedDeadline] = jest.mocked(upsertCaseDeadlinesMock).mock
+      .calls[0][0];
+    expect(savedDeadline.trialSessionId).toBeUndefined();
   });
 
   it('creates a case deadline and marks the case as automatically blocked when there are already pending items on the case', async () => {

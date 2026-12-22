@@ -253,6 +253,13 @@ export function shouldGenerateNoticeOfChangeOfTrialJudge(
   currentTrialSession: RawTrialSession,
   updatedTrialSessionEntity: RawTrialSession,
 ): boolean {
+  if (
+    updatedTrialSessionEntity.proceedingType ===
+    TRIAL_SESSION_PROCEEDING_TYPES.reporting
+  ) {
+    return false;
+  }
+
   return (
     currentTrialSession.isCalendared &&
     !!currentTrialSession.judge &&
