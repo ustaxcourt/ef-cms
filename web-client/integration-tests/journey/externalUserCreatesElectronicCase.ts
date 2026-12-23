@@ -143,7 +143,7 @@ export const externalUserCreatesElectronicCase = (
     await cerebralTest.runSequence('updateIrsNoticeIndexPropertySequence', {
       key: '0',
       property: 'caseType',
-      value: overrides?.caseType || CASE_TYPES_MAP.whistleblower,
+      value: overrides?.caseType || CASE_TYPES_MAP.passport,
     });
     await cerebralTest.runSequence('filePetitionCompleteStep3Sequence');
 
