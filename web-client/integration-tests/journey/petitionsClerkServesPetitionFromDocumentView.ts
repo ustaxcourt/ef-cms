@@ -62,6 +62,12 @@ export const petitionsClerkServesPetitionFromDocumentView = cerebralTest => {
 
     expect(cerebralTest.getState('currentPage')).toEqual('CaseDetailInternal');
 
+    await cerebralTest.runSequence('gotoCaseDetailSequence', {
+      docketEntryId: petitionDocketEntryId,
+      docketNumber: cerebralTest.docketNumber,
+      docketRecordTab: 'documentView',
+    });
+
     await cerebralTest.runSequence(
       'loadDefaultDocketViewerDocumentToDisplaySequence',
     );
