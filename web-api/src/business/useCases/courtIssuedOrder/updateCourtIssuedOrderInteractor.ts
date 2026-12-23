@@ -10,6 +10,8 @@ import {
   isAuthorized,
 } from '@shared/authorization/authorizationClientService';
 import { ServerApplicationContext } from '@web-api/applicationContext';
+import { isDraftStatusReportOrder } from '@shared/business/utilities/isDraftStatusReportOrder';
+import { setOrderEventCodeAndFreeText } from '@web-api/business/useCaseHelper/docketEntry/setOrderEventCodeAndFreeText';
 import { UnknownAuthUser } from '@shared/business/entities/authUser/AuthUser';
 import { get } from 'lodash';
 import { getCaseByDocketNumber } from '@web-api/persistence/postgres/cases/getCaseByDocketNumber';
@@ -52,7 +54,11 @@ export const updateCourtIssuedOrder = async (
     .filter((orderType: any) => orderType.overrideFreeText)
     .map((d: any) => d.eventCode);
 
-  if (orderTypeEventCodes.includes(documentMetadata.eventCode)) {
+  const isStatusReportOrder = isDraftStatusReportOrder(currentDocument);
+
+  if (isStatusReportOrder) {
+    setOrderEventCodeAndFreeText(documentMetadata);
+  } else if (orderTypeEventCodes.includes(documentMetadata.eventCode)) {
     documentMetadata.freeText = documentMetadata.documentTitle;
     if (documentMetadata.draftOrderState) {
       documentMetadata.draftOrderState.freeText =
@@ -89,13 +95,15 @@ export const updateCourtIssuedOrder = async (
 
   const editableFields = {
     documentTitle: documentMetadata.documentTitle,
-    documentType:
-      get(documentMetadata, 'draftOrderState.documentType') ||
-      documentMetadata.documentType,
+    documentType: isStatusReportOrder
+      ? documentMetadata.documentType
+      : get(documentMetadata, 'draftOrderState.documentType') ||
+        documentMetadata.documentType,
     draftOrderState: documentMetadata.draftOrderState,
-    eventCode:
-      get(documentMetadata, 'draftOrderState.eventCode') ||
-      documentMetadata.eventCode,
+    eventCode: isStatusReportOrder
+      ? documentMetadata.eventCode
+      : get(documentMetadata, 'draftOrderState.eventCode') ||
+        documentMetadata.eventCode,
     freeText: documentMetadata.freeText,
   };
 
