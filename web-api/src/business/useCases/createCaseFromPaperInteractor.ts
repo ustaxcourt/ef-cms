@@ -1,6 +1,8 @@
 import { Case } from '@shared/business/entities/cases/Case';
 import {
+  CASE_TYPES_MAP,
   CreatedCaseType,
+  DOCKET_ENTRY_SEALED_TO_TYPES,
   INITIAL_DOCUMENT_TYPES,
 } from '@shared/business/entities/EntityConstants';
 import { DocketEntry } from '@shared/business/entities/DocketEntry';
@@ -123,6 +125,13 @@ const createCaseMetadata = async (
 
   caseToAdd.caseCaption = petitionEntity.caseCaption;
 
+  const isWhistleblowerCase =
+    caseToAdd.caseType === CASE_TYPES_MAP.whistleblower;
+
+  if (isWhistleblowerCase) {
+    caseToAdd.setAsSealed();
+  }
+
   const filers = [caseToAdd.getContactPrimary().contactId];
 
   if (
@@ -151,6 +160,12 @@ const createCaseMetadata = async (
   );
 
   petitionDocketEntryEntity.setFiledBy(user);
+
+  if (isWhistleblowerCase) {
+    petitionDocketEntryEntity.sealEntry({
+      sealedTo: DOCKET_ENTRY_SEALED_TO_TYPES.PUBLIC,
+    });
+  }
 
   const { workItem: newWorkItem } = addPetitionDocketEntryWithWorkItemToCase({
     caseToAdd,
@@ -183,6 +198,12 @@ const createCaseMetadata = async (
 
     applicationForWaiverOfFilingFeeDocketEntryEntity.setFiledBy(user);
 
+    if (isWhistleblowerCase) {
+      applicationForWaiverOfFilingFeeDocketEntryEntity.sealEntry({
+        sealedTo: DOCKET_ENTRY_SEALED_TO_TYPES.PUBLIC,
+      });
+    }
+
     caseToAdd.addDocketEntry(applicationForWaiverOfFilingFeeDocketEntryEntity);
   }
 
@@ -210,6 +231,12 @@ const createCaseMetadata = async (
     );
 
     requestForPlaceOfTrialDocketEntryEntity.setFiledBy(user);
+
+    if (isWhistleblowerCase) {
+      requestForPlaceOfTrialDocketEntryEntity.sealEntry({
+        sealedTo: DOCKET_ENTRY_SEALED_TO_TYPES.PUBLIC,
+      });
+    }
 
     caseToAdd.addDocketEntry(requestForPlaceOfTrialDocketEntryEntity);
   }
@@ -258,6 +285,12 @@ const createCaseMetadata = async (
 
     cdsDocketEntryEntity.setFiledBy(user);
 
+    if (isWhistleblowerCase) {
+      cdsDocketEntryEntity.sealEntry({
+        sealedTo: DOCKET_ENTRY_SEALED_TO_TYPES.PUBLIC,
+      });
+    }
+
     caseToAdd.addDocketEntry(cdsDocketEntryEntity);
   }
 
@@ -281,6 +314,12 @@ const createCaseMetadata = async (
     );
 
     atpDocketEntryEntity.setFiledBy(user);
+
+    if (isWhistleblowerCase) {
+      atpDocketEntryEntity.sealEntry({
+        sealedTo: DOCKET_ENTRY_SEALED_TO_TYPES.PUBLIC,
+      });
+    }
 
     caseToAdd.addDocketEntry(atpDocketEntryEntity);
   }

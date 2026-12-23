@@ -12,8 +12,8 @@ import { MOCK_CASE } from '@shared/test/mockCase';
 import { getCaseByDocketNumber as getCaseByDocketNumberMock } from '@web-api/persistence/postgres/cases/getCaseByDocketNumber';
 import { getDocketEntriesByDocketNumberAndDocketEntryId as getDocketEntriesByDocketNumberAndDocketEntryIdMock } from '@web-api/persistence/postgres/docketEntries/getDocketEntriesByDocketNumberAndDocketEntryId';
 import {
+  mockAdmissionsClerkUser,
   mockDocketClerkUser,
-  mockPetitionsClerkUser,
 } from '@shared/test/mockAuthUsers';
 import { upsertDocketEntries as upsertDocketEntriesMock } from '@web-api/persistence/postgres/docketEntries/upsertDocketEntries';
 import { sealDocketEntryInteractor } from './sealDocketEntryInteractor';
@@ -40,7 +40,7 @@ describe('sealDocketEntryInteractor', () => {
     ).rejects.toThrow('Docket entry sealed to is required');
   });
 
-  it('should only allow docket clerks to seal a docket entry', async () => {
+  it('should only allow docket and petitions clerks to seal a docket entry', async () => {
     await expect(
       sealDocketEntryInteractor(
         {
@@ -48,7 +48,7 @@ describe('sealDocketEntryInteractor', () => {
           docketEntrySealedTo: DOCKET_ENTRY_SEALED_TO_TYPES.PUBLIC,
           docketNumber: '101-20',
         },
-        mockPetitionsClerkUser,
+        mockAdmissionsClerkUser,
       ),
     ).rejects.toThrow('Unauthorized');
   });
