@@ -16,6 +16,7 @@ import {
 } from '@shared/test/mockUsers';
 import { runCompute } from '@web-client/presenter/test.cerebral';
 import { withAppContextDecorator } from '../../withAppContext';
+import { mockAdmissionsClerkUser } from '@shared/test/mockAuthUsers';
 
 describe('caseInformationHelper', () => {
   const caseInformationHelper = withAppContextDecorator(
@@ -438,7 +439,7 @@ describe('caseInformationHelper', () => {
     it('should be false when the user does not have SEAL_CASE permission', () => {
       const result = runCompute(caseInformationHelper, {
         state: {
-          ...getBaseState(mockPetitionsClerk), // does not have SEAL_CASE permission
+          ...getBaseState(mockAdmissionsClerkUser), // does not have SEAL_CASE permission
           caseDetail: {
             petitioners: [],
           },

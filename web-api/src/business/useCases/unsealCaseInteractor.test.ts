@@ -4,13 +4,11 @@ import { tryGetLocks as tryGetLocksMock } from '@web-api/persistence/postgres/ut
 import { MOCK_CASE } from '@shared/test/mockCase';
 import { NotFoundError, ServiceUnavailableError } from '@web-api/errors/errors';
 import { applicationContext } from '@shared/business/test/createTestApplicationContext';
-import {
-  mockDocketClerkUser,
-  mockPetitionsClerkUser,
-} from '@shared/test/mockAuthUsers';
+import { mockDocketClerkUser } from '@shared/test/mockAuthUsers';
 import { unsealCaseInteractor } from './unsealCaseInteractor';
 import { getCaseByDocketNumber as getCaseByDocketNumberMock } from '@web-api/persistence/postgres/cases/getCaseByDocketNumber';
 import { upsertCases as upsertCasesMock } from '@web-api/persistence/postgres/cases/upsertCases';
+import { admissionsClerkUser } from '@shared/test/mockUsers';
 
 describe('unsealCaseInteractor', () => {
   const getCaseByDocketNumber = getCaseByDocketNumberMock as jest.Mock;
@@ -28,7 +26,7 @@ describe('unsealCaseInteractor', () => {
         {
           docketNumber: MOCK_CASE.docketNumber,
         },
-        mockPetitionsClerkUser,
+        admissionsClerkUser,
       ),
     ).rejects.toThrow('Unauthorized for unsealing cases');
   });
