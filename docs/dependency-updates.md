@@ -53,6 +53,10 @@ This command informs us of known security vulnerabilities. If transitive depende
 > **Why am I seeing a vulnerability for `aws-sdk` v2 or `cognito-local`?**
 > These are dev dependencies with known vulnerabilities. The aws-sdk v2 vulnerability doesn't affect our use case as it's related to region parameter validation and we're only using it for local development/testing.
 
+> **Why am I seeing a vulnerability for `parse5` ?**
+> > **Why am I seeing a high severity for `parse5`?**
+> `parse5` is a transitive dependency of `jest-environment-jsdom` (via `jsdom`). It is a dev dependency used only when running tests and is not part of the production code. The vulnerability ([GHSA-wp8c-jm64-5g84](https://github.com/advisories/GHSA-wp8c-jm64-5g84)) is a denial of service from parsing crafted HTML, which does not apply to the test markup we control. It cannot be fixed with an override because the patched `parse5` 8.x is ESM-only and `jsdom` 26 loads it with `require()`. Do not run `npm audit fix --force`, which suggests downgrading `jest-environment-jsdom`. This will resolve once `jest-environment-jsdom` releases a version that depends on `jsdom` 27 or later.
+
 #### 1.3 Approve or deny scripts as needed
 
 Once we upgrade to `npm` v12, package install scripts will be opt-in instead of automatically being allowed to run. As of v11, we can approve deny scripts using `npm approve-scripts <pkg>` or `npm deny-scripts <pkg>`, so for the week of 7/13/2026 we approved the following packages and denied the rest: `cypress` and `puppeteer`. Note the approvals are version-specific, so these packages will likely have to be reapproved when they are upgraded.
@@ -98,7 +102,7 @@ When updating Node.js, keep in mind:
 - As of 11/19/2026: Node 24.22.3 is available, but there's still no matching cypress/browsers image. Held at 24.22.1.
 - As of 12/09/2026: Held at **24.22.1**. The move to Node **26.15.0** (a security release of the 26.x 'Lithium' line, Active LTS since 26.13.0 on 10/28/2026) was attempted this rotation and backed out so the rest of the rotation could deploy and be tested; it is planned for the next rotation. Everything below was verified on 26.15.0 and can be reused:
   - `@ustaxcourt/payment-portal@1.0.1` declares `engines.node` `>=24.12.0 <25.0.0`. Because `.npmrc` sets `engine-strict=true`, `npm ci` fails with `EBADENGINE` on Node 26, locally and in the CircleCI `build` step. `ustc-payment-portal` is publishing **1.1.0** with an `engines.node` range that includes 26.x; the Node 26 rotation must pin that version (and regenerate `package-lock.json` with a plain `npm ci`) in the same PR. Every other package in the three lockfiles accepts 26.15.0.
-  - AWS Lambda supports `nodejs26.x`, and the pinned AWS Terraform provider (**6.74.0**) already accepts it for `runtime` (`web-api/terraform/modules/lambda/lambda.tf`) and `compatible_runtimes` (`web-api/terraform/modules/api/layers.tf`), so the provider does not need to change. Node 26.15.0 bundles npm 11.21.3, which fits the existing npm range. `@types/node` moves to the latest 26.x.
+  - AWS Lambda supports `nodejs26.x`, and the pinned AWS Terraform provider (**6.75.0**) already accepts it for `runtime` (`web-api/terraform/modules/lambda/lambda.tf`) and `compatible_runtimes` (`web-api/terraform/modules/api/layers.tf`), so the provider does not need to change. Node 26.15.0 bundles npm 11.21.3, which fits the existing npm range. `@types/node` moves to the latest 26.x.
   - Docker images: `cypress/browsers:node-26.15.0-chrome-158.0.8127.107-1-ff-162.0-edge-158.0.4370.61-1` was published 12/09/2026 (Debian 13 trixie, so the `postgres:17.5-trixie` pins in §5.2 are unaffected). On 12/09/2026 Docker Hub had no `node:26.15.0`, `node:26.15.0-slim`, or `cimg/node:26.15.0` tags yet (`nodejs/docker-node` merged the 26.15.0 bump that morning; 26.14.0 tags exist). The `docker-image-zipper` job (`cimg/node`), the Puppeteer runtime `Dockerfile` (`node:*-slim`), and the Batch `Dockerfile` (`node:*`) must move with the Lambda runtime, because `esbuildLambda.mjs` bundles native `.node` files into the Lambda zips and `NODE_MODULE_VERSION` changes to 147 on Node 26.
   - Node 25 and 26 breaking changes reviewed: `_stream_*` modules and `http.Server.prototype.writeHeader()` removed, `module.register()` runtime-deprecated, Undici 8. Node 26 also enforces non-configurable globals in `vm` contexts, so unit tests that `delete` jsdom's `window` or `document` throw `TypeError: Cannot delete property`; `setUserAction.test.ts` and `getScannerInterface.test.ts` were rewritten this rotation to avoid that and pass on both 24 and 26. On 26.15.0 the full lint, type-check, unit suites, client/public builds, Lambda bundles, local stack, client integration suite, and Cypress smoke specs all passed with those two fixes.
 
@@ -151,8 +155,6 @@ Check if there is an update to the Terraform AWS provider and update our `.tf` f
    - `./web-api/terraform/modules/worker/providers.tf`
 
 1. Change the version of the AWS provider using two decimal notation (e.g. `6.19.0`) to ensure providers only increment patch versions automatically
-
-> **As of 12/09/2026:** Not updated this rotation, per operator direction. **6.75.0** is available; we stay on **6.74.0**, which already supports the `nodejs26.x` Lambda runtime for the planned Node 26 move (§2.1).
 
 ### 4. Update Terraform OpenSearch provider
 
@@ -395,7 +397,7 @@ Used in: `.github/workflows/security-sast.yml`
 1. Check the latest release at [https://github.com/semgrep/semgrep/releases](https://github.com/semgrep/semgrep/releases)
 1. Search the project for `semgrep/semgrep:` and update the version tag. For example:
    ```yaml
-   image: semgrep/semgrep:1.180.0
+   image: semgrep/semgrep:1.190.0
    ```
 
 #### 8.2 Checkov pip install
@@ -405,7 +407,7 @@ Used in: `.github/workflows/security-sast.yml`
 1. Check the latest release at [https://pypi.org/project/checkov/](https://pypi.org/project/checkov/)
 1. Search the project for `checkov==` and update the version. For example:
    ```bash
-   pip install checkov==3.3.29
+   pip install checkov==3.4.15
    ```
 1. After bumping, verify the Checkov CI job still passes — Checkov minor versions occasionally change CLI flag behavior.
 
@@ -427,7 +429,7 @@ Used in: `.github/workflows/security-supply-chain.yml` (line 61)
 1. Check the latest release at [https://www.npmjs.com/package/lockfile-lint](https://www.npmjs.com/package/lockfile-lint)
 1. Search the project for `lockfile-lint@` and update the version. For example:
    ```bash
-   npx lockfile-lint@5.1.0 \
+   npx lockfile-lint@5.1.1 \
    ```
 
 #### 8.5 shellcheck binary
@@ -437,7 +439,7 @@ Used in: `.github/workflows/security-sast.yml` — installed via `curl` in the `
 1. Check the latest release at [https://github.com/koalaman/shellcheck/releases](https://github.com/koalaman/shellcheck/releases)
 2. Search the project for `SHELLCHECK_VERSION=` and update the version variable. For example:
    ```bash
-   SHELLCHECK_VERSION=0.11.0
+   SHELLCHECK_VERSION=0.12.0
    ```
 3. The install URL and filename derive from the variable automatically — no other changes needed.
 
@@ -599,34 +601,12 @@ If an update is available for DWT:
 - As of 12/09/2026: `@babel/core` **8.1.5** is available. Still blocked; `esbuild-plugin-babel-cached@0.2.3` still peers `@babel/core@^7.0.0`. Held at **7.29.7**.
 
 ### @types/node
-**Installed Version: 24.19.5**
-The major version of this package should match our major version of Node. We should use a package that starts with 24.
+**Installed Version: 26.6.12**
+The major version of this package should match our major version of Node. We should use a package that starts with 26.
 
 Use the latest compatible `@types/node` release within Node’s major version. Type definitions can lag Node releases, and their patch numbers are independent, so an exact version match is not required. Verify type checking after updates.
 
-- [Dependencies 03 09 2026](https://github.com/ustaxcourt/ef-cms/pull/9465/files), Node.js was `v24.14.0`, but `@types/node` could not be updated to `24.14.0`, so it stayed pinned at `24.12.0`.
-
-- [Dependencies 04 06 2026](https://github.com/ustaxcourt/ef-cms/pull/9882/files), There was still no `@types/node` release matching `24.14.1`, so we upgraded to the latest available version under major `24`.
-
-- As of April 20, 2026: Node.js updated to `v24.15.0`; `npm view @types/node@24.15.0` and any `24.13+` under major `24` are still unpublished, so **24.12.2** remains the closest match.
-
-- As of May 18, 2026: Node.js updated to `v24.15.0`; `npm view @types/node@24.15.0` and any `24.13+` under major `24` are still unpublished, so **24.12.4** remains the closest match.
-
-- As of May 26, 2026: Node.js updated to `v24.16.0`; `npm view @types/node@24.16.0` and any `24.13+` under major `24` are still unpublished, so **24.12.4** remains the closest match.
-
-- As of June 1, 2026: Node.js remains at `v24.16.0`; `npm view @types/node@24.16.0` and any `24.13+` under major `24` are still unpublished, so **24.12.4** remains the closest match.
-
-- As of June 23, 2026: Node.js updated to `v24.17.0`; `@types/node@24.13.x` is now available for the first time (previously stuck at `24.12.4`). Updated to **24.13.2**, the latest published version under major `24`. No `24.14+` published yet.
-
-- As of July 13, 2026: Updated to **24.13.3**, the latest published version under major `24`. No `24.14+` published yet.
-
-- As of 8/10/2026: **24.13.3** remains the latest published version under major `24` (latest overall is 26.2.0). No change.
-
-- As of 9/17/2026: updated to **24.13.5**, the latest published version under major `24`. No `24.14+` published yet, so it still does not match Node.js `v24.21.0` in `.nvmrc`. Updated in both `package.json` and `web-api/terraform/modules/batch/docker-image/package.json`.
-- As of 9/22/2026: updated to **24.13.6**, the latest published version under major `24`. No `24.14+` published yet. Updated in both `package.json` and `web-api/terraform/modules/batch/docker-image/package.json`.
-- As of 10/13/2026: updated to **24.19.2**, the latest published version under major `24` (`24.14+` releases appeared after 9/22, and 24.19.1 was adopted in the week of 10/5/2026). Updated in both `package.json` and `web-api/terraform/modules/batch/docker-image/package.json`.
-- As of 11/09/2026: **24.19.2** remains the latest published version under major `24`, aligned with Node **24.22.1** in `.nvmrc`. Confirmed in both `package.json` and `web-api/terraform/modules/batch/docker-image/package.json`.
-- As of 12/09/2026: updated to **24.19.5**, the latest under major `24`, in both `package.json` and `web-api/terraform/modules/batch/docker-image/package.json`. When Node moves to 26 (§2.1), move both to the latest 26.x (**26.6.11** as of this date).
+- As of 12/09/2026: updated to **26.6.12**, the latest under major `26`, in both `package.json` and `web-api/terraform/modules/batch/docker-image/package.json`.
 
 ### TypeScript
 **Installed Version: 7.0.2 and 6.0.2**
