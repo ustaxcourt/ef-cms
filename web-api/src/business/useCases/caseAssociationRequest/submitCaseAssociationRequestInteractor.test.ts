@@ -44,7 +44,7 @@ describe('submitCaseAssociationRequest', () => {
       docketEntries: [{ ...entryOfAppearance, ...overrides }],
     });
 
-  const submit = (filers: string[] | undefined, user: any) =>
+  const submit = (filers: string[] = [], user: any) =>
     submitCaseAssociationRequestInteractor(
       applicationContext,
       { docketNumber: MOCK_CASE.docketNumber, filers },
