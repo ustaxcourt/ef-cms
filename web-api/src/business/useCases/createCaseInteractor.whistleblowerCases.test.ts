@@ -107,7 +107,7 @@ describe('createCaseInteractor: Whistleblower Cases', () => {
           caseType: CASE_TYPES_MAP.whistleblower,
         },
         stinFileId: '413f62ce-7c8d-446e-aeda-14a2a625a611',
-      } as any,
+      },
       user,
     );
 
@@ -153,7 +153,7 @@ describe('createCaseInteractor: Whistleblower Cases', () => {
             caseType,
           },
           stinFileId: '413f62ce-7c8d-446e-aeda-14a2a625a611',
-        } as any,
+        },
         user,
       );
 

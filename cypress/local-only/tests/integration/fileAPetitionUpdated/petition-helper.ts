@@ -179,7 +179,7 @@ export function fillIrsNoticeInformation(
 export function fillIrsNotice(
   index: number,
   filePath: string,
-  caseType: string,
+  caseType?: string,
 ) {
   attachFile({
     filePath,

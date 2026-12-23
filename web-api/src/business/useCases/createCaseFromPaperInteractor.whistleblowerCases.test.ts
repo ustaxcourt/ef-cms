@@ -102,6 +102,25 @@ describe('createCaseFromPaperInteractor: Whistleblower Cases', () => {
     requestForPlaceOfTrialFileSize: 1,
     stinFile: new File([], 'stinFile.pdf'),
     stinFileSize: 1,
+    attachmentToPetitionFile: new Blob(),
+    hasVerifiedIrsNotice: true,
+    isPaper: true,
+    orderForCds: true,
+    status: '',
+    orderForFilingFee: true,
+    contactPrimary: {
+      address1: '99 South Oak Lane',
+      address2: 'Culpa numquam saepe ',
+      address3: 'Eaque voluptates com',
+      city: 'Dignissimos voluptat',
+      contactEmailAddress: 'email@example.com',
+      countryType: COUNTRY_TYPES.DOMESTIC,
+      email: 'petitioner1@example.com',
+      name: 'Diana Prince',
+      phone: '+1 (215) 128-6587',
+      postalCode: '69580',
+      state: 'AR',
+    },
   };
 
   it('should automatically seal whistleblower cases and initial documents', async () => {
@@ -113,7 +132,7 @@ describe('createCaseFromPaperInteractor: Whistleblower Cases', () => {
           ...petitionMetadata,
           caseType: CASE_TYPES_MAP.whistleblower,
         },
-      } as any,
+      },
       mockPetitionsClerkUser,
     );
 
@@ -151,7 +170,7 @@ describe('createCaseFromPaperInteractor: Whistleblower Cases', () => {
             ...petitionMetadata,
             caseType,
           },
-        } as any,
+        },
         mockPetitionsClerkUser,
       );
 

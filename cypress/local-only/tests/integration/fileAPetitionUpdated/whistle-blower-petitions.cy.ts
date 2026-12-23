@@ -25,6 +25,7 @@ import { goToCase } from '../../../../helpers/caseDetail/go-to-case';
 import { Case } from '@shared/business/entities/cases/Case';
 import { getCypressEnv } from '../../../../helpers/env/cypressEnvironment';
 import { faker } from '@faker-js/faker';
+import { checkA11y } from '../../../support/generalCommands/checkA11y';
 
 describe('File a Whistleblower Petition', () => {
   const VALID_FILE = 'sample.pdf';
@@ -110,6 +111,7 @@ describe('File a Whistleblower Petition', () => {
         // inbox
         cy.get('[data-testid="document-qc-nav-item"]').click();
         cy.get('[data-testid="switch-to-section-document-qc-button"]').click();
+        checkA11y();
         cy.get(`[data-testid="work-item-${docketNumber}"]`)
           .find('span[title="Sealed"]')
           .children()
@@ -124,6 +126,7 @@ describe('File a Whistleblower Petition', () => {
           '3805d1ab-18d0-43ec-bafb-654e83405416',
         );
         cy.get('#main-content button.button-switch-box').click();
+        checkA11y();
         cy.contains(
           '[data-testid^="message-queue-docket-number-"]',
           docketNumber,
@@ -145,12 +148,14 @@ describe('File a Whistleblower Petition', () => {
         cy.get(
           '[data-testid="individual-work-queue-in-progress-button"] span.button-text',
         ).click();
+        checkA11y();
         cy.get(`[data-testid="${docketNumber}-qc-item-row"]`)
           .find('span[title="Sealed"]')
           .children()
           .should('not.have.class', 'sealed-hide-lock');
         cy.get('[data-testid="switch-to-section-document-qc-button"]').click();
         cy.get('#section-in-progress-tab span.button-text').click();
+        checkA11y();
         cy.get(`[data-testid="${docketNumber}-qc-item-row"]`)
           .find('span[title="Sealed"]')
           .children()
@@ -163,12 +168,14 @@ describe('File a Whistleblower Petition', () => {
         cy.get('[data-testid="serve-case-to-irs"]').click();
         cy.get('[data-testid="modal-confirm"]').click();
         cy.get('#individual-sent-tab span.button-text').click();
+        checkA11y();
         cy.get(`[data-testid="section-work-item-outbox-${docketNumber}"]`)
           .find('span[title="Sealed"]')
           .children()
           .should('not.have.class', 'sealed-hide-lock');
         cy.get('[data-testid="switch-to-section-document-qc-button"]').click();
         cy.get('#section-sent-tab span.button-text').click();
+        checkA11y();
         cy.get(`[data-testid="work-item-section-outbox-${docketNumber}"]`)
           .find('span[title="Sealed"]')
           .children()
