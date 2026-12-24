@@ -423,4 +423,42 @@ describe('prepareStatusReportOrderAction,', () => {
       'ORDERED that Parties shall comply.',
     );
   });
+
+  it.each([
+    {
+      documentToEdit: { docketEntryId: 'draft-order-entry-id' },
+      expected: 'draft-order-entry-id',
+      scenario: 'editing an existing draft order',
+    },
+    {
+      documentToEdit: undefined,
+      expected: undefined,
+      scenario: 'creating an order',
+    },
+  ])(
+    'sets docketEntryIdToEdit to $expected when $scenario',
+    async ({ documentToEdit, expected }) => {
+      const result = await runAction(prepareStatusReportOrderAction, {
+        modules: {
+          presenter,
+        },
+        state: {
+          caseDetail: {},
+          documentToEdit,
+          form: {
+            docketEntryDescription: 'Order',
+          },
+          statusReportOrder: {
+            statusReportFilingDate,
+            statusReportIndex,
+          },
+          trialSession: {
+            sessionType: 'abc',
+          },
+        },
+      });
+
+      expect(result.state.form.docketEntryIdToEdit).toEqual(expected);
+    },
+  );
 });

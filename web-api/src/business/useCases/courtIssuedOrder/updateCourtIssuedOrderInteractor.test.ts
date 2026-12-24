@@ -12,11 +12,13 @@ import {
   COUNTRY_TYPES,
   PARTY_TYPES,
   ROLES,
+  STATUS_REPORT_ORDER_OPTIONS,
 } from '@shared/business/entities/EntityConstants';
 import { Case } from '@shared/business/entities/cases/Case';
 import { ServiceUnavailableError } from '@web-api/errors/errors';
 import { applicationContext } from '@shared/business/test/createTestApplicationContext';
 import {
+  mockJudgeUser,
   mockPetitionerUser,
   mockPetitionsClerkUser,
   mockPrivatePractitionerUser,
@@ -334,6 +336,92 @@ describe('updateCourtIssuedOrderInteractor', () => {
         }),
       }),
     );
+  });
+
+  describe('status report orders', () => {
+    const statusReportOrderId = 'c54ba5a9-b37b-479d-9201-067ec6e335bb';
+
+    const updateStatusReportOrder = async ({
+      currentEventCode,
+      strickenFromTrialSessions,
+    }: {
+      currentEventCode: string;
+      strickenFromTrialSessions: boolean;
+    }): Promise<RawDocketEntry> => {
+      const formFields = {
+        documentTitle: 'Order',
+        dueDate: '2024-11-05',
+        eventCode: 'O',
+        jurisdiction: STATUS_REPORT_ORDER_OPTIONS.jurisdictionOptions.retained,
+        orderType: STATUS_REPORT_ORDER_OPTIONS.orderTypeOptions.statusReport,
+        statusReportFilingDate: '2024-06-28',
+        statusReportIndex: '5',
+        strickenFromTrialSessions,
+      };
+
+      getCaseByDocketNumber.mockResolvedValue({
+        ...caseRecord,
+        docketEntries: [
+          {
+            ...caseRecord.docketEntries[0],
+            documentType: 'Order that jurisdiction is retained',
+            draftOrderState: formFields,
+            eventCode: currentEventCode,
+          },
+          ...caseRecord.docketEntries.slice(1),
+        ],
+      });
+
+      await updateCourtIssuedOrderInteractor(
+        applicationContext,
+        {
+          docketEntryIdToEdit: statusReportOrderId,
+          documentMetadata: {
+            ...formFields,
+            docketNumber: caseRecord.docketNumber,
+            draftOrderState: { ...formFields },
+          },
+        },
+        mockJudgeUser,
+      );
+
+      const { docketEntries } =
+        updateCaseAndAssociations.mock.calls[0][0].caseToUpdate;
+      expect(docketEntries).toHaveLength(caseRecord.docketEntries.length);
+
+      return docketEntries.find(
+        entry => entry.docketEntryId === statusReportOrderId,
+      ) as RawDocketEntry;
+    };
+
+    it('should set the event code to OJR and generate free text when the case is stricken and jurisdiction is retained', async () => {
+      const updatedOrder = await updateStatusReportOrder({
+        currentEventCode: 'O',
+        strickenFromTrialSessions: true,
+      });
+
+      const expectedFreeText =
+        '. Parties by 11/05/2024 shall file a status report. Case is stricken from the current trial session.';
+      expect(updatedOrder).toMatchObject({
+        documentType: 'Order that jurisdiction is retained',
+        draftOrderState: { freeText: expectedFreeText },
+        eventCode: 'OJR',
+        freeText: expectedFreeText,
+      });
+    });
+
+    it('should set the event code to O and generate free text when an OJR is edited so that the case is not stricken', async () => {
+      const updatedOrder = await updateStatusReportOrder({
+        currentEventCode: 'OJR',
+        strickenFromTrialSessions: false,
+      });
+
+      expect(updatedOrder).toMatchObject({
+        eventCode: 'O',
+        freeText: 'Order parties by 11/05/2024 shall file a status report.',
+      });
+      expect(updatedOrder.documentType).toBeUndefined();
+    });
   });
 
   it('stores documentContents in S3 if present', async () => {
