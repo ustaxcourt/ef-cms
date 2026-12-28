@@ -20,7 +20,7 @@ export const petitionerViewsCaseDetailAfterFilingDocument = (
     });
 
     const docketNumberSuffix =
-      overrides.docketNumberSuffix || DOCKET_NUMBER_SUFFIXES.WHISTLEBLOWER;
+      overrides.docketNumberSuffix || DOCKET_NUMBER_SUFFIXES.PASSPORT;
 
     const caseDetail = cerebralTest.getState('caseDetail');
     const caseDetailFormatted = runCompute(

@@ -17,6 +17,7 @@ import {
   INTERNAL_FILING_EVENTS,
   InternalFilingEvent,
 } from '@shared/business/entities/docketEntry/internalFilingEvents';
+import { RawStatistic } from '@shared/business/entities/Statistic';
 
 export const STATE_KEYS = {
   DOCKET_RECORD_TABLE_SORT: 'DOCKET_RECORD_TABLE_SORT',
@@ -2120,6 +2121,7 @@ export type CreatedCaseType = {
   mailingDate: string;
   orderDesignatingPlaceOfTrial?: boolean;
   orderForCds: boolean;
+  statistics?: RawStatistic[];
   stinFile?: Blob;
   stinFileSize?: number;
   orderForFilingFee: boolean;

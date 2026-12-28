@@ -103,6 +103,7 @@ describe('createCaseFromPaperInteractor: Whistleblower Cases', () => {
     stinFile: new File([], 'stinFile.pdf'),
     stinFileSize: 1,
     attachmentToPetitionFile: new Blob(),
+    attachmentToPetitionFileSize: 100,
     hasVerifiedIrsNotice: true,
     isPaper: true,
     orderForCds: true,
@@ -169,6 +170,19 @@ describe('createCaseFromPaperInteractor: Whistleblower Cases', () => {
           petitionMetadata: {
             ...petitionMetadata,
             caseType,
+            statistics:
+              caseType !== CASE_TYPES_MAP.deficiency
+                ? []
+                : [
+                    {
+                      irsDeficiencyAmount: '300',
+                      irsTotalPenalties: '400',
+                      penalties: [],
+                      statisticId: '3c4a440d-00c9-458d-a113-23cc833e09c5',
+                      year: '2019',
+                      yearOrPeriod: 'Year',
+                    },
+                  ],
           },
         },
         mockPetitionsClerkUser,
