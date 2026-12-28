@@ -32,6 +32,7 @@ import {
   PUBLIC_SUPPORTING_EVENT_CODES_FOR_MOTIONS,
   PUBLIC_MOTION_RESPONSE_EVENT_CODES,
   MOTION_DOCUMENT_TYPES,
+  PUBLIC_MOTION_OPPOSITION_AMMENDED_CODES,
 } from './EntityConstants';
 import {
   Case,
@@ -534,24 +535,72 @@ export class DocketEntry extends JoiValidationEntity {
     );
   }
 
+  static isMotionOrAmmendedMotion(
+    entry: RawDocketEntry,
+    docketEntries: RawDocketEntry[],
+    checkPractitionerFiled = true,
+  ): boolean {
+    if (PUBLIC_MOTION_OPPOSITION_AMMENDED_CODES.includes(entry.eventCode)) {
+      const previousDocument = DocketEntry.fetchPreviousDocument(
+        entry,
+        docketEntries,
+      );
+      return (
+        !!previousDocument &&
+        DocketEntry.isMotionOrAmmendedMotion(
+          previousDocument,
+          docketEntries,
+          checkPractitionerFiled,
+        )
+      );
+    }
+
+    return (
+      DocketEntry.isMotion(entry.eventCode) &&
+      (!checkPractitionerFiled ||
+        (DocketEntry.isFiledByPractitioner(entry.filedByRole) &&
+          !entry.isPaper))
+    );
+  }
+
   static isMotionSupport(
     entry: RawDocketEntry,
-    rootDocument?: RawDocketEntry,
+    docketEntries: RawDocketEntry[],
   ): boolean {
+    const previousDocument = DocketEntry.fetchPreviousDocument(
+      entry,
+      docketEntries,
+    );
+
     return (
-      !!rootDocument &&
-      DocketEntry.isMotion(rootDocument.eventCode) &&
-      PUBLIC_SUPPORTING_EVENT_CODES_FOR_MOTIONS.includes(entry.eventCode) &&
-      entry.filingDate === rootDocument.filingDate
+      !!previousDocument &&
+      DocketEntry.isMotionOrAmmendedMotion(previousDocument, docketEntries) &&
+      DocketEntry.isFiledByPractitioner(previousDocument.filedByRole) &&
+      PUBLIC_SUPPORTING_EVENT_CODES_FOR_MOTIONS.includes(entry.eventCode)
     );
   }
 
   // uses the direct previous document, not the root: an opposition to a
   // response has a motion as its root, but its target is not a motion
-  static isMotionResponse(
+  static isMotionResponseOrAmmendedResponse(
     entry: RawDocketEntry,
     docketEntries: RawDocketEntry[],
   ): boolean {
+    const previousDocument = DocketEntry.fetchPreviousDocument(
+      entry,
+      docketEntries,
+    );
+
+    if (PUBLIC_MOTION_OPPOSITION_AMMENDED_CODES.includes(entry.eventCode)) {
+      return (
+        !!previousDocument &&
+        DocketEntry.isMotionResponseOrAmmendedResponse(
+          previousDocument,
+          docketEntries,
+        )
+      );
+    }
+
     if (
       !PUBLIC_MOTION_RESPONSE_EVENT_CODES.includes(entry.eventCode) ||
       !entry.previousDocument
@@ -559,52 +608,55 @@ export class DocketEntry extends JoiValidationEntity {
       return false;
     }
 
-    const targetDocument = DocketEntry.fetchPreviousDocument(
-      entry,
-      docketEntries,
-    );
-
     // a response filed across a consolidated group can target a motion that
     // is only on one case; fall back to the target type saved at filing time
-    return targetDocument
-      ? DocketEntry.isMotion(targetDocument.eventCode)
-      : MOTION_DOCUMENT_TYPES.includes(entry.previousDocument.documentType);
+    return (
+      DocketEntry.isFiledByPractitioner(entry.filedByRole) &&
+      !entry.isPaper &&
+      (previousDocument
+        ? DocketEntry.isMotionOrAmmendedMotion(
+            previousDocument,
+            docketEntries,
+            false,
+          )
+        : MOTION_DOCUMENT_TYPES.includes(entry.previousDocument.documentType))
+    );
   }
 
   static isMotionResponseSupport(
     entry: RawDocketEntry,
     docketEntries: RawDocketEntry[],
   ): boolean {
-    const parentDocument = DocketEntry.fetchPreviousDocument(
+    const previousDocument = DocketEntry.fetchPreviousDocument(
       entry,
       docketEntries,
     );
 
     return (
-      !!parentDocument &&
+      !!previousDocument &&
       PUBLIC_SUPPORTING_EVENT_CODES_FOR_MOTIONS.includes(entry.eventCode) &&
-      entry.filingDate === parentDocument.filingDate &&
-      DocketEntry.isMotionResponse(parentDocument, docketEntries)
+      DocketEntry.isFiledByPractitioner(previousDocument.filedByRole) &&
+      DocketEntry.isMotionResponseOrAmmendedResponse(
+        previousDocument,
+        docketEntries,
+      )
     );
   }
 
   static isNonPublicLodged(
     entry: RawDocketEntry,
-    rootDocument: RawDocketEntry | undefined,
     docketEntries: RawDocketEntry[],
   ): boolean {
     return (
       !!entry.lodged ||
-      (!!rootDocument?.lodged &&
-        DocketEntry.isMotionSupport(entry, rootDocument)) ||
       (!!DocketEntry.fetchPreviousDocument(entry, docketEntries)?.lodged &&
-        DocketEntry.isMotionResponseSupport(entry, docketEntries))
+        (DocketEntry.isMotionSupport(entry, docketEntries) ||
+          DocketEntry.isMotionResponseSupport(entry, docketEntries)))
     );
   }
 
   static isMotionOrMotionResponsePublic(
     entry: RawDocketEntry,
-    rootDocument: RawDocketEntry | undefined,
     docketEntries: RawDocketEntry[],
     motionVisibilityChangeDate: string,
   ): boolean {
@@ -612,9 +664,9 @@ export class DocketEntry extends JoiValidationEntity {
       !!motionVisibilityChangeDate &&
       entry.filingDate >= createISODateString(motionVisibilityChangeDate) &&
       !entry.isPaper &&
-      (DocketEntry.isMotion(entry.eventCode) ||
-        DocketEntry.isMotionSupport(entry, rootDocument) ||
-        DocketEntry.isMotionResponse(entry, docketEntries) ||
+      (DocketEntry.isMotionOrAmmendedMotion(entry, docketEntries) ||
+        DocketEntry.isMotionSupport(entry, docketEntries) ||
+        DocketEntry.isMotionResponseOrAmmendedResponse(entry, docketEntries) ||
         DocketEntry.isMotionResponseSupport(entry, docketEntries)) &&
       DocketEntry.isFiledByPractitioner(entry.filedByRole)
     );
@@ -650,7 +702,7 @@ export class DocketEntry extends JoiValidationEntity {
     if (DocketEntry.isPublicEventCode(entry.eventCode)) {
       return true;
     }
-    if (DocketEntry.isNonPublicLodged(entry, rootDocument, docketEntries)) {
+    if (DocketEntry.isNonPublicLodged(entry, docketEntries)) {
       return false;
     }
 
@@ -661,7 +713,6 @@ export class DocketEntry extends JoiValidationEntity {
       if (
         DocketEntry.isMotionOrMotionResponsePublic(
           entry,
-          rootDocument,
           docketEntries,
           motionVisibilityChangeDate,
         )
@@ -670,7 +721,20 @@ export class DocketEntry extends JoiValidationEntity {
       }
 
       return false;
+    } else if (
+      PUBLIC_MOTION_OPPOSITION_AMMENDED_CODES.includes(entry.eventCode)
+    ) {
+      if (
+        DocketEntry.isMotionOrMotionResponsePublic(
+          entry,
+          docketEntries,
+          motionVisibilityChangeDate,
+        )
+      ) {
+        return true;
+      }
     }
+
     if ([AMICUS_BRIEF_EVENT_CODE, 'SDEC'].includes(entry.eventCode)) {
       return true;
     }
