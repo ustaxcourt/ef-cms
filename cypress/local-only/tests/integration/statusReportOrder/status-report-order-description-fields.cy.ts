@@ -1,6 +1,7 @@
 import { FORMATS, formatNow } from '@shared/business/utilities/DateHandler';
 import { getLastDraftOrderElementFromDrafts } from '../../../support/statusReportOrder';
 import {
+  loginAsAdc,
   loginAsColvin,
   loginAsColvinChambers,
   loginAsDocketClerk,
@@ -139,6 +140,50 @@ describe('should default status report order descriptions', () => {
       'have.text',
       `Docket entry preview: Order that jurisdiction is retained by Judge Colvin. Parties by ${today} shall file a status report. Case is stricken from the current trial session.`,
     );
+  });
+
+  [
+    { login: loginAsColvin, role: 'judge' },
+    { login: loginAsColvinChambers, role: 'chambers' },
+    { login: loginAsAdc, role: 'ADC' },
+  ].forEach(({ login, role }) => {
+    it(`should update the existing draft and its description when a ${role} user edits a signed status report order`, () => {
+      judgeOrChambersCreatesStatusReportOrder(
+        today,
+        setup.scheduledCaseDocketNumber,
+        { isCalendared: true, jurisdictionRetained: true },
+      );
+
+      login();
+      cy.visit(`/case-detail/${setup.scheduledCaseDocketNumber}`);
+      cy.get('#tab-drafts').click();
+      getLastDraftOrderElementFromDrafts().click();
+      cy.get('[data-testid="edit-order-button"]').click();
+      cy.get('[data-testid="modal-button-confirm"]').click();
+      cy.get('#order-type-or-stipulated-decision').check({ force: true });
+
+      cy.intercept('POST', '**/async/case-documents/*/court-issued-order').as(
+        'fileOrder',
+      );
+      cy.intercept('PUT', '**/court-issued-orders/*').as('updateOrder');
+      cy.get('[data-testid="save-draft-button"]').click();
+      cy.wait('@updateOrder').its('response.statusCode').should('eq', 200);
+      cy.get('@fileOrder.all').should('have.length', 0);
+      cy.get('[data-testid="sign-pdf-canvas"]').click();
+      cy.get('[data-testid="save-signature-button"]').click();
+      cy.get('[data-testid="edit-order-button"]').should('exist');
+      logout();
+
+      openLatestDraftAsDocketClerk(setup.scheduledCaseDocketNumber);
+      cy.get('[data-testid="court-issued-document-type-search"]').should(
+        'have.text',
+        'Order that jurisdiction is retained',
+      );
+      cy.get('[data-testid="document-description-input"]').should(
+        'have.value',
+        `. Parties by ${today} shall file a status report or proposed stipulated decision. Case is stricken from the current trial session.`,
+      );
+    });
   });
 });
 

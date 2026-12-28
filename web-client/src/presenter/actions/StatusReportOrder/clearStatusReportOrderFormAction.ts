@@ -2,6 +2,7 @@ import { STATUS_REPORT_ORDER_OPTIONS } from '@shared/business/entities/EntityCon
 import { state } from '@web-client/presenter/app.cerebral';
 
 export const clearStatusReportOrderFormAction = ({ store }: ActionProps) => {
+  store.unset(state.form.docketEntryIdToEdit);
   store.unset(state.form.orderType);
   store.unset(state.form.dueDate);
   store.unset(state.form.strickenFromTrialSessions);
