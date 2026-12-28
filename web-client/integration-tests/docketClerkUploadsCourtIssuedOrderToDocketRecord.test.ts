@@ -25,7 +25,7 @@ describe('Docket Clerk Uploads Court-Issued Order to Docket Record', () => {
   loginAs(cerebralTest, 'petitioner@example.com');
   it('login as a petitioner and create a case', async () => {
     const caseDetail = await uploadPetition(cerebralTest, {
-      caseType: 'Whistleblower',
+      caseType: 'Passport',
       procedureType: 'Regular',
     });
     expect(caseDetail.docketNumber).toBeDefined();
