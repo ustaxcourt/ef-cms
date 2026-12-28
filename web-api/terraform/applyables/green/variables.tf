@@ -83,3 +83,8 @@ variable "managed_login_domain" {
 variable "idp_name" {
   type    = string
 }
+
+variable "update_pending_petition_payments_schedule" {
+  type    = string
+  default = "cron(0 17 * * ? *)"
+}
