@@ -185,6 +185,33 @@ describe('should default status report order descriptions', () => {
       );
     });
   });
+
+  it('should update the existing draft when the user clears the form while editing a status report order', () => {
+    judgeOrChambersCreatesStatusReportOrder(
+      today,
+      setup.unscheduledCaseDocketNumber,
+    );
+
+    loginAsColvin();
+    cy.visit(`/case-detail/${setup.unscheduledCaseDocketNumber}`);
+    cy.get('#tab-drafts').click();
+    getLastDraftOrderElementFromDrafts().click();
+    cy.get('[data-testid="edit-order-button"]').click();
+    cy.get('[data-testid="modal-button-confirm"]').click();
+    cy.get('#order-type-status-report').should('be.checked');
+    cy.get('[data-testid="clear-optional-fields"]').click();
+    cy.get('#order-type-status-report').should('not.be.checked');
+    cy.get('#order-type-or-stipulated-decision').check({ force: true });
+    cy.get('#status-report-due-date-picker').type(today);
+
+    cy.intercept('POST', '**/async/case-documents/*/court-issued-order').as(
+      'fileOrder',
+    );
+    cy.intercept('PUT', '**/court-issued-orders/*').as('updateOrder');
+    cy.get('[data-testid="save-draft-button"]').click();
+    cy.wait('@updateOrder').its('response.statusCode').should('eq', 200);
+    cy.get('@fileOrder.all').should('have.length', 0);
+  });
 });
 
 function judgeOrChambersCreatesStatusReportOrder(
