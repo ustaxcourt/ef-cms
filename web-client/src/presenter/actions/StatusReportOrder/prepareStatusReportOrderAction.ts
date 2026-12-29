@@ -136,4 +136,9 @@ export const prepareStatusReportOrderAction = ({
   store.set(state.form.statusReportFilingDate, statusReportFilingDate);
   store.set(state.form.statusReportIndex, statusReportIndex);
   store.set(state.form.parentMessageId, get(state.parentMessageId));
+
+  const documentToEdit = get(state.documentToEdit);
+  if (documentToEdit?.docketEntryId) {
+    store.set(state.form.docketEntryIdToEdit, documentToEdit.docketEntryId);
+  }
 };
