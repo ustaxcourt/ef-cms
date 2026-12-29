@@ -3,6 +3,7 @@ name: Security - SAST
 on:
   # No paths-ignore here: Security Gate (SAST) is a required check, so it must report on
   # every PR. The changes job finds docs-only PRs, and the scans skip on them instead.
+  # When GHA_SECURITY_SCANNING_ENABLED is not 'true', every job, the gate included, skips.
   pull_request:
     types: [opened, reopened, synchronize, ready_for_review]
   push:
@@ -25,8 +26,9 @@ jobs:
   changes:
     name: Detect code changes
     if: >-
-      github.event_name == 'push' ||
-      (github.event_name == 'pull_request' && !github.event.pull_request.draft)
+      vars.GHA_SECURITY_SCANNING_ENABLED == 'true' &&
+      (github.event_name == 'push' ||
+      (github.event_name == 'pull_request' && !github.event.pull_request.draft))
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -77,7 +79,7 @@ jobs:
   semgrep:
     name: Semgrep Scan
     needs: changes
-    if: needs.changes.outputs.code == 'true'
+    if: vars.GHA_SECURITY_SCANNING_ENABLED == 'true' && needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -147,7 +149,7 @@ jobs:
   checkov:
     name: Checkov IaC Scan
     needs: changes
-    if: needs.changes.outputs.code == 'true'
+    if: vars.GHA_SECURITY_SCANNING_ENABLED == 'true' && needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -239,9 +241,10 @@ jobs:
     # Same-repository PRs to staging run CodeQL even when they change only docs. The staging
     # code-scanning rule needs a CodeQL analysis for each PR, or the PR cannot merge.
     if: >-
-      needs.changes.outputs.code == 'true' ||
+      vars.GHA_SECURITY_SCANNING_ENABLED == 'true' &&
+      (needs.changes.outputs.code == 'true' ||
       (github.event.pull_request.base.ref == 'staging' &&
-      github.event.pull_request.head.repo.full_name == github.event.pull_request.base.repo.full_name)
+      github.event.pull_request.head.repo.full_name == github.event.pull_request.base.repo.full_name))
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -282,7 +285,9 @@ jobs:
   shellcheck:
     name: Shellcheck (Shell Script SAST)
     needs: changes
-    if: github.event_name == 'pull_request' && needs.changes.outputs.code == 'true'
+    if: >-
+      vars.GHA_SECURITY_SCANNING_ENABLED == 'true' &&
+      github.event_name == 'pull_request' && needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -304,7 +309,9 @@ jobs:
 
   security-gate:
     name: Security Gate (SAST)
-    if: always() && github.event_name == 'pull_request' && !github.event.pull_request.draft
+    if: >-
+      always() && vars.GHA_SECURITY_SCANNING_ENABLED == 'true' &&
+      github.event_name == 'pull_request' && !github.event.pull_request.draft
     needs: [changes, semgrep, checkov, codeql, shellcheck]
     runs-on: ubuntu-latest
     permissions: {}

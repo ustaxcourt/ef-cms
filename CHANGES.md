@@ -1,3 +1,24 @@
+<details><summary>DAW-42 - Security scanning feature flag</summary>
+
+## Repository Settings
+
+These are GitHub settings, not deployment steps. See
+[Turning scanning on and off](docs/security/remediation/README.md#turning-scanning-on-and-off).
+
+### Before merging, in this repository
+
+Set the variable. Otherwise every security job in this repository skips once this merges.
+
+```bash
+gh variable set GHA_SECURITY_SCANNING_ENABLED --body true
+```
+
+### Upstream
+
+No action. The variable is not set there, so scanning stays off. To turn it on later, follow
+[Turning scanning on upstream](docs/security/remediation/README.md#turning-scanning-on-upstream).
+
+</details>
 <details><summary>Dependency Updates - Week of 2026-12-07</summary>
 
 ## Manual Deployment Steps

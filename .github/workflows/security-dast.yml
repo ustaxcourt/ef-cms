@@ -21,7 +21,9 @@ permissions:
 jobs:
   dast-api:
     name: ZAP API Scan (${{ matrix.role }})
-    if: github.event_name == 'pull_request' && !github.event.pull_request.draft
+    if: >-
+      vars.GHA_SECURITY_SCANNING_ENABLED == 'true' &&
+      github.event_name == 'pull_request' && !github.event.pull_request.draft
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -122,7 +124,9 @@ jobs:
   # ─────────────────────────────────────────────────────────────────────────────
   dast-web:
     name: ZAP Web Full Scan
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    if: >-
+      vars.GHA_SECURITY_SCANNING_ENABLED == 'true' &&
+      (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
     permissions:
       contents: read
