@@ -32,7 +32,7 @@ import {
   PUBLIC_SUPPORTING_EVENT_CODES_FOR_MOTIONS,
   PUBLIC_MOTION_RESPONSE_EVENT_CODES,
   MOTION_DOCUMENT_TYPES,
-  PUBLIC_MOTION_OPPOSITION_AMMENDED_CODES,
+  PUBLIC_MOTION_OPPOSITION_AMENDED_CODES,
 } from './EntityConstants';
 import {
   Case,
@@ -540,7 +540,7 @@ export class DocketEntry extends JoiValidationEntity {
     docketEntries: RawDocketEntry[],
     checkPractitionerFiled = true,
   ): boolean {
-    if (PUBLIC_MOTION_OPPOSITION_AMMENDED_CODES.includes(entry.eventCode)) {
+    if (PUBLIC_MOTION_OPPOSITION_AMENDED_CODES.includes(entry.eventCode)) {
       const previousDocument = DocketEntry.fetchPreviousDocument(
         entry,
         docketEntries,
@@ -591,7 +591,7 @@ export class DocketEntry extends JoiValidationEntity {
       docketEntries,
     );
 
-    if (PUBLIC_MOTION_OPPOSITION_AMMENDED_CODES.includes(entry.eventCode)) {
+    if (PUBLIC_MOTION_OPPOSITION_AMENDED_CODES.includes(entry.eventCode)) {
       return (
         !!previousDocument &&
         DocketEntry.isMotionResponseOrAmmendedResponse(
@@ -722,7 +722,7 @@ export class DocketEntry extends JoiValidationEntity {
 
       return false;
     } else if (
-      PUBLIC_MOTION_OPPOSITION_AMMENDED_CODES.includes(entry.eventCode)
+      PUBLIC_MOTION_OPPOSITION_AMENDED_CODES.includes(entry.eventCode)
     ) {
       if (
         DocketEntry.isMotionOrMotionResponsePublic(
