@@ -74,9 +74,18 @@ export const compareDockerSarif = (options: Options): void => {
     throw new Error(`Missing candidate SARIF: ${options.candidate}`);
   }
 
+  const normalizeBatchFinding = (finding: Finding): Finding => ({
+    ...finding,
+    uri:
+      finding.uri === 'library/docket-entry-zipper' ||
+      /^docket-entry-zipper-[a-z0-9-]+$/.test(finding.uri)
+        ? 'batch-image'
+        : finding.uri,
+  });
+
   const comparison = compareToolFindings({
-    stagingFindings: baselineFindings,
-    branchFindings: candidateFindings,
+    stagingFindings: baselineFindings.map(normalizeBatchFinding),
+    branchFindings: candidateFindings.map(normalizeBatchFinding),
     tool: 'trivy-image',
   });
 
