@@ -17,6 +17,7 @@ import {
   PrivatePractitioner,
   RawPrivatePractitioner,
 } from '@shared/business/entities/PrivatePractitioner';
+import { RawStatistic } from '@shared/business/entities/Statistic';
 import { UnknownAuthUser } from '@shared/business/entities/authUser/AuthUser';
 import { getCaseByDocketNumber } from '@web-api/persistence/postgres/cases/getCaseByDocketNumber';
 import { getMessagesByDocketNumber } from '@web-api/persistence/postgres/messages/getMessagesByDocketNumber';
@@ -40,7 +41,10 @@ import { upsertMessages } from '@web-api/persistence/postgres/messages/upsertMes
 import { withTransaction } from '@web-api/persistence/postgres/utils/transactions';
 
 const getStjStatisticAmounts = (
-  statistics?: { irsDeficiencyAmount?: number; irsTotalPenalties?: number }[],
+  statistics?: Pick<
+    RawStatistic,
+    'irsDeficiencyAmount' | 'irsTotalPenalties'
+  >[],
 ) =>
   (statistics ?? []).map(({ irsDeficiencyAmount, irsTotalPenalties }) => ({
     irsDeficiencyAmount,
