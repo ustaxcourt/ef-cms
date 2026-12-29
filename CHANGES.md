@@ -5,17 +5,10 @@
 These are GitHub settings, not deployment steps. See
 [Turning scanning on and off](docs/security/remediation/README.md#turning-scanning-on-and-off).
 
-### Before merging, in this repository
+### When this merges
 
-Set the variable. Otherwise every security job in this repository skips once this merges.
-
-```bash
-gh variable set GHA_SECURITY_SCANNING_ENABLED --body true
-```
-
-### Upstream
-
-No action. The variable is not set there, so scanning stays off. To turn it on later, follow
+No action. Do not set `GHA_SECURITY_SCANNING_ENABLED`: while it is unset, every security job
+skips, so current pipelines do not change. To turn scanning on later, follow
 [Turning scanning on upstream](docs/security/remediation/README.md#turning-scanning-on-upstream).
 
 </details>

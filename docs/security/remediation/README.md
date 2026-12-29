@@ -29,7 +29,8 @@ there. A fork does not get its parent's variables, so each fork that should scan
 - GitHub counts a skipped check as passing. A required `Security Gate` check does not block a
   merge while scanning is off, and it does not protect one either.
 - A new security workflow must be named `security-*.yml`, and every job's `if:` must start with
-  `vars.GHA_SECURITY_SCANNING_ENABLED == 'true' &&`, with any `||` inside parentheses.
+  `vars.GHA_SECURITY_SCANNING_ENABLED == 'true' &&`, or with `always() &&` and then the flag, with
+  any `||` inside parentheses.
   [`security-workflows-flag.test.ts`](../../../scripts/github-actions/security-workflows-flag.test.ts)
   fails if a job does not.
 
