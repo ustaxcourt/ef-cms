@@ -1,4 +1,4 @@
-<details><summary>DAW-42 - Security scanning feature flag</summary>
+<details><summary>DAW-37 - Security scanning feature flag</summary>
 
 ## Repository Settings
 
