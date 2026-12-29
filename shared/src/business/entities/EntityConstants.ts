@@ -60,6 +60,7 @@ export const CLERK_OF_COURT_DASHBOARD_LABELS = {
   EMPTY_MESSAGE_CURRENT_WEEK: 'There are no trial sessions for this week.',
   EMPTY_MESSAGE_NEXT_WEEK: 'There are no trial sessions for next week.',
   FIELD_START_DATE: 'Start Date',
+  FIELD_DUE_DATE: 'Due Date',
   FIELD_PROC_TYPE: 'Proc. Type',
   FIELD_CITY: 'City',
   FIELD_EST_END_DATE: 'Est. End Date',
@@ -1208,6 +1209,11 @@ export const PRACTITIONER_ASSOCIATION_DOCUMENT_TYPES_MAP = [
 
 export const PRACTITIONER_ASSOCIATION_DOCUMENT_TYPES =
   PRACTITIONER_ASSOCIATION_DOCUMENT_TYPES_MAP.map(d => d.documentType);
+
+export const IMMEDIATE_ASSOCIATION_EVENT_CODES =
+  PRACTITIONER_ASSOCIATION_DOCUMENT_TYPES_MAP.filter(
+    d => d.allowImmediateAssociation,
+  ).map(d => d.eventCode);
 
 export const PAY_GOV_METHOD = 'Pay.gov';
 

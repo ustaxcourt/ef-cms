@@ -26,6 +26,8 @@ ecr_image_manifest="$(aws ecr batch-get-image \
   --output text)"
 local_image_name="ef-cms-us-east-1:${tag}"
 local_image_exists=$(docker images -q "$local_image_name" 2> /dev/null)
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+ENVIRONMENTS_FILE="${SCRIPT_DIR}/../env/deployment-environments.json"
 
 if [[ -n "$ecr_image_manifest" ]]; then
   echo "Image version ${tag} already exists on ${ENV}."
@@ -40,22 +42,19 @@ if [[ -z "$CI" ]] || [[ "$CI" == "false" ]]; then
     deploy_now_prompt="Please select an environment that already has image version ${tag}, "
     deploy_now_prompt+="or choose to build the image locally or exit."
     echo "$deploy_now_prompt"
-    options=(
-      "exp1"
-      "exp2"
-      "exp3"
-      "exp4"
-      "exp5"
-      "exp6"
-      "exp7"
-      "exp8"
-      "exp9"
-      "dev"
-      "staging"
-      "test"
-      "build locally now"
-      "quit"
-    )
+    source_environment_options="$(node -e '
+const environments = require(process.argv[1]);
+const options = environments
+  .filter(({ canSourceEcrImage }) => canSourceEcrImage)
+  .map(({ code }) => code);
+if (options.length) process.stdout.write(options.join("\n") + "\n");
+' "$ENVIRONMENTS_FILE")"
+    [[ -z "$source_environment_options" ]] && echo "No image source environments are configured." >&2 && exit 1
+    options=()
+    while IFS= read -r option; do
+      options+=("$option")
+    done <<< "$source_environment_options"
+    options+=("build locally now" "quit")
     select choice in "${options[@]}"; do
       [[ "$choice" == "quit" ]] && exit 0
       [[ "$choice" == "build locally now" ]] && break

@@ -24,10 +24,16 @@ on:
       extra_artifact_path:
         default: ''
         type: string
+      extra_artifact_retention_days:
+        default: 90
+        type: number
       fetch_depth:
         default: 0
         type: number
       is_cypress:
+        default: false
+        type: boolean
+      cypress_videos_failure_only:
         default: false
         type: boolean
       record_jest_test_timings:
@@ -36,6 +42,18 @@ on:
       run_command:
         required: true
         type: string
+      upload_cypress_logs:
+        default: true
+        type: boolean
+      cypress_video_retention_days:
+        default: 90
+        type: number
+      cypress_log_retention_days:
+        default: 90
+        type: number
+      test_timing_retention_days:
+        default: 90
+        type: number
       upload_logs:
         default: false
         type: boolean
@@ -121,11 +139,12 @@ jobs:
           name: ${{ inputs.workflow_filename }}-dawson-output-shard-${{ inputs.ci_node_index }}
           path: /tmp/${{ inputs.workflow_filename }}-dawson-output-shard-${{ inputs.ci_node_index }}.txt
       - name: Upload Cypress logs
-        if: ${{ always() && inputs.is_cypress }}
+        if: ${{ always() && inputs.is_cypress && inputs.upload_cypress_logs }}
         uses: actions/upload-artifact@v7
         with:
           name: ${{ inputs.workflow_filename }}-cypress-output-shard-${{ inputs.ci_node_index }}
           path: /tmp/cypress-logs/${{ inputs.workflow_filename }}-cypress-output-shard-${{ inputs.ci_node_index }}.txt
+          retention-days: ${{ inputs.cypress_log_retention_days }}
       - name: Compile Cypress Videos
         if: ${{ always() && inputs.is_cypress }}
         run: |
@@ -137,23 +156,27 @@ jobs:
             mv ${{ github.workspace }}/cypress/local-only/videos/* /tmp/cypress-videos/
           fi
       - name: Upload Cypress videos
-        if: ${{ always() && inputs.is_cypress }}
+        if: ${{ always() && inputs.is_cypress && (!inputs.cypress_videos_failure_only || failure()) }}
         uses: actions/upload-artifact@v7
         with:
           name: ${{ inputs.workflow_filename }}-cypress-videos-shard-${{ inputs.ci_node_index }}
           path: /tmp/cypress-videos
+          if-no-files-found: ignore
+          retention-days: ${{ inputs.cypress_video_retention_days }}
       - name: Upload extra artifact
         if: ${{ inputs.extra_artifact_name != '' && inputs.extra_artifact_path != '' && !inputs.extra_artifact_if_always }}
         uses: actions/upload-artifact@v7
         with:
           name: ${{ inputs.workflow_filename }}-${{ inputs.extra_artifact_name }}-shard-${{ inputs.ci_node_index }}
           path: ${{ inputs.extra_artifact_path }}
+          retention-days: ${{ inputs.extra_artifact_retention_days }}
       - name: Upload extra artifact (even in case of failure)
         if: ${{ always() && inputs.extra_artifact_name != '' && inputs.extra_artifact_path != '' && inputs.extra_artifact_if_always }}
         uses: actions/upload-artifact@v7
         with:
           name: ${{ inputs.workflow_filename }}-${{ inputs.extra_artifact_name }}-shard-${{ inputs.ci_node_index }}
           path: ${{ inputs.extra_artifact_path }}
+          retention-days: ${{ inputs.extra_artifact_retention_days }}
       - name: Store shard test file timings
         uses: actions/upload-artifact@v7
         if: success()
@@ -161,3 +184,4 @@ jobs:
           if-no-files-found: ignore
           name: ${{ inputs.workflow_filename }}-historical-test-file-times-shard-${{ inputs.ci_node_index }}
           path: ${{ env.TEST_FILE_TIMINGS_SHARD_FILE }}
+          retention-days: ${{ inputs.test_timing_retention_days }}

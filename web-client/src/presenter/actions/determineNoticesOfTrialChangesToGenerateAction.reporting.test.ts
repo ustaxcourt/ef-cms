@@ -7,9 +7,8 @@ import { determineNoticesOfTrialChangesToGenerateAction } from './determineNotic
 import { presenter } from '@web-client/presenter/presenter-mock';
 import { runAction } from '@web-client/presenter/test.cerebral';
 
-// Unlike determineNoticesOfTrialChangesToGenerateAction.test.ts, the "should
-// generate notice" utilities are NOT mocked here, so these tests exercise the
-// real rules that decide whether a confirmation modal is shown.
+// The "should generate notice" utilities are not mocked here, unlike the main test
+// file, so these tests run the real rules that decide whether a modal shows.
 describe('determineNoticesOfTrialChangesToGenerateAction for Reporting sessions', () => {
   const TRIAL_SESSION_ID = '959c4338-0fac-42eb-b0eb-d53b8d0195cc';
 

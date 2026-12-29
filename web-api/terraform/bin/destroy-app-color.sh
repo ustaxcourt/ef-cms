@@ -34,7 +34,7 @@ fi
 echo "Running terraform with the following environment configs:"
 echo "  - BOUNCE_ALERT_RECIPIENTS=${BOUNCE_ALERT_RECIPIENTS}"
 echo "  - BOUNCED_EMAIL_RECIPIENT=${BOUNCED_EMAIL_RECIPIENT}"
-echo "  - CIRCLE_BRANCH=${CIRCLE_BRANCH}"
+echo "  - CI=${CI:-}"
 echo "  - COGNITO_SUFFIX=${COGNITO_SUFFIX}"
 echo "  - COLOR=${COLOR}"
 echo "  - DEFAULT_ACCOUNT_PASS=${DEFAULT_ACCOUNT_PASS}"
@@ -87,7 +87,7 @@ npm run build:assets
 # exit on any failure
 set -eo pipefail
 
-if [ -z "${CIRCLE_BRANCH}" ]; then # Build lambda layer for generating pdfs.
+if [ -z "${CI:-}" ]; then # Build lambda layer for generating pdfs.
   pushd ../../../runtimes/puppeteer/
   sh build-local.sh
   popd

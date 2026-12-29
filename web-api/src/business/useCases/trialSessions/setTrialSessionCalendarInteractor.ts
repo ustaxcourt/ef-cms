@@ -237,7 +237,6 @@ export const setTrialSessionCalendarInteractor = async (
       ...manuallyAddedQcIncompleteCaseEntities,
     ];
 
-    // Each case on a Reporting calendar gets a deadline for its Pretrial Memorandum on the session due date
     const pretrialMemorandumDeadlines = trialSessionEntity.isReporting()
       ? caseEntitiesToCalendar.map(calendaredCase =>
           new CaseDeadline({

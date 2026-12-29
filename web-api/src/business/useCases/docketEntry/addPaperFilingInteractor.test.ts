@@ -6,6 +6,8 @@ import '@web-api/persistence/postgres/docketEntries/mocks.jest';
 import '@web-api/persistence/postgres/messages/mocks.jest';
 import '@web-api/persistence/postgres/workitems/mocks.jest';
 import '@web-api/persistence/postgres/utils/mocks.jest';
+import { getDocketEntriesByDocumentIds } from '@web-api/persistence/postgres/docketEntries/getDocketEntriesByDocumentIds';
+import { InvalidRequest } from '@web-api/errors/errors';
 jest.mock(
   '@web-api/business/useCaseHelper/caseAssociation/updateCaseAndAssociations',
 );
@@ -130,6 +132,57 @@ describe('addPaperFilingInteractor', () => {
     );
 
     expect(getUniqueId).toHaveBeenCalled();
+    expect(getDocketEntriesByDocumentIds).not.toHaveBeenCalled();
+  });
+
+  it('should throw InvalidRequest when the supplied documentStorageId is already attached to a docket entry', async () => {
+    jest.mocked(getDocketEntriesByDocumentIds).mockResolvedValueOnce([
+      {
+        docketEntryId: 'existing-entry',
+        docketNumber: '101-20',
+        documentContentsId: null,
+        documentIdBeforeSignature: null,
+        documentStorageId: 'existing-storage',
+      },
+    ]);
+
+    await expect(
+      addPaperFilingInteractor(
+        applicationContext,
+        defaultParameters,
+        mockDocketClerkUser,
+      ),
+    ).rejects.toThrow(InvalidRequest);
+
+    expect(getDocketEntriesByDocumentIds).toHaveBeenCalledWith({
+      documentIds: [defaultParameters.documentStorageId],
+    });
+    expect(getUniqueId).not.toHaveBeenCalled();
+  });
+
+  it('should ignore client-supplied storage ids in documentMetadata', async () => {
+    defaultParameters.documentMetadata = {
+      ...defaultParameters.documentMetadata,
+      documentContentsId: 'spoofed-contents-id',
+      documentIdBeforeSignature: 'spoofed-before-signature-id',
+      documentStorageId: 'spoofed-storage-id',
+    } as any;
+
+    await addPaperFilingInteractor(
+      applicationContext,
+      defaultParameters,
+      mockDocketClerkUser,
+    );
+
+    const savedEntry =
+      updateCaseAndAssociations.mock.calls[0][0].caseToUpdate.docketEntries.find(
+        d => d.docketEntryId === defaultParameters.documentStorageId,
+      );
+    expect(savedEntry).toMatchObject({
+      documentStorageId: defaultParameters.documentStorageId,
+    });
+    expect(savedEntry?.documentContentsId).toBeUndefined();
+    expect(savedEntry?.documentIdBeforeSignature).toBeUndefined();
   });
 
   it('should throw an error when the documentMetadata is not provided', async () => {

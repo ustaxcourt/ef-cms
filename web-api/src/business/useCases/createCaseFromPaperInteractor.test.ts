@@ -1,7 +1,9 @@
 import '@web-api/persistence/postgres/cases/mocks.jest';
+import '@web-api/persistence/postgres/docketEntries/mocks.jest';
 import '@web-api/persistence/postgres/users/mocks.jest';
 import '@web-api/persistence/postgres/workitems/mocks.jest';
 import '@web-api/persistence/postgres/utils/mocks.jest';
+import { getDocketEntriesByDocumentIds } from '@web-api/persistence/postgres/docketEntries/getDocketEntriesByDocumentIds';
 import {
   CASE_STATUS_TYPES,
   CASE_TYPES_MAP,
@@ -13,7 +15,7 @@ import {
   PETITIONS_SECTION,
   ROLES,
 } from '@shared/business/entities/EntityConstants';
-import { UnauthorizedError } from '@web-api/errors/errors';
+import { InvalidRequest, UnauthorizedError } from '@web-api/errors/errors';
 import { applicationContext } from '@shared/business/test/createTestApplicationContext';
 import { createCaseFromPaperInteractor } from './createCaseFromPaperInteractor';
 import { createISODateString } from '@shared/business/utilities/DateHandler';
@@ -80,6 +82,130 @@ describe('createCaseFromPaperInteractor', () => {
         mockPetitionerUser,
       ),
     ).rejects.toThrow(new UnauthorizedError('Unauthorized'));
+  });
+
+  it('should throw InvalidRequest and not create the case when petitionFileId is missing', async () => {
+    await expect(
+      createCaseFromPaperInteractor(
+        applicationContext,
+        { petitionMetadata: {}, stinFileId: 'stin-1' } as any,
+        mockPetitionsClerkUser,
+      ),
+    ).rejects.toThrow(new InvalidRequest('petitionFileId is required'));
+
+    expect(
+      applicationContext.getUseCaseHelpers().createCaseAndAssociations,
+    ).not.toHaveBeenCalled();
+  });
+
+  it('should throw InvalidRequest and not create the case when a supplied file id is already attached to a docket entry', async () => {
+    jest.mocked(getDocketEntriesByDocumentIds).mockResolvedValueOnce([
+      {
+        docketEntryId: 'existing-entry',
+        docketNumber: '101-20',
+        documentContentsId: null,
+        documentIdBeforeSignature: null,
+        documentStorageId: 'existing-storage',
+      },
+    ]);
+
+    await expect(
+      createCaseFromPaperInteractor(
+        applicationContext,
+        {
+          applicationForWaiverOfFilingFeeFileId: 'apw-1',
+          attachmentToPetitionFileId: 'atp-1',
+          corporateDisclosureFileId: 'cds-1',
+          petitionFileId: 'petition-1',
+          petitionMetadata: {},
+          requestForPlaceOfTrialFileId: 'rqt-1',
+          stinFileId: 'stin-1',
+        } as any,
+        mockPetitionsClerkUser,
+      ),
+    ).rejects.toThrow(InvalidRequest);
+
+    expect(getDocketEntriesByDocumentIds).toHaveBeenCalledWith({
+      documentIds: ['petition-1', 'apw-1', 'atp-1', 'cds-1', 'rqt-1', 'stin-1'],
+    });
+    expect(
+      applicationContext.getUseCaseHelpers().createCaseAndAssociations,
+    ).not.toHaveBeenCalled();
+  });
+
+  it('should ignore docket entries and correspondence supplied in petitionMetadata so they cannot reference other cases documents', async () => {
+    const forgedDocketEntry = {
+      docketEntryId: 'b7d1f0e2-3c4a-4e5b-9f6a-7b8c9d0e1f2a',
+      documentContentsId: '5e6f7a8b-9c0d-4e1f-8a2b-3c4d5e6f7a8b',
+      documentIdBeforeSignature: '9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d',
+      documentStorageId: 'f1e2d3c4-b5a6-4978-8a9b-0c1d2e3f4a5b',
+      documentTitle: 'Order',
+      documentType: 'Order',
+      eventCode: 'O',
+      filedBy: 'Test Petitionsclerk',
+      isOnDocketRecord: true,
+    };
+    const forgedCorrespondence = {
+      correspondenceId: 'c0ffee00-1234-4abc-8def-0123456789ab',
+      documentTitle: 'Correspondence',
+      filedBy: 'Test Petitionsclerk',
+      filingDate: date,
+    };
+
+    const petitionFileId = '413f62ce-d7c8-446e-aeda-14a2a625a626';
+
+    await createCaseFromPaperInteractor(
+      applicationContext,
+      {
+        petitionFileId,
+        petitionMetadata: {
+          archivedCorrespondences: [forgedCorrespondence],
+          archivedDocketEntries: [forgedDocketEntry],
+          caseCaption: 'caseCaption',
+          caseType: CASE_TYPES_MAP.other,
+          correspondence: [forgedCorrespondence],
+          docketEntries: [forgedDocketEntry],
+          filingType: 'Myself',
+          hasIrsNotice: false,
+          mailingDate: 'testing',
+          partyType: PARTY_TYPES.petitioner,
+          petitionFile: new File([], 'petitionFile.pdf'),
+          petitionFileSize: 1,
+          petitionPaymentStatus: PAYMENT_STATUS.UNPAID,
+          petitioners: [
+            {
+              address1: '99 South Oak Lane',
+              city: 'Dignissimos voluptat',
+              contactType: CONTACT_TYPES.primary,
+              countryType: COUNTRY_TYPES.DOMESTIC,
+              name: 'Diana Prince',
+              phone: '+1 (215) 128-6587',
+              postalCode: '69580',
+              state: 'AR',
+            },
+          ],
+          orderDesignatingPlaceOfTrial: true,
+          procedureType: 'Small',
+          receivedAt: applicationContext.getUtilities().createISODateString(),
+        },
+      } as any,
+      mockPetitionsClerkUser,
+    );
+
+    const { caseToCreate } = (
+      applicationContext.getUseCaseHelpers()
+        .createCaseAndAssociations as jest.Mock
+    ).mock.calls[0][0];
+
+    expect(
+      caseToCreate.docketEntries.map(entry => entry.docketEntryId),
+    ).toEqual([petitionFileId]);
+    expect(caseToCreate.docketEntries[0].documentStorageId).toEqual(
+      petitionFileId,
+    );
+    expect(caseToCreate.archivedDocketEntries).toEqual([]);
+    expect(caseToCreate.archivedCorrespondences).toEqual([]);
+    expect(caseToCreate.correspondence).toEqual([]);
   });
 
   it('creates a new case from paper and returns a case with a history of case statuses', async () => {

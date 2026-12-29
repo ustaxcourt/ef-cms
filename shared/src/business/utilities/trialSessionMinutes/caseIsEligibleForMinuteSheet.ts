@@ -9,7 +9,6 @@ import {
 } from '@shared/business/utilities/DateHandler';
 import { TRIAL_SESSION_PROCEEDING_TYPES } from '@shared/business/entities/EntityConstants';
 
-// Cases on Reporting sessions never have minute sheets
 const isReportingSession = (trialSession: RawTrialSession): boolean =>
   trialSession.proceedingType === TRIAL_SESSION_PROCEEDING_TYPES.reporting;
 

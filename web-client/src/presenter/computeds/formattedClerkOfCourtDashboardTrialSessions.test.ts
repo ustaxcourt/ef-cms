@@ -1,4 +1,5 @@
 import {
+  CLERK_OF_COURT_DASHBOARD_LABELS,
   DAYS_IN_WEEK,
   DAYS_TO_WEEK_END,
   SESSION_STATUS_TYPES,
@@ -346,6 +347,46 @@ describe('formattedClerkOfCourtDashboardTrialSessions', () => {
       expect(session.formattedEstimatedEndDate).toMatch(
         /^\d{2}\/\d{2}\/\d{2}$/,
       );
+    });
+
+    it('sets isReportingSession and the Due Date label only for Reporting sessions', () => {
+      const result = runCompute(formattedClerkOfCourtDashboardTrialSessions, {
+        state: {
+          clerkOfCourtDashboardTrialSessions: {
+            data: {
+              trialSessions: [
+                createTrialSession({
+                  proceedingType: TRIAL_SESSION_PROCEEDING_TYPES.reporting,
+                  trialSessionId: 'reporting',
+                }),
+                createTrialSession({
+                  proceedingType: TRIAL_SESSION_PROCEEDING_TYPES.inPerson,
+                  trialSessionId: 'in-person',
+                }),
+              ],
+              weeks: getWeeks(),
+            },
+            status: 'loaded',
+          },
+        },
+      });
+
+      const sessions = [
+        ...result.formattedCurrentWeekSessions,
+        ...result.formattedNextWeekSessions,
+      ];
+      expect(
+        sessions.find(s => s.trialSessionId === 'reporting'),
+      ).toMatchObject({
+        isReportingSession: true,
+        startDateLabel: CLERK_OF_COURT_DASHBOARD_LABELS.FIELD_DUE_DATE,
+      });
+      expect(
+        sessions.find(s => s.trialSessionId === 'in-person'),
+      ).toMatchObject({
+        isReportingSession: false,
+        startDateLabel: CLERK_OF_COURT_DASHBOARD_LABELS.FIELD_START_DATE,
+      });
     });
 
     it('handles sessions without trialClerk', () => {

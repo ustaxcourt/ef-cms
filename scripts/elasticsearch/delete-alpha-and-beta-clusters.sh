@@ -7,7 +7,15 @@ set -e
   "AWS_ACCESS_KEY_ID" \
   "AWS_SECRET_ACCESS_KEY"
 
-[[ "$ENV" == "prod" ]] && echo "This script is for lower environments only" && exit 1
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+PRODUCTION_ENVIRONMENT_CODE="$(node -e '
+const environments = require(process.argv[1]);
+const environment = environments.find(({ isProduction }) => isProduction);
+if (!environment) throw new Error("No production environment is configured");
+process.stdout.write(environment.code);
+' "${SCRIPT_DIR}/../env/deployment-environments.json")"
+
+[[ "$ENV" == "$PRODUCTION_ENVIRONMENT_CODE" ]] && echo "This script is for lower environments only" && exit 1
 
 # shellcheck disable=SC1091
 source ./scripts/helpers/opensearch-domain-exists.sh

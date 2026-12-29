@@ -1073,6 +1073,34 @@ describe('run-cypress', () => {
       expect(dependencies.env.CYPRESS_DEPLOYING_COLOR).toBe('green');
     });
 
+    it('passes temporary AWS session tokens to Cypress in CI', async () => {
+      const dependencies = createDependencies();
+      dependencies.env.CI = 'true';
+      dependencies.env.ENV = 'stg';
+      dependencies.env.CURRENT_COLOR = 'blue';
+      dependencies.env.EFCMS_DOMAIN = 'example.com';
+      dependencies.env.AWS_ACCESS_KEY_ID = 'aws-key';
+      dependencies.env.AWS_SECRET_ACCESS_KEY = 'aws-secret';
+      dependencies.env.AWS_SESSION_TOKEN = 'aws-session-token';
+      dependencies.cypressRunner.run.mockResolvedValue({
+        runs: [],
+        totalFailed: 0,
+      });
+
+      await runCypressWithTiming({
+        configFile: 'cypress.config.ts',
+        current: false,
+        dependencies,
+        outputFilePath: 'results.json',
+      });
+
+      expect(dependencies.env.CYPRESS_AWS_ACCESS_KEY_ID).toBe('aws-key');
+      expect(dependencies.env.CYPRESS_AWS_SECRET_ACCESS_KEY).toBe('aws-secret');
+      expect(dependencies.env.CYPRESS_AWS_SESSION_TOKEN).toBe(
+        'aws-session-token',
+      );
+    });
+
     it('sets correct environment variables for deployed environment (blue)', async () => {
       const dependencies = createDependencies();
       dependencies.env.ENV = 'stg';

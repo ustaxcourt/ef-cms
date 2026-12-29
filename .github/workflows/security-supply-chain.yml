@@ -58,7 +58,7 @@ jobs:
       - name: lockfile-lint
         continue-on-error: true
         run: |
-          npx lockfile-lint@5.1.0 \
+          npx lockfile-lint@5.1.1 \
             --path package-lock.json \
             --type npm \
             --allowed-hosts npm \

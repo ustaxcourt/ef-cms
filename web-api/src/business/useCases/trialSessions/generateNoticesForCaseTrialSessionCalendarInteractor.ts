@@ -47,9 +47,7 @@ type StandingOrderDocument = {
 };
 
 /**
- * generates the notice that tells the parties about the trial session: a
- * Notice of Assignment of Judge for Reporting sessions, otherwise a Notice of
- * Trial
+ * generates a Notice of Assignment of Judge for Reporting sessions, otherwise a Notice of Trial
  */
 const generateNoticeDocument = async ({
   applicationContext,
@@ -117,8 +115,7 @@ const generateNoticeDocument = async ({
 };
 
 /**
- * generates the standing order served with the notice: a Standing Scheduling
- * Order for Reporting sessions, otherwise a Standing Pretrial Order
+ * generates a Standing Scheduling Order for Reporting sessions, otherwise a Standing Pretrial Order
  */
 const generateStandingOrderDocument = async ({
   applicationContext,

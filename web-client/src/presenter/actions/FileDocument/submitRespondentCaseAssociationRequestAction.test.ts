@@ -24,7 +24,24 @@ describe('submitRespondentCaseAssociationRequestAction', () => {
     ).not.toHaveBeenCalled();
   });
 
-  it('should call submitCaseAssociationRequestInteractor when the logged in user is an IRS practitioner', async () => {
+  it('should not call submitCaseAssociationRequestInteractor when the IRS practitioner is already on the case', async () => {
+    await runAction(submitRespondentCaseAssociationRequestAction, {
+      modules: { presenter },
+      state: {
+        caseDetail: {
+          docketNumber: MOCK_CASE.docketNumber,
+          irsPractitioners: [{ userId: irsPractitionerUser.userId }],
+        },
+        user: irsPractitionerUser,
+      },
+    });
+
+    expect(
+      applicationContext.getUseCases().submitCaseAssociationRequestInteractor,
+    ).not.toHaveBeenCalled();
+  });
+
+  it('should call submitCaseAssociationRequestInteractor when the logged in user is an IRS practitioner who is not on the case', async () => {
     await runAction(submitRespondentCaseAssociationRequestAction, {
       modules: { presenter },
       state: {

@@ -12,6 +12,10 @@ import {
   type GitHubPullRequest,
 } from './github-client';
 import type { CoverageSummary } from '../github-actions/suite-coverage.helpers';
+import {
+  PRODUCTION_ENVIRONMENT_BRANCH,
+  STAGING_ENVIRONMENT_BRANCH,
+} from '../github-actions/deployment-environment.helpers';
 
 describe('github-client', () => {
   const issue: GitHubIssue = {
@@ -94,7 +98,7 @@ describe('github-client', () => {
         'pr',
         'list',
         '--base',
-        'prod',
+        PRODUCTION_ENVIRONMENT_BRANCH,
         '--state',
         'merged',
         '--limit',
@@ -111,7 +115,7 @@ describe('github-client', () => {
         'pr',
         'list',
         '--base',
-        'staging',
+        STAGING_ENVIRONMENT_BRANCH,
         '--state',
         'merged',
         '--search',
@@ -149,7 +153,7 @@ describe('github-client', () => {
     });
 
     await expect(client.getLatestProdPullRequest()).rejects.toThrow(
-      'Unable to determine the latest merged prod pull request timestamp.',
+      `Unable to determine the latest merged ${PRODUCTION_ENVIRONMENT_BRANCH} pull request timestamp.`,
     );
   });
 

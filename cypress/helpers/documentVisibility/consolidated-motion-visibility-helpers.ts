@@ -17,6 +17,7 @@ import {
   fileIrsAnswer,
   fileLeaveWithLodgedSecondaryOnGroup,
 } from './file-motion-visibility';
+import { associatePrivatePractitionerOnCase } from '../practitioner/associate-practitioner-to-case';
 
 const DOJ_RESPONDENT_BAR_NUMBER = 'WN7777';
 
@@ -61,32 +62,15 @@ export function createConsolidatedGroupWithOneMember(): Cypress.Chainable<Consol
   );
 }
 
-export function associatePrivatePractitionerOnCase(
-  docketNumber: string,
-  petitionerName: string,
-): void {
-  loginAsPrivatePractitioner();
-  externalUserSearchesDocketNumber(docketNumber);
-  cy.get('[data-testid="request-represent-a-party-button"]').click();
-  selectTypeaheadInput(
-    'case-association-document-type-search',
-    'Entry of Appearance',
-  );
-  cy.get(`[data-testid="filer-${petitionerName}, Petitioner"]`).click();
-  cy.get('[data-testid="auto-generation"]').should('exist');
-  cy.get('[data-testid="request-access-submit-document"]').click();
-  cy.get('[data-testid="entry-of-appearance-pdf-preview"]').should('exist');
-  cy.get('[data-testid="submit-represent-a-party-button"]').click();
-  cy.get('[data-testid="document-download-link-EA"]').should('exist');
-}
-
 export function preparePrivatePractitionerConsolidatedFiler(
   group: ConsolidatedGroupFixture,
 ): void {
+  loginAsPrivatePractitioner();
   associatePrivatePractitionerOnCase(
     group.leadDocketNumber,
     group.leadPetitionerName,
   );
+  loginAsPrivatePractitioner();
   associatePrivatePractitionerOnCase(
     group.memberDocketNumber,
     group.memberPetitionerName,

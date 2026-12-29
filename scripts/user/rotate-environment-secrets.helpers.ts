@@ -6,6 +6,10 @@ import { AssumeRoleCommand, STSClient } from '@aws-sdk/client-sts';
 import { InvokeCommand, LambdaClient } from '@aws-sdk/client-lambda';
 import { PutParameterCommand, SSMClient } from '@aws-sdk/client-ssm';
 import {
+  PRODUCTION_ENVIRONMENT_CODE,
+  TEST_ENVIRONMENT_CODE,
+} from '../github-actions/deployment-environment.helpers';
+import {
   GetSecretValueCommand,
   PutSecretValueCommand,
   SecretsManagerClient,
@@ -48,7 +52,10 @@ export const rotateSecrets = async ({
 
   console.log(`Rotating secrets for Environment: ${env}\n`);
 
-  const isDevelopmentEnvironment = !['prod', 'test'].includes(env);
+  const isDevelopmentEnvironment = ![
+    PRODUCTION_ENVIRONMENT_CODE,
+    TEST_ENVIRONMENT_CODE,
+  ].includes(env);
 
   const secrets = await loadSecrets({
     region,
@@ -203,7 +210,7 @@ export const invokePasswordUpdateLambdaInVaultAccount = async ({
 const getLambdaParameters = (
   env: string,
 ): { [key: string]: string } | undefined => {
-  if (env === 'test') {
+  if (env === TEST_ENVIRONMENT_CODE) {
     return {
       collection_name: 'DAWSON Passwords',
       item_prefix: 'DAWSON (test)',

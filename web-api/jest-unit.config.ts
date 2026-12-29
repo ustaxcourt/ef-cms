@@ -63,6 +63,8 @@ const config: Config = {
     '!src/persistence/batch/getBatchClient.ts',
     '!src/notifications/getNotificationService.ts',
     '!src/lambdas/**/*',
+    'src/lambdas/switch-colors/switch-colors-cron.{js,ts}',
+    'src/lambdas/switch-colors/switch-colors-cron.helpers.{js,ts}',
     '!src/gateways/openSearch/openSearchGateway.ts',
     '!src/gateways/message/getMessagingClient.ts',
     '!src/gateways/lambda/getLambdaClient.ts',

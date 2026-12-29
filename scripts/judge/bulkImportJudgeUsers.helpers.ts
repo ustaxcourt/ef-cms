@@ -1,14 +1,12 @@
 import { RawUser } from '@shared/business/entities/User';
 import { chunk } from 'lodash';
 import { createApplicationContext } from '@web-api/applicationContext';
-import { createOrUpdateUser } from '../../../shared/admin-tools/user/admin';
+import { createOrUpdateUser } from '../../shared/admin-tools/user/admin';
 import { environment } from '@web-api/environment';
 import { gatherRecords, getCsvOptions } from '@shared/tools/helpers';
-import {
-  getUserPoolId,
-} from '../../../shared/admin-tools/util';
+import { getUserPoolId } from '../../shared/admin-tools/util';
 import { parse } from 'csv-parse';
-import { readCsvFile } from '../../../web-api/importHelpers';
+import { readCsvFile } from '../../web-api/importHelpers';
 
 export const CSV_HEADERS = [
   'name',
@@ -19,13 +17,13 @@ export const CSV_HEADERS = [
   'section',
   'isSeniorJudge',
   'judgePhoneNumber',
-  'accountStatus'
+  'accountStatus',
 ];
 
 const { DEFAULT_ACCOUNT_PASS } = process.env;
 
 export const init = async () => {
-  const filePath = './scripts/circleci/judge/judge_users.csv';
+  const filePath = './scripts/judge/judge_users.csv';
   const csvOptions = getCsvOptions(CSV_HEADERS);
   const userPoolId = await getUserPoolId();
   environment.userPoolId = userPoolId;

@@ -2,12 +2,8 @@ import { REPORTING_CALENDAR_DEADLINE_DESCRIPTION } from '@shared/business/entiti
 import { calculateDate } from '@shared/business/utilities/DateHandler';
 import { pgUpdateTable } from '@web-api/persistence/postgres/utils/operation/pgUpdateTable';
 
-/**
- * Moves the deadlines that a Reporting calendar created to the new due date.
- * Only deadlines that this trial session created are changed, so deadlines that
- * users added are left alone. A user's edits to a created deadline are overwritten,
- * so it always has the Reporting calendar description and the session due date.
- */
+// Matches by trialSessionId so deadlines that users added do not move. User edits
+// to a created deadline are overwritten with the session due date and description.
 export const updateReportingCalendarDeadlineDates = async ({
   docketNumbers,
   newDueDate,

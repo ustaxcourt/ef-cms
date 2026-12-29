@@ -34,6 +34,7 @@ import { getCasesByDocketNumbers } from '@web-api/persistence/postgres/cases/get
 import { retrySettled } from '@web-api/utilities/retrySettled';
 import { settlePromises } from '@web-api/utilities/settlePromises';
 import { getUserById } from '@web-api/persistence/postgres/users/getUserById';
+import { verifyUploadedDocumentIdsAreUnused } from '@web-api/business/useCaseHelper/caseAssociation/verifyUploadedDocumentIdsAreUnused';
 import { updateCaseAndAssociations } from '@web-api/business/useCaseHelper/caseAssociation/updateCaseAndAssociations';
 import {
   onTransactionCommit,
@@ -224,6 +225,8 @@ export const fileExternalDocument = async (
     .map(([docketEntryId]) => docketEntryId)
     .filter((id): id is string => !!id);
 
+  await verifyUploadedDocumentIdsAreUnused({ documentIds: docketEntryIds });
+
   const BATCH_SIZE = 3;
   for (let i = 0; i < docketEntryIds.length; i += BATCH_SIZE) {
     const batch = docketEntryIds.slice(i, i + BATCH_SIZE);
@@ -258,6 +261,8 @@ export const fileExternalDocument = async (
               ...baseMetadata,
               ...metadata,
               docketEntryId,
+              documentContentsId: undefined,
+              documentIdBeforeSignature: undefined,
               documentStorageId: docketEntryId,
               multiDocketedOn: docketNumbers.length > 1 ? docketNumbers : [],
               originallyFiledDocketNumber: docketNumber,

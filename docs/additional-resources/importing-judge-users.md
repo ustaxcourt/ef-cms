@@ -3,13 +3,13 @@
 To import judge users into the system in bulk:
 
 ```
-ENV=[ENV] npx ts-node --transpile-only ./scripts/circleci/judge/bulkImportJudgeUsers.ts
+ENV=[ENV] npx ts-node --transpile-only ./scripts/judge/bulkImportJudgeUsers.ts
 ```
 
 Locally:
 
 ```
-ENV=local ts-node ./scripts/circleci/judge/bulkImportJudgeUsers.ts
+ENV=local ts-node ./scripts/judge/bulkImportJudgeUsers.ts
 ```
 
 A CSV file is included in the repo: judge_users.csv. The data fields should be in the same order as the provided CSV file.

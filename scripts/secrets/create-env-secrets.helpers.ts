@@ -4,12 +4,13 @@ import {
   SecretsManagerClient,
 } from '@aws-sdk/client-secrets-manager';
 import { type ScriptConfig } from '../helpers/parseArgsAndEnvVars';
+import { PRODUCTION_ENVIRONMENT_CODE } from '../github-actions/deployment-environment.helpers';
 import { getRepoName } from './createSecretsHelpers';
 import { makeNewPassword } from '../user/make-new-password';
 
 export const createEnvSecretsScriptConfig: ScriptConfig = {
   description:
-    'create-env-secrets - Creates the "[env]_deploy" secrets in AWS Secrets Manager',
+    'create-env-secrets - Creates the "[env]_deploy" secret in AWS Secrets Manager',
   environment: {
     // not using ACCESS_KEY_ID; we haven't deployed the dawson_dev role yet
     awsProfile: 'AWS_PROFILE',
@@ -223,8 +224,8 @@ export const createEnvSecrets = async ({
   update,
   zendeskUserEmail,
 }: CreateEnvSecretsParams): Promise<void> => {
-  if (env === 'prod') {
-    console.log('Do not use in prod');
+  if (env === PRODUCTION_ENVIRONMENT_CODE) {
+    console.log(`Do not use in ${PRODUCTION_ENVIRONMENT_CODE}`);
     process.exit(1);
     return;
   }

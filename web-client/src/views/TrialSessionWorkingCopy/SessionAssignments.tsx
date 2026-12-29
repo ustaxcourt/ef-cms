@@ -8,6 +8,54 @@ export const SessionAssignments = connect(
     formattedTrialSessionDetails: state.formattedTrialSessionDetails,
   },
   function SessionAssignments({ formattedTrialSessionDetails }) {
+    const { isReportingSession } = formattedTrialSessionDetails;
+
+    const irsCalendarAdministrator = (
+      <div className="grid-col-6">
+        <p className="label">IRS calendar administrator</p>
+        {!formattedTrialSessionDetails.formattedIrsCalendarAdministratorInfo && (
+          <p
+            className="margin-bottom-0 word-wrap-break-word"
+            data-testid="irs-calendar-admin-info"
+          >
+            {formattedTrialSessionDetails.formattedIrsCalendarAdministrator}
+          </p>
+        )}
+
+        {formattedTrialSessionDetails.formattedIrsCalendarAdministratorInfo && (
+          <div
+            className="margin-bottom-0 word-wrap-break-word"
+            data-testid="irs-calendar-admin-info"
+          >
+            <div data-testid="irs-calendar-admin-info-name">
+              {
+                formattedTrialSessionDetails
+                  .formattedIrsCalendarAdministratorInfo.name
+              }
+            </div>
+            <div
+              data-testid="irs-calendar-admin-info-email"
+              style={{
+                overflowWrap: 'break-word',
+                wordBreak: 'break-all',
+              }}
+            >
+              {
+                formattedTrialSessionDetails
+                  .formattedIrsCalendarAdministratorInfo.email
+              }
+            </div>
+            <div data-testid="irs-calendar-admin-info-phone">
+              {
+                formattedTrialSessionDetails
+                  .formattedIrsCalendarAdministratorInfo.phone
+              }
+            </div>
+          </div>
+        )}
+      </div>
+    );
+
     return (
       <div className="card trial-session-card height-full">
         <div className="content-wrapper">
@@ -23,7 +71,9 @@ export const SessionAssignments = connect(
                   {formattedTrialSessionDetails.formattedChambersPhoneNumber}
                 </p>
               </div>
-              {!formattedTrialSessionDetails.isReportingSession && (
+              {isReportingSession ? (
+                irsCalendarAdministrator
+              ) : (
                 <div className="grid-col-6">
                   <p className="label">Trial clerk</p>
                   <p data-testid="assignments-sessions-trial-clerk">
@@ -33,14 +83,14 @@ export const SessionAssignments = connect(
               )}
             </div>
 
-            <div
-              className={classNames(
-                'grid-row grid-gap',
-                formattedTrialSessionDetails.showSwingSession &&
-                  'margin-bottom-8',
-              )}
-            >
-              {!formattedTrialSessionDetails.isReportingSession && (
+            {!isReportingSession && (
+              <div
+                className={classNames(
+                  'grid-row grid-gap',
+                  formattedTrialSessionDetails.showSwingSession &&
+                    'margin-bottom-8',
+                )}
+              >
                 <div className="grid-col-6">
                   <p className="label">Court reporter</p>
                   <p
@@ -50,53 +100,9 @@ export const SessionAssignments = connect(
                     {formattedTrialSessionDetails.formattedCourtReporter}
                   </p>
                 </div>
-              )}
-              <div className="grid-col-6">
-                <p className="label">IRS calendar administrator</p>
-                {!formattedTrialSessionDetails.formattedIrsCalendarAdministratorInfo && (
-                  <p
-                    className="margin-bottom-0 word-wrap-break-word"
-                    data-testid="irs-calendar-admin-info"
-                  >
-                    {
-                      formattedTrialSessionDetails.formattedIrsCalendarAdministrator
-                    }
-                  </p>
-                )}
-
-                {formattedTrialSessionDetails.formattedIrsCalendarAdministratorInfo && (
-                  <div
-                    className="margin-bottom-0 word-wrap-break-word"
-                    data-testid="irs-calendar-admin-info"
-                  >
-                    <div data-testid="irs-calendar-admin-info-name">
-                      {
-                        formattedTrialSessionDetails
-                          .formattedIrsCalendarAdministratorInfo.name
-                      }
-                    </div>
-                    <div
-                      data-testid="irs-calendar-admin-info-email"
-                      style={{
-                        overflowWrap: 'break-word',
-                        wordBreak: 'break-all',
-                      }}
-                    >
-                      {
-                        formattedTrialSessionDetails
-                          .formattedIrsCalendarAdministratorInfo.email
-                      }
-                    </div>
-                    <div data-testid="irs-calendar-admin-info-phone">
-                      {
-                        formattedTrialSessionDetails
-                          .formattedIrsCalendarAdministratorInfo.phone
-                      }
-                    </div>
-                  </div>
-                )}
+                {irsCalendarAdministrator}
               </div>
-            </div>
+            )}
           </div>
         </div>
       </div>

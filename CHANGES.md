@@ -1,3 +1,26 @@
+<details><summary>Dependency Updates - Week of 2026-12-07</summary>
+
+## Manual Deployment Steps
+
+### Before Deployment
+
+#### Deploy Docker container `4.3.108` from dev
+
+```bash
+npm run deploy:ci-image:from dev
+```
+
+</details>
+<details><summary>10574 - GitHub Actions deployment workflow setup</summary>
+
+## Manual Deployment Steps
+
+### Before Deployment
+
+1. Ensure `GHA_DEPLOYMENTS_ENABLED=true` has been set in the branch's CircleCI Context.
+2. Ensure `GHA_DEPLOYMENTS_ENABLED=true` has been set in the branch's GitHub Environment.
+
+</details>
 <details><summary>10444 - Reporting Trial Sessions</summary>
 
 ## Manual Deployment Steps
@@ -13,7 +36,6 @@ Script to add the flag and set it to `true`:
 ```
 
 </details>
-
 <details><summary>Dependency Updates - Week of 2026-11-23</summary>
 
 ## Local

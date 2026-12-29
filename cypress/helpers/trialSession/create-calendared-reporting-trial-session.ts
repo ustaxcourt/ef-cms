@@ -12,10 +12,6 @@ export type CalendaredReportingTrialSession = {
   trialSessionId: string;
 };
 
-/**
- * Turns the Reporting calendars feature flag on for the test, for both the API
- * and the client, and returns the flag's previous value so it can be restored.
- */
 export function enableReportingCalendars(): Cypress.Chainable<
   boolean | number | string | null
 > {
@@ -47,10 +43,6 @@ export function restoreReportingCalendars(
   });
 }
 
-/**
- * Creates a Reporting trial session with a judge assigned. The logged in user
- * must be able to create trial sessions.
- */
 export function createReportingTrialSession({
   dueDate = REPORTING_DUE_DATE,
   judge = REPORTING_JUDGE,
@@ -79,10 +71,7 @@ export function createReportingTrialSession({
   });
 }
 
-/**
- * Marks a case on an uncalendared trial session as QC complete. The session
- * detail page for the trial session must be displayed.
- */
+// Run on the detail page of an uncalendared trial session.
 export function markCaseQcCompleteForTrial(docketNumber: string): void {
   cy.intercept('PUT', `**/case-meta/${docketNumber}/qc-complete`).as(
     'updateQcComplete',
@@ -92,10 +81,7 @@ export function markCaseQcCompleteForTrial(docketNumber: string): void {
   cy.get(`#qc-complete-${docketNumber}`).should('be.checked');
 }
 
-/**
- * Sets the calendar for the trial session whose detail page is displayed and
- * waits for the cases to be calendared and their notices to be generated.
- */
+// Run on the detail page of the trial session.
 export function setCalendarAndWaitForNotices(): void {
   cy.get('[data-testid="set-calendar-button"]').click();
   cy.get('[data-testid="modal-button-confirm"]').click();
@@ -105,11 +91,7 @@ export function setCalendarAndWaitForNotices(): void {
   );
 }
 
-/**
- * Creates a Reporting trial session with the case manually added and marked QC
- * complete. Finishes on the session detail page, logged in as the user provided
- * by loginAsCalendarSetter.
- */
+// Finishes on the session detail page, logged in as the loginAsCalendarSetter user.
 export function createReportingTrialSessionWithQcCompleteCase(
   loginAsCalendarSetter: () => void,
   {
@@ -131,11 +113,7 @@ export function createReportingTrialSessionWithQcCompleteCase(
   });
 }
 
-/**
- * Creates a new electronically filed case, a Reporting trial session with that
- * case manually added and marked QC complete, and then sets the Reporting
- * calendar. Finishes logged in as the user provided by loginAsCalendarSetter.
- */
+// Finishes logged in as the loginAsCalendarSetter user.
 export function createCalendaredReportingTrialSession(
   loginAsCalendarSetter: () => void,
   { dueDate = REPORTING_DUE_DATE }: { dueDate?: string } = {},

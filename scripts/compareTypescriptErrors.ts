@@ -1,6 +1,7 @@
 #!/usr/bin/env -S npx ts-node --transpile-only
 
 import { spawnSync } from 'child_process';
+import { STAGING_ENVIRONMENT_BRANCH } from './github-actions/deployment-environment.helpers';
 
 /*
  This script is meant to be run in a CI machine and compare the number of type errors your branch has with staging.
@@ -67,7 +68,7 @@ const branchToBeComparedErrorCount = countTypescriptErrors(
 );
 
 // ************************************ Staging Errors ***********************************
-console.log('Typechecking staging...');
+console.log(`Typechecking ${STAGING_ENVIRONMENT_BRANCH}...`);
 const stagingTypescriptOutput = spawnSync(
   'npx',
   ['--node-options="--max-old-space-size=8192"', 'tsc', '--noEmit'],
@@ -77,12 +78,12 @@ const stagingTypescriptOutput = spawnSync(
     maxBuffer: 1024 * 5000,
   },
 );
-validateTscResult(stagingTypescriptOutput, 'staging');
+validateTscResult(stagingTypescriptOutput, STAGING_ENVIRONMENT_BRANCH);
 const stagingProjectErrorCount = countTypescriptErrors(
   stagingTypescriptOutput.stdout,
 );
 
-console.log('Staging errors: ', stagingProjectErrorCount);
+console.log(`${STAGING_ENVIRONMENT_BRANCH} errors: `, stagingProjectErrorCount);
 console.log('Your branch errors: ', branchToBeComparedErrorCount);
 if (branchToBeComparedErrorCount > stagingProjectErrorCount) {
   console.log(
