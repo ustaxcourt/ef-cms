@@ -9,6 +9,7 @@ describe('clearStatusReportOrderFormAction,', () => {
         form: {
           additionalOrderTextArray: ['Test'],
           docketEntryDescription: 'Order Test',
+          docketEntryIdToEdit: 'draft-order-entry-id',
           dueDate: '07/04/2024',
           issueOrder:
             STATUS_REPORT_ORDER_OPTIONS.issueOrderOptions.allCasesInGroup,
