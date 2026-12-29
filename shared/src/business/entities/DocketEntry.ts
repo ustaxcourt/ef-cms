@@ -574,6 +574,7 @@ export class DocketEntry extends JoiValidationEntity {
 
     return (
       !!previousDocument &&
+      !previousDocument.isPaper &&
       DocketEntry.isMotionOrAmmendedMotion(previousDocument, docketEntries) &&
       DocketEntry.isFiledByPractitioner(previousDocument.filedByRole) &&
       PUBLIC_SUPPORTING_EVENT_CODES_FOR_MOTIONS.includes(entry.eventCode)
@@ -634,6 +635,7 @@ export class DocketEntry extends JoiValidationEntity {
 
     return (
       !!previousDocument &&
+      !previousDocument.isPaper &&
       PUBLIC_SUPPORTING_EVENT_CODES_FOR_MOTIONS.includes(entry.eventCode) &&
       DocketEntry.isFiledByPractitioner(previousDocument.filedByRole) &&
       DocketEntry.isMotionResponseOrAmmendedResponse(
