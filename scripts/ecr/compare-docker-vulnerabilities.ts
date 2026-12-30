@@ -75,7 +75,7 @@ function runCommand(
   return captureOutput ? result.stdout : '';
 }
 
-function parseArgs(args: string[]): Options | null {
+export function parseArgs(args: string[]): Options | null {
   const options: Options = {
     baseline: '',
     candidate: '',
@@ -324,10 +324,16 @@ function main(): void {
   );
 }
 
-try {
-  main();
-} catch (error) {
-  console.error(error instanceof Error ? error.message : String(error));
+export function run(): void {
+  try {
+    main();
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : String(error));
 
-  process.exitCode = 1;
+    process.exitCode = 1;
+  }
+}
+
+if (require.main === module) {
+  run();
 }
