@@ -1,5 +1,6 @@
 import {
   DOCUMENT_PROCESSING_STATUS_OPTIONS,
+  PUBLIC_MOTION_OPPOSITION_AMENDED_CODES,
   PUBLIC_MOTION_RESPONSE_EVENT_CODES,
   PUBLIC_SUPPORTING_EVENT_CODES_FOR_MOTIONS,
   ROLES,
@@ -58,7 +59,8 @@ describe('DocketEntry isPublic - motion response visibility', () => {
         .filter(
           eventCode =>
             !PUBLIC_MOTION_RESPONSE_EVENT_CODES.includes(eventCode) &&
-            !PUBLIC_SUPPORTING_EVENT_CODES_FOR_MOTIONS.includes(eventCode),
+            !PUBLIC_SUPPORTING_EVENT_CODES_FOR_MOTIONS.includes(eventCode) &&
+            !PUBLIC_MOTION_OPPOSITION_AMENDED_CODES.includes(eventCode),
         ),
     ),
   ];
@@ -96,6 +98,12 @@ describe('DocketEntry isPublic - motion response visibility', () => {
     filedByRole: ROLES.petitioner,
     filingDate: beforeMotionVisibilityChangeDate,
     isPaper: true,
+  };
+
+  const practitionerFiledMotion: RawDocketEntry = {
+    ...motion,
+    filedByRole: ROLES.privatePractitioner,
+    isPaper: false,
   };
 
   const linkTo = (docketEntryId: string) => ({
@@ -395,6 +403,255 @@ describe('DocketEntry isPublic - motion response visibility', () => {
           const support = buildSupport(supportingEventCode);
 
           expect(isPublic(support, [motion, response, support])).toBe(false);
+        },
+      );
+    },
+  );
+
+  describe.each(PUBLIC_MOTION_OPPOSITION_AMENDED_CODES)(
+    'amended code %s',
+    amendedEventCode => {
+      describe.each([ROLES.privatePractitioner, ROLES.irsPractitioner])(
+        'filed by a %s',
+        role => {
+          it('should return true when the target is a motion and the response is filed after the policy date', () => {
+            const amended = buildSupport(amendedEventCode, {
+              filedByRole: role,
+              previousDocument: linkTo(MOTION_ID),
+            });
+
+            expect(isPublic(amended, [practitionerFiledMotion, amended])).toBe(
+              true,
+            );
+          });
+
+          it('should return true when the response is filed on the policy date', () => {
+            const amended = buildResponse(amendedEventCode, {
+              filedByRole: role,
+              filingDate: motionVisibilityChangeDate,
+              previousDocument: linkTo(MOTION_ID),
+            });
+
+            expect(isPublic(amended, [practitionerFiledMotion, amended])).toBe(
+              true,
+            );
+          });
+
+          it('should return false when the response is filed before the policy date', () => {
+            const amended = buildResponse(amendedEventCode, {
+              filedByRole: role,
+              filingDate: beforeMotionVisibilityChangeDate,
+              previousDocument: linkTo(MOTION_ID),
+            });
+
+            expect(isPublic(amended, [practitionerFiledMotion, amended])).toBe(
+              false,
+            );
+          });
+        },
+      );
+
+      it('should return false when the response is filed by a petitioner', () => {
+        const amended = buildResponse(amendedEventCode, {
+          filedByRole: ROLES.petitioner,
+        });
+
+        expect(isPublic(amended, [motion, amended])).toBe(false);
+      });
+
+      it('should return false when the response is paper filed', () => {
+        const amended = buildResponse(amendedEventCode, { isPaper: true });
+
+        expect(isPublic(amended, [motion, amended])).toBe(false);
+      });
+
+      it('should return false when the target is not a motion', () => {
+        const brief: RawDocketEntry = {
+          ...baseDocketEntry,
+          docketEntryId: MOTION_ID,
+          documentType: 'Seriatim Opening Brief',
+          eventCode: 'SEOB',
+        };
+        const amended = buildResponse(amendedEventCode);
+
+        expect(isPublic(amended, [brief, amended])).toBe(false);
+      });
+
+      it('should return true when the target is a response to a motion', () => {
+        const priorResponse = buildResponse('RSP', {
+          docketEntryId: '3b5c7d9e-1f2a-4b4c-9d6e-0f8a2b3c4d04',
+        });
+        const amended = buildResponse(amendedEventCode, {
+          previousDocument: linkTo(priorResponse.docketEntryId),
+        });
+
+        expect(isPublic(amended, [motion, priorResponse, amended])).toBe(true);
+      });
+
+      it('should return false when the target is not on the case and its saved document type is not a motion', () => {
+        const amended = buildResponse(amendedEventCode, {
+          previousDocument: {
+            ...linkTo(MOTION_ID),
+            documentType: 'Seriatim Opening Brief',
+          },
+        });
+
+        expect(isPublic(amended, [amended])).toBe(false);
+      });
+
+      it('should use the target on the case over its saved document type', () => {
+        const brief: RawDocketEntry = {
+          ...baseDocketEntry,
+          docketEntryId: MOTION_ID,
+          eventCode: 'SEOB',
+        };
+        const amended = buildResponse(amendedEventCode, {
+          previousDocument: {
+            ...linkTo(MOTION_ID),
+            documentType: MOTION_DOCUMENT_TYPE,
+          },
+        });
+
+        expect(isPublic(amended, [brief, amended])).toBe(false);
+      });
+
+      it('should return false when the response has no target', () => {
+        const amended = buildResponse(amendedEventCode, {
+          previousDocument: undefined,
+        });
+
+        expect(isPublic(amended, [motion, amended])).toBe(false);
+      });
+
+      it('should return false when the response is lodged', () => {
+        const amended = buildResponse(amendedEventCode, { lodged: true });
+
+        expect(isPublic(amended, [motion, amended])).toBe(false);
+      });
+
+      it('should return false when the response is sealed', () => {
+        const amended = buildResponse(amendedEventCode, { isSealed: true });
+
+        expect(isPublic(amended, [motion, amended])).toBe(false);
+      });
+
+      it('should return false when the case is sealed', () => {
+        const amended = buildResponse(amendedEventCode);
+
+        expect(
+          isPublic(amended, [motion, amended], { caseIsSealed: true }),
+        ).toBe(false);
+      });
+
+      it('should return false when the response is stricken', () => {
+        const amended = buildResponse(amendedEventCode, { isStricken: true });
+
+        expect(isPublic(amended, [motion, amended])).toBe(false);
+      });
+
+      it('should return false when the response is not served', () => {
+        const amended = buildResponse(amendedEventCode, {
+          servedAt: undefined,
+        });
+
+        expect(isPublic(amended, [motion, amended])).toBe(false);
+      });
+
+      describe.each(PUBLIC_SUPPORTING_EVENT_CODES_FOR_MOTIONS)(
+        'supporting document %s',
+        supportingEventCode => {
+          it('should return true when filed in the same filing as a public response', () => {
+            const amended = buildResponse(amendedEventCode);
+            const support = buildSupport(supportingEventCode);
+
+            expect(
+              isPublic(support, [practitionerFiledMotion, amended, support]),
+            ).toBe(true);
+          });
+
+          it('should return true when filed after the response', () => {
+            const amended = buildResponse(amendedEventCode);
+            const support = buildSupport(supportingEventCode, {
+              filingDate: laterFilingDate,
+            });
+
+            expect(
+              isPublic(support, [practitionerFiledMotion, amended, support]),
+            ).toBe(true);
+          });
+
+          it('should return false when filed before the policy date', () => {
+            const amended = buildResponse(amendedEventCode, {
+              filingDate: beforeMotionVisibilityChangeDate,
+            });
+            const support = buildSupport(supportingEventCode, {
+              filingDate: beforeMotionVisibilityChangeDate,
+            });
+
+            expect(
+              isPublic(support, [practitionerFiledMotion, amended, support]),
+            ).toBe(false);
+          });
+
+          it('should return false when the parent amended is lodged', () => {
+            const amended = buildResponse(amendedEventCode, {
+              lodged: true,
+            });
+            const support = buildSupport(supportingEventCode);
+
+            expect(
+              isPublic(support, [practitionerFiledMotion, amended, support]),
+            ).toBe(false);
+          });
+
+          it('should return false when the parent amended does not target a motion', () => {
+            const brief: RawDocketEntry = {
+              ...baseDocketEntry,
+              docketEntryId: MOTION_ID,
+              eventCode: 'SEOB',
+            };
+            const amended = buildResponse(amendedEventCode);
+            const support = buildSupport(supportingEventCode);
+
+            expect(isPublic(support, [brief, amended, support])).toBe(false);
+          });
+
+          it('should return false when filed by a petitioner', () => {
+            const amended = buildResponse(amendedEventCode);
+            const support = buildSupport(supportingEventCode, {
+              filedByRole: ROLES.petitioner,
+            });
+
+            expect(isPublic(support, [motion, amended, support])).toBe(false);
+          });
+
+          it('should return false when sealed', () => {
+            const amended = buildResponse(amendedEventCode);
+            const support = buildSupport(supportingEventCode, {
+              isSealed: true,
+            });
+
+            expect(isPublic(support, [motion, amended, support])).toBe(false);
+          });
+
+          it('should return false when stricken', () => {
+            const amended = buildResponse(amendedEventCode);
+            const support = buildSupport(supportingEventCode, {
+              isStricken: true,
+            });
+
+            expect(isPublic(support, [motion, amended, support])).toBe(false);
+          });
+        },
+      );
+
+      it.each(NON_PUBLIC_SUPPORTING_EVENT_CODES)(
+        'should return false for supporting document %s filed in the same filing',
+        supportingEventCode => {
+          const amended = buildResponse(amendedEventCode);
+          const support = buildSupport(supportingEventCode);
+
+          expect(isPublic(support, [motion, amended, support])).toBe(false);
         },
       );
     },
