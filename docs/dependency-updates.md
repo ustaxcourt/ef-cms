@@ -525,6 +525,7 @@ Minor and patch versions of DWT _should_ be updated, but require that Court IT u
 - As of 10/26/2026: `package.json` pins **19.4.4**, from a standalone DWT update (commit `56758f9420`), not a weekly rotation.
 - As of 11/03/2026: `package.json` pins **19.5.0**, updated in a standalone DWT PR.
 - As of 12/09/2026: **19.5.1** was published on 12/04/2026. Held at **19.5.0**; follow the coordination steps below in a standalone PR.
+- As of 12/30/2026: **19.5.2** is available. Held at **19.5.0** for the same reason.
 
 If an update is available for DWT:
 - Coordinate with Court IT to have the Dynamsoft client updated on Court-owned Windows machines.
@@ -567,6 +568,7 @@ If an update is available for DWT:
 - As of 11/09/2026: Puppeteer **25.17.0** is available upstream, but `@sparticuz/chromium` latest on npm is still **153.0.0**. Held at **25.11.0** in `package.json` and `web-api/runtimes/puppeteer/package.json`.
 - As of 11/19/2026: Puppeteer **25.18.1** is available, but `@sparticuz/chromium` latest on npm is still **153.0.0**. Held at **25.11.0**.
 - As of 12/09/2026: Unblocked. `@sparticuz/chromium` **158.0.1** is published. Puppeteer **25.19.0** targets Chrome for Testing **158.0.8127.88**, so we upgraded `puppeteer`, `puppeteer-core`, and `@sparticuz/chromium` to **25.19.0** / **158.0.1** in both `package.json` and `web-api/runtimes/puppeteer/package.json`. Puppeteer **26.0.0** also targets Chrome 158 but is a major release, and **26.1.0** targets Chrome 159, which `@sparticuz/chromium` has not published yet. Puppeteer 25.19.0 depends on `chromium-bidi` 157.0.8090-0, which requests `zod ^4.6.5`, so the `zod` overrides may no longer be needed (see below). This bump also satisfies `@cypress/puppeteer@2.0.0`, which depends on `puppeteer-core ^25.18.1`; the `$puppeteer-core` override had been forcing it onto **25.11.0**, outside that range, since the 11/23/2026 rotation.
+- As of 12/30/2026: Puppeteer **26.3.0** is available and targets Chrome for Testing **160**, but `@sparticuz/chromium` latest on npm is still **158.0.1**. Held at **25.19.0**, the latest 25.x release.
 
 ### quill
 **Installed Version: 1.3.7**
@@ -623,7 +625,7 @@ Use the latest compatible `@types/node` release within Node’s major version. T
 - As of 12/09/2026: updated to **26.6.12**, the latest under major `26`, in both `package.json` and `web-api/terraform/modules/batch/docker-image/package.json`.
 
 ### TypeScript
-**Installed Version: 7.0.2 and 6.0.2**
+**Installed Version: 7.1.2 and 6.0.2**
 
 - As of July 13, 2026, we have updated to TypeScript v7. However, version 7.0 does not ship with an API, so libraries that need it, such as `typescript-eslint` and `ts-node`, will not run. To fix this, we have an aliased version of TS 6.0.2 installed running simultaneously with TS v7, under `"typescript": "npm:@typescript/typescript6@6.0.2"` and `"@typescript/native": "npm:typescript@7.0.2"` respectively. TS v6 will be available for the libraries that need it, and `tsc` will use the new, faster v7. See [here](https://devblogs.microsoft.com/typescript/announcing-typescript-7-0/#running-side-by-side-with-typescript-6.0) for further details.
 
@@ -634,6 +636,8 @@ Use the latest compatible `@types/node` release within Node’s major version. T
 - Ensure the pinned version of typescript globally installed in `web-api/terraform/modules/batch/docker-image/Dockerfile` matches the project-wide version and is compatible with ts-node. On 7/08/2026, we started pulling TS7 when building this Dockerfile, and the batch job would not start up because ts-node was unable to find the TS compiler, so we pinned it to 6.0.2.
 
 - On 7/13/2026, we updated the batch job docker to use the same aliased install as our package.json `typescript@npm:@typescript/typescript6@6.0.2`. Once TS 7.1.x is released, we should check if `ts-node` is compatible with it.
+
+- As of 12/30/2026: updated `@typescript/native` to **7.1.2**. Only `tsc` uses it. The `typescript` alias stays at **6.0.2**: the main export of TypeScript 7.1.2 has no compiler API for `ts-node`, `ts-jest` accepts only `<7`, and `typescript-eslint` accepts only `<6.1.0`.
 
 ### ts-node
 **Installed Version: 10.9.2**
@@ -721,6 +725,7 @@ error: too many arguments. Expected 0 arguments but got 2.
 - As of 11/09/2026: eslint **10.14.0** is available. Still blocked; `eslint-plugin-react@7.37.5` and `eslint-plugin-jsx-a11y@6.10.2` are still the latest releases and do not accept eslint 10. Stay on **9.39.5** for `eslint` and `@eslint/js`.
 - As of 11/19/2026: eslint **10.15.0** is available. Still blocked; `eslint-plugin-react@7.37.5` and `eslint-plugin-jsx-a11y@6.10.2` are still the latest releases and do not accept eslint 10. Held at **9.39.5**.
 - As of 12/09/2026: eslint **10.16.0** is available. Still blocked; `eslint-plugin-react@7.37.5` and `eslint-plugin-jsx-a11y@6.10.2` are still the latest releases and do not accept eslint 10. Held at **9.39.5**.
+- As of 12/30/2026: eslint **10.17.0** is available. Still blocked; `eslint-plugin-react@7.37.5` and `eslint-plugin-jsx-a11y@6.10.2` are still the latest releases and do not accept eslint 10. Held at **9.39.5**.
 
 ### cypress
 **Installed Version: 16.7.0**
@@ -735,6 +740,7 @@ error: too many arguments. Expected 0 arguments but got 2.
 - As of 8/10/2026: **eslint-plugin-cypress 7.0.0** declares `peerDependencies: { eslint: ">=10" }`, but we are pinned to eslint **9.39.5** by the `eslint-plugin-jsx-a11y` / `eslint-plugin-react` block. Keep at **6.4.4** until eslint 10 is unblocked. This package is excluded by the upgrade script's `caveats` array.
 - As of 10/13/2026: **7.0.2** is the latest and still requires eslint 10.
 - As of 12/09/2026: **7.2.1** is the latest and still requires eslint 10.
+- As of 12/30/2026: **7.3.0** is the latest and still requires eslint 10.
 
 ### uuid
 - On 05-18-2026, we added an override for uuid to fix a vulnerability with versions below 11.
@@ -779,12 +785,14 @@ The issue is with Jest. Jest doesn't work with mjs, so in our config we need to 
 
 - 8/24/26 - Attempted upgrade to **3.0.0** again and reverted to **2.1.1** (second revert). Jest ESM transforms were required to load the package, and the moment → dayjs switch caused dayjs to parse UTC ISO strings in local time, breaking `.max('now')` validation (e.g. paper-petition creation in Cypress). Re-added `@joi/date` to the upgrade script's `caveats` array.
 - 9/17/26 - Tracked in DevEx ticket [#10383](https://github.com/ustaxcourt/ef-cms/issues/10383) (the ticket title says `joi`, but the package is `@joi/date`). The ticket covers stricter dayjs date-format validation failing on older `test` data; a fix also needs to address the Jest ESM loading and UTC ISO string parsing issues noted above.
+- 12/30/26 - **3.0.0** is still the latest. It is still ESM-only and still uses dayjs, and ticket #10383 is still open. Held at **2.1.1**.
 
 ### aws-sigv4-sign
 **Installed Version: 2.0.1**
 
 - This package was successfully upgraded to version **2.0.1** and validated in `exp2`. Until we have set up payment portal integration in all experimental environments, we should be careful upgrading this package as it need to be tested in `exp2` before going to `test`. Once all environments have this integration, this caveat can be removed.
 - As of 12/09/2026: **2.0.2** (published 11/16/2026) is available. Held at **2.0.1** until it can be validated in `exp2`.
+- As of 12/30/2026: **2.0.2** is still the latest. It changes only how S3 request paths are signed, and we sign only `execute-api` requests. Held at **2.0.1** until it can be validated in `exp2`.
 
 ### @opensearch-project/opensearch
 **Installed Version: 3.6.0**
@@ -793,6 +801,7 @@ The issue is with Jest. Jest doesn't work with mjs, so in our config we need to 
 - As of 11/09/2026: still held at **3.6.0** in the upgrade script's `caveats` array. **3.9.0** is still the latest on npm; AWS OpenSearch Service still supports up to **3.7**.
 - As of 11/19/2026: **3.10.0** is now the latest on npm; AWS OpenSearch Service still supports up to **3.7**. Still held at **3.6.0**.
 - As of 12/09/2026: **3.10.0** is still the latest on npm. AWS OpenSearch Service now supports up to **3.9** (added 11/20/2026), but our domains still run **3.7**. Held at **3.6.0**. Revisit with the OpenSearch engine upgrade (§6).
+- As of 12/30/2026: our OpenSearch version is now **3.9** (§6), so we tested **3.10.0** in a scratch copy. The search unit tests passed, but `searchClient.test.ts` has a type error: `TermsAggregationFields` no longer includes `field`, which our `terms` aggregations use. Held at **3.6.0**. Before removing this hold, check whether a later release restores `field`, and test the client against a running OpenSearch 3.9.
 
 ### @codegenie/serverless-express
 **Installed Version: 5.0.0**
