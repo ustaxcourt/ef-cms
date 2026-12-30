@@ -28,7 +28,7 @@ export const CaseDetails: React.FC<CaseDetailsProps> = connect(
       irsNoticeDateFormatted: string;
       filingFee: string;
       formattedPreferredTrialCity: string;
-      isStjEligible: boolean;
+      isStjEligibleText: string;
     };
     caseInformationHelper: {
       showSealCaseButton: boolean;
@@ -71,9 +71,7 @@ export const CaseDetails: React.FC<CaseDetailsProps> = connect(
           </div>
           <div className="grid-col-6">
             <p className="label">STJ Eligibility</p>
-            <p className="margin-bottom-0">
-              {caseDetail.isStjEligible ? 'Eligible' : 'Not Eligible'}
-            </p>
+            <p className="margin-bottom-0">{caseDetail.isStjEligibleText}</p>
           </div>
         </div>
         {caseInformationHelper.showSealCaseButton && (

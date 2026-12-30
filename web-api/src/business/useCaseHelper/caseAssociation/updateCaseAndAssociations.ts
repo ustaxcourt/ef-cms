@@ -21,7 +21,7 @@ import { UnknownAuthUser } from '@shared/business/entities/authUser/AuthUser';
 import { getCaseByDocketNumber } from '@web-api/persistence/postgres/cases/getCaseByDocketNumber';
 import { getMessagesByDocketNumber } from '@web-api/persistence/postgres/messages/getMessagesByDocketNumber';
 import { getCaseDeadlinesByDocketNumber } from '@web-api/persistence/postgres/caseDeadlines/getCaseDeadlinesByDocketNumber';
-import { isEmpty, isEqualWith, omit } from 'lodash';
+import { isEmpty, isEqual, omit, sortBy } from 'lodash';
 import { upsertCaseCorrespondences } from '@web-api/persistence/postgres/caseCorrespondences/upsertCaseCorrespondences';
 import { upsertCaseDeadlines } from '@web-api/persistence/postgres/caseDeadlines/upsertCaseDeadlines';
 import diff from 'diff-arrays-of-objects';
@@ -67,12 +67,17 @@ export const updateCaseAndAssociations = async ({
   newCaseEntity.recomputeHasPendingItems();
   if (
     (newCaseEntity.caseType == CASE_TYPES_MAP.deficiency &&
-      !isEqualWith(
-        newCaseEntity.statistics,
-        oldCaseEntity.statistics,
-        (a, b) =>
-          a?.irsDeficiencyAmount === b?.irsDeficiencyAmount &&
-          a?.irsTotalPenalties === b?.irsTotalPenalties,
+      !isEqual(
+        sortBy(
+          newCaseEntity.statistics?.map(
+            stat => stat.irsDeficiencyAmount + stat.irsTotalPenalties,
+          ),
+        ),
+        sortBy(
+          oldCaseEntity.statistics?.map(
+            stat => stat.irsDeficiencyAmount + stat.irsTotalPenalties,
+          ),
+        ),
       )) ||
     newCaseEntity.caseType !== oldCaseEntity.caseType ||
     newCaseEntity.procedureType !== oldCaseEntity.procedureType
