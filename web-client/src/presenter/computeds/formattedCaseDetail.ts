@@ -163,8 +163,9 @@ export const formattedCaseDetail = (
     trialSessionId: caseDetail.trialSessionId,
   });
 
-  const isStjEligible =
-    caseDetail.isStjEligible ?? Case.isStjEligible(caseDetail as Case);
+  const isStjEligible = !!(
+    caseDetail.isStjEligible ?? Case.isStjEligible(caseDetail as Case)
+  );
 
   return {
     ...setServiceIndicatorsForPetitionersOnCase(caseDetail),

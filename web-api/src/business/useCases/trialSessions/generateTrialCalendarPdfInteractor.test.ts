@@ -267,6 +267,24 @@ describe('generateTrialCalendarPdfInteractor', () => {
     ).toBeFalsy();
   });
 
+  it('should NOT include STJ eligibility on the generated PDF', async () => {
+    getCalendaredCasesForTrialSession.mockResolvedValue(
+      mockCases.map(mockCase => ({ ...mockCase, isStjEligible: true })),
+    );
+
+    await generateTrialCalendarPdfInteractor(applicationContext, {
+      trialSessionId: MOCK_TRIAL_INPERSON.trialSessionId,
+    });
+
+    const casesOnPDF =
+      applicationContext.getDocumentGenerators().trialCalendar.mock.calls[0][0]
+        .data.cases;
+    expect(casesOnPDF.length).toBeGreaterThan(0);
+    casesOnPDF.forEach(caseOnPDF => {
+      expect(caseOnPDF).not.toHaveProperty('isStjEligible');
+    });
+  });
+
   it('should format trial session start time when it has been set', async () => {
     getTrialSessionById.mockResolvedValue({
       ...MOCK_TRIAL_INPERSON,

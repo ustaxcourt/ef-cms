@@ -66,6 +66,38 @@ describe('CalendaredCase', () => {
     expect(calendaredCase.docketNumberWithSuffix).toBe('109-19S');
   });
 
+  it('should retain isStjEligible when present on the raw case', () => {
+    const calendaredCase = new CalendaredCase({
+      ...MOCK_CASE_WITH_SECONDARY_OTHERS,
+      isStjEligible: true,
+    });
+
+    expect(calendaredCase.isStjEligible).toBe(true);
+  });
+
+  it('should retain isStjEligible false when explicitly set on the raw case', () => {
+    const calendaredCase = new CalendaredCase({
+      ...MOCK_CASE_WITH_SECONDARY_OTHERS,
+      isStjEligible: false,
+    });
+
+    expect(calendaredCase.isStjEligible).toBe(false);
+  });
+
+  it('should compute isStjEligible when isStjEligible is undefined on the raw case', () => {
+    const calendaredCase = new CalendaredCase(MOCK_CASE_WITH_SECONDARY_OTHERS);
+
+    expect(calendaredCase.isStjEligible).toBe(true);
+  });
+
+  it('should compute isStjEligible when isStjEligible is null on the raw case', () => {
+    const calendaredCase = new CalendaredCase({
+      ...MOCK_CASE_WITH_SECONDARY_OTHERS,
+      isStjEligible: null,
+    });
+
+    expect(calendaredCase.isStjEligible).toBe(true);
+  });
   it('sets PMTServedPartiesCode when a case includes an unstricken PMT type document', () => {
     const calendaredCase = new CalendaredCase(MOCK_COMPLEX_CASE);
 
