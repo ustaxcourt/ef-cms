@@ -1,3 +1,26 @@
+<details><summary>Dependency Updates - Week of 2026-12-21</summary>
+
+## Local
+
+#### Upgrade NodeJS to `26.15.1`
+
+```bash
+nvm install
+nvm use
+nvm alias default "$(cat .nvmrc)"
+```
+
+## Manual Deployment Steps
+
+### Before Deployment
+
+#### Deploy Docker container `4.3.109` from dev
+
+```bash
+npm run deploy:ci-image:from dev
+```
+
+</details>
 <details><summary>Dependency Updates - Week of 2026-12-07</summary>
 
 ## Manual Deployment Steps
