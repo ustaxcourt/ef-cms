@@ -159,6 +159,8 @@ Check if there is an update to the Terraform AWS provider and update our `.tf` f
 
 1. Change the version of the AWS provider using two decimal notation (e.g. `6.19.0`) to ensure providers only increment patch versions automatically
 
+> **As of 12/30/2026:** No change. We use **6.75.0**, from the 12/21/2026 rotation. It is still the latest release.
+
 ### 4. Update Terraform OpenSearch provider
 
 Check if there is an update to the Terraform OpenSearch provider and update our `.tf` files to use the [latest version](https://registry.terraform.io/providers/opensearch-project/opensearch/latest) of the provider.
@@ -169,6 +171,8 @@ Check if there is an update to the Terraform OpenSearch provider and update our 
 1. Change the version of the OpenSearch provider
 
 > **As of 12/09/2026:** Not updated this rotation, per operator direction. **2.6.0** is still the latest release.
+>
+> **As of 12/30/2026:** No change. We use **2.6.0**, which is still the latest release.
 
 ### 5. Update PostgreSQL
 Check to see if there is an updated version of the Aurora RDS postgres engine available.
@@ -306,6 +310,8 @@ If an OpenSearch update is available, we'll need to update OpenSearch in github 
 > **As of 11/09/2026:** No change — AWS engine maximum still **OpenSearch_3.7**; repo pins unchanged; no §6.1 secret update, indices report, deploy, or local/GHA bump this rotation.
 
 > **As of 12/09/2026:** Amazon OpenSearch Service added **OpenSearch 3.8 and 3.9** on November 20, 2026 ([release notes](https://docs.aws.amazon.com/opensearch-service/latest/developerguide/release-notes.html)). Repo pins are still **3.7** (`ES_ENGINE_VERSION`, local Docker, and GitHub Actions). The engine upgrade was not part of this rotation, which also moves Node.js to a new major version. Plan the §6.1–§6.3 upgrade on its own, and revisit the `@opensearch-project/opensearch` client hold at the same time.
+
+> **As of 12/30/2026:** Upgraded from **3.7** to **3.9**, the newest version that AWS supports. Updated `ES_ENGINE_VERSION` in **dev**, both Docker Compose files, and `opensearch-version` in `.github/actions/dawson-app-setup/action.yml`. The steps for the other environments are in `CHANGES.md`. The `@opensearch-project/opensearch` client is still held at **3.6.0**.
 
 ### 7. Wrap up
 
