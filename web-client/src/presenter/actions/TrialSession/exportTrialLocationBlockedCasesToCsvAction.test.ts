@@ -41,13 +41,14 @@ describe('exportTrialLocationBlockedCasesToCsvAction', () => {
         { displayLabel: 'Case Title', key: 'caseTitle' },
         { displayLabel: 'Case Status', key: 'status' },
         { displayLabel: 'Reason', key: 'blockedReason' },
+        { displayLabel: 'STJ Eligibility', key: 'stjEligibility' },
       ],
       filename: 'TestBlockedCases.csv',
       useKeysAsHeaders: false,
     });
   });
 
-  it('should transform blockedReason from automaticBlockedReason if blockedReason is null', () => {
+  it('should combine the blocked reasons and transform isStjEligible into display text', () => {
     const mockBlockedCases = [
       {
         docketNumberWithSuffix: '101-23',
@@ -56,6 +57,7 @@ describe('exportTrialLocationBlockedCasesToCsvAction', () => {
         status: 'New',
         blockedReason: null,
         automaticBlockedReason: 'Auto reason 1',
+        isStjEligible: true,
       },
       {
         docketNumberWithSuffix: '102-23',
@@ -64,6 +66,7 @@ describe('exportTrialLocationBlockedCasesToCsvAction', () => {
         status: 'General Docket',
         blockedReason: 'Manual reason 2',
         automaticBlockedReason: 'Auto reason 2',
+        isStjEligible: false,
       },
     ];
 
@@ -80,16 +83,52 @@ describe('exportTrialLocationBlockedCasesToCsvAction', () => {
     expect(generateCsv).toHaveBeenCalledTimes(1);
 
     const generateCsvReturnFn = generateCsv.mock.results[0].value;
-    const transformedCases = mockBlockedCases.map(c => ({
-      ...c,
-      blockedReason: c.blockedReason || c.automaticBlockedReason,
-    }));
+    const transformedCases = [
+      {
+        ...mockBlockedCases[0],
+        blockedReason: 'Auto reason 1',
+        stjEligibility: 'Eligible',
+      },
+      {
+        ...mockBlockedCases[1],
+        blockedReason: 'Manual reason 2 Auto reason 2',
+        stjEligibility: 'Not Eligible',
+      },
+    ];
     const generateCsvInnerCall = generateCsvReturnFn.mock.calls[0];
 
     expect(generateCsvInnerCall[0]).toEqual(transformedCases);
     expect(generateCsvReturnFn.mock.results[0].value).toEqual(
       'MOCK_CSV_CONTENT',
     );
+  });
+
+  it('should not change the blocked cases it was given', () => {
+    const mockBlockedCases = [
+      {
+        docketNumberWithSuffix: '101-23',
+        blockedReason: 'Manual reason',
+        automaticBlockedReason: 'Auto reason',
+      },
+    ];
+
+    runAction(exportTrialLocationBlockedCasesToCsvAction, {
+      modules: {
+        presenter,
+      },
+      props: {
+        blockedCases: mockBlockedCases,
+        fileName: 'BlockedCases.csv',
+      },
+    });
+
+    expect(mockBlockedCases).toEqual([
+      {
+        docketNumberWithSuffix: '101-23',
+        blockedReason: 'Manual reason',
+        automaticBlockedReason: 'Auto reason',
+      },
+    ]);
   });
 
   it('should call download with the CSV config and the generated CSV data', () => {

@@ -18,6 +18,7 @@ export type BlockedCaseData = Pick<
   | 'caseCaption'
   | 'docketNumber'
   | 'docketNumberSuffix'
+  | 'isStjEligible'
   | 'leadDocketNumber'
   | 'status'
   | 'procedureType'
@@ -59,8 +60,7 @@ export const blockedCasesQuery = ({
 export const getBlockedCasesForTrialLocation = async (
   trialLocation: string,
   blockedCaseFilter:
-    | typeof DEFAULT_FILTERED_BLOCKED_CASE_STATUSES
-    | undefined = undefined,
+    typeof DEFAULT_FILTERED_BLOCKED_CASE_STATUSES | undefined = undefined,
 ) => {
   const results = await getDbReader(async reader => {
     let query = blockedCasesQuery({ db: reader, trialLocation })
@@ -72,12 +72,15 @@ export const getBlockedCasesForTrialLocation = async (
         'blockedDate',
         'blockedReason',
         'caption',
+        'caseType',
         'docketNumber',
         'docketNumberSuffix',
+        'isStjEligible',
         'leadDocketNumber',
         'status',
         'procedureType',
-        'remoteTrialGranted'
+        'remoteTrialGranted',
+        'statistics',
       ])
       .limit(MAX_RESULTS);
 

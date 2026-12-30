@@ -39,19 +39,21 @@ describe('exportTrialLocationEligibleCasesToCsvAction', () => {
         { displayLabel: 'Petitioner Counsel', key: 'privatePractitioners' },
         { displayLabel: 'Respondent Counsel', key: 'irsPractitioners' },
         { displayLabel: 'Case Type', key: 'caseType' },
+        { displayLabel: 'STJ Eligibility', key: 'stjEligibility' },
       ],
       filename: 'TestEligibleCases.csv',
       useKeysAsHeaders: false,
     });
   });
 
-  it('should transform privatePractitioners and irsPractitioners into space-separated strings', () => {
+  it('should transform practitioners into space-separated strings and isStjEligible into display text', () => {
     const mockEligibleCases = [
       {
         caseTitle: 'Test Case 1',
         caseType: 'Regular',
         docketNumberWithSuffix: '101-23',
         irsPractitioners: [{ name: 'Respondent1' }, { name: 'Respondent2' }],
+        isStjEligible: true,
         privatePractitioners: [
           { name: 'PetrCounsel1' },
           { name: 'PetrCounsel2' },
@@ -62,6 +64,7 @@ describe('exportTrialLocationEligibleCasesToCsvAction', () => {
         caseType: 'Small',
         docketNumberWithSuffix: '102-23',
         irsPractitioners: [{ name: 'RespOne' }],
+        isStjEligible: false,
         privatePractitioners: [{ name: 'PetrOne' }, { name: 'PetrTwo' }],
       },
     ];
@@ -79,14 +82,20 @@ describe('exportTrialLocationEligibleCasesToCsvAction', () => {
 
     const expectedCases = [
       {
-        ...mockEligibleCases[0],
+        caseTitle: 'Test Case 1',
+        caseType: 'Regular',
+        docketNumberWithSuffix: '101-23',
         irsPractitioners: 'Respondent1 Respondent2',
         privatePractitioners: 'PetrCounsel1 PetrCounsel2',
+        stjEligibility: 'Eligible',
       },
       {
-        ...mockEligibleCases[1],
+        caseTitle: 'Test Case 2',
+        caseType: 'Small',
+        docketNumberWithSuffix: '102-23',
         irsPractitioners: 'RespOne',
         privatePractitioners: 'PetrOne PetrTwo',
+        stjEligibility: 'Not Eligible',
       },
     ];
 

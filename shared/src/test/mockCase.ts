@@ -428,6 +428,7 @@ export const MOCK_ELIGIBLE_CASE: RawEligibleCase = {
   procedureType: PROCEDURE_TYPES_MAP.regular,
   docketNumberSuffix: 'W',
   isAgedCase: false,
+  isStjEligible: false,
   irsPractitioners: [],
   privatePractitioners: [],
   remoteTrialGranted: false,

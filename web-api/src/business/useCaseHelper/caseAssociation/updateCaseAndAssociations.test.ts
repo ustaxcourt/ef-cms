@@ -711,6 +711,52 @@ describe('updateCaseAndAssociations', () => {
       expect(updatedCase.isStjEligible).toBe(true);
     });
 
+    it('should re-evaluate STJ when only the deficiency statistics change', async () => {
+      const oldDeficiencyCase = {
+        ...StjIneligibleCase,
+        caseType: CASE_TYPES_MAP.deficiency,
+        isStjEligible: false,
+        statistics: [],
+      };
+      getCaseByDocketNumber.mockResolvedValue(oldDeficiencyCase);
+
+      await updateCaseAndAssociations({
+        authorizedUser: mockDocketClerkUser,
+        caseToUpdate: {
+          ...oldDeficiencyCase,
+          statistics: [
+            {
+              ...StjIneligibleCase.statistics[0],
+              irsDeficiencyAmount: 40000.0,
+            },
+          ],
+        },
+      });
+
+      const updatedCase = upsertCases.mock.calls[0][0][0];
+      expect(updatedCase.isStjEligible).toBe(true);
+    });
+
+    it('should not re-evaluate STJ when deficiency statistics amounts are unchanged', async () => {
+      const oldDeficiencyCase = {
+        ...StjIneligibleCase,
+        caseType: CASE_TYPES_MAP.deficiency,
+        isStjEligible: true,
+      };
+      getCaseByDocketNumber.mockResolvedValue(oldDeficiencyCase);
+
+      await updateCaseAndAssociations({
+        authorizedUser: mockDocketClerkUser,
+        caseToUpdate: {
+          ...oldDeficiencyCase,
+          statistics: [{ ...StjIneligibleCase.statistics[0], year: 2013 }],
+        },
+      });
+
+      const updatedCase = upsertCases.mock.calls[0][0][0];
+      expect(updatedCase.isStjEligible).toBe(true);
+    });
+
     it('should use provided stj value if no reevaluation is needed', async () => {
       const stjEligibleCase = {
         ...StjIneligibleCase,

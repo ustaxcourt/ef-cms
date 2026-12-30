@@ -9,6 +9,8 @@ import { cases420_429 } from '@web-api/persistence/postgres/utils/seed/fixtures/
 import { cases430_439 } from '@web-api/persistence/postgres/utils/seed/fixtures/cases/cases430_439';
 import { cases440_449 } from '@web-api/persistence/postgres/utils/seed/fixtures/cases/cases440_449';
 import { cases450_plus } from '@web-api/persistence/postgres/utils/seed/fixtures/cases/cases450_plus';
+import { casesStjTrialLocation } from '@web-api/persistence/postgres/utils/seed/fixtures/cases/casesStjTrialLocation';
+import { casesStjTrialSession } from '@web-api/persistence/postgres/utils/seed/fixtures/cases/casesStjTrialSession';
 import { caseDeadlines } from '@web-api/persistence/postgres/utils/seed/fixtures/caseDeadlines';
 import { caseWorksheets } from '@web-api/persistence/postgres/utils/seed/fixtures/caseWorksheets';
 import { correspondence } from '@web-api/persistence/postgres/utils/seed/fixtures/correspondence';
@@ -125,6 +127,8 @@ export const seed = async () => {
     ...cases430_439,
     ...cases440_449,
     ...cases450_plus,
+    ...casesStjTrialSession,
+    ...casesStjTrialLocation,
   ];
   const insertCases = upsertCases(
     cases.map(c => ({

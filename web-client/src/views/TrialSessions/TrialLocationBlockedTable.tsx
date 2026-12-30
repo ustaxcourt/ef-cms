@@ -1,7 +1,7 @@
 import { Paginator } from '@web-client/ustc-ui/Pagination/Paginator';
 import { connect } from '@web-client/presenter/shared.cerebral';
 import { focusPaginatorTop } from '@web-client/presenter/utilities/focusPaginatorTop';
-import { state } from '@web-client/presenter/app.cerebral';
+import { sequences, state } from '@web-client/presenter/app.cerebral';
 import React, { useRef } from 'react';
 import { CaseIcons } from '@web-client/ustc-ui/Icon/CaseIcons';
 import { CaseLink } from '@web-client/ustc-ui/CaseLink/CaseLink';
@@ -9,10 +9,12 @@ import { useClientSidePaginator } from '@web-client/utilities/useClientSidePagin
 
 export const TrialLocationBlockedTable = connect(
   {
+    openCleanModalSequence: sequences.openCleanModalSequence,
     trialLocationHelper: state.trialLocationHelper,
     trialLocationPage: state.trialLocationPage,
   },
   function TrialLocationBlockedTable({
+    openCleanModalSequence,
     trialLocationHelper,
     trialLocationPage,
   }) {
@@ -37,7 +39,7 @@ export const TrialLocationBlockedTable = connect(
             </div>
           </div>
         )}
-        <div className="text-right" data-testId="blocked-cases-count">
+        <div className="text-right" data-testid="blocked-cases-count">
           <span className="text-semibold">Count: </span>
           {trialLocationHelper.formattedBlockedCases.length}
         </div>
@@ -52,7 +54,7 @@ export const TrialLocationBlockedTable = connect(
               <thead>
                 <tr>
                   <th
-                    aria-label="Icons for consolidated cases"
+                    aria-label="Icons for consolidated and STJ eligible cases"
                     className="icon-column"
                   />
                   <th className="width-10">Docket No.</th>
@@ -67,7 +69,14 @@ export const TrialLocationBlockedTable = connect(
                   <tbody key={blockedCase.docketNumber}>
                     <tr>
                       <td>
-                        <CaseIcons formattedCase={blockedCase} />
+                        <CaseIcons
+                          formattedCase={blockedCase}
+                          onStjEligibleIconClick={() =>
+                            openCleanModalSequence({
+                              showModal: 'StjEligibleModal',
+                            })
+                          }
+                        />
                       </td>
                       <td>
                         <CaseLink formattedCase={blockedCase} target="_blank" />

@@ -1,5 +1,6 @@
 import { BigHeader } from '../BigHeader';
 import { Button } from '@web-client/ustc-ui/Button/Button';
+import { StjEligibleModal } from '@web-client/views/TrialSessionDetails/StjEligibleModal';
 import { Tab, Tabs } from '../../ustc-ui/Tabs/Tabs';
 import { TrialLocationBlockedTable } from '@web-client/views/TrialSessions/TrialLocationBlockedTable';
 import { TrialLocationEligibleCasesTable } from '@web-client/views/TrialSessions/TrialLocationEligibleCasesTable';
@@ -14,6 +15,7 @@ export const TrialLocation = connect(
       sequences.exportTrialLocationToCsvSequence,
     setCurrentTabSequence: sequences.setCurrentTabSequence,
     navigateBackSequence: sequences.navigateBackSequence,
+    showModal: state.modal.showModal,
     trialLocationHelper: state.trialLocationHelper,
   },
   function TrialLocation({
@@ -21,6 +23,7 @@ export const TrialLocation = connect(
     exportTrialLocationToCsvSequence,
     setCurrentTabSequence,
     navigateBackSequence,
+    showModal,
     trialLocationHelper,
   }) {
     const {
@@ -94,6 +97,7 @@ export const TrialLocation = connect(
             </Tab>
           </Tabs>
         </section>
+        {showModal === 'StjEligibleModal' && <StjEligibleModal />}
       </>
     );
   },

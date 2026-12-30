@@ -1,14 +1,19 @@
 import { download, generateCsv, mkConfig } from 'export-to-csv';
+import { BlockedFormattedCase } from '@web-client/presenter/computeds/blockedCasesReportHelper';
 
 export const exportTrialLocationBlockedCasesToCsvAction = ({
   props,
-}: ActionProps) => {
-  const casesForCsv = props.blockedCases.map(c => {
-    c.blockedReason = [c.blockedReason, c.automaticBlockedReason]
+}: ActionProps<{
+  blockedCases: BlockedFormattedCase[];
+  fileName: string;
+}>): void => {
+  const casesForCsv = props.blockedCases.map(c => ({
+    ...c,
+    blockedReason: [c.blockedReason, c.automaticBlockedReason]
       .filter(Boolean)
-      .join(' ');
-    return c;
-  });
+      .join(' '),
+    stjEligibility: c.isStjEligible ? 'Eligible' : 'Not Eligible',
+  }));
 
   const csvConfig = mkConfig({
     columnHeaders: [
@@ -31,6 +36,10 @@ export const exportTrialLocationBlockedCasesToCsvAction = ({
       {
         displayLabel: 'Reason',
         key: 'blockedReason',
+      },
+      {
+        displayLabel: 'STJ Eligibility',
+        key: 'stjEligibility',
       },
     ],
     filename: props.fileName,

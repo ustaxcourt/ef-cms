@@ -63,6 +63,54 @@ describe('trialLocationHelper', () => {
     });
   });
 
+  it('should keep isStjEligible on formatted eligible and blocked cases', () => {
+    const { formattedBlockedCases, formattedEligibleCases } = runCompute(
+      trialLocationHelper,
+      {
+        state: {
+          blockedCases: [
+            {
+              blocked: true,
+              blockedDate: '2026-11-02T05:00:00.000Z',
+              docketNumber: '101-26',
+              isStjEligible: true,
+            },
+            {
+              blocked: true,
+              blockedDate: '2026-11-02T05:00:00.000Z',
+              docketNumber: '102-26',
+              isStjEligible: false,
+            },
+          ],
+          trialLocationPage: {
+            eligibleCases: [
+              {
+                caseCaption: 'First Petitioner',
+                docketNumber: '103-26',
+                isStjEligible: true,
+              },
+              {
+                caseCaption: 'Second Petitioner',
+                docketNumber: '104-26',
+                isStjEligible: false,
+              },
+            ],
+            location: '',
+          },
+        },
+      },
+    );
+
+    expect(formattedBlockedCases).toMatchObject([
+      { docketNumber: '101-26', isStjEligible: true },
+      { docketNumber: '102-26', isStjEligible: false },
+    ]);
+    expect(formattedEligibleCases).toMatchObject([
+      { docketNumber: '103-26', isStjEligible: true },
+      { docketNumber: '104-26', isStjEligible: false },
+    ]);
+  });
+
   it('should correctly determine blockedDateEarliest based on blockedDate vs automaticBlockedDate', () => {
     const mockBlockedCases = [
       {

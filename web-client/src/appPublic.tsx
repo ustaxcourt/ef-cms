@@ -32,6 +32,7 @@ import { faLock } from '@fortawesome/free-solid-svg-icons/faLock';
 import { faLongArrowAltUp } from '@fortawesome/free-solid-svg-icons/faLongArrowAltUp';
 import { faPhone } from '@fortawesome/free-solid-svg-icons/faPhone';
 import { faPrint } from '@fortawesome/free-solid-svg-icons/faPrint';
+import { faScaleBalanced } from '@fortawesome/free-solid-svg-icons/faScaleBalanced';
 import { faSearch } from '@fortawesome/free-solid-svg-icons/faSearch';
 import { faSort } from '@fortawesome/free-solid-svg-icons/faSort';
 import { faSync } from '@fortawesome/free-solid-svg-icons/faSync';
@@ -104,6 +105,7 @@ const appPublic = {
       faLongArrowAltUp,
       faPhone,
       faPrint,
+      faScaleBalanced,
       faSearch,
       faSort,
       faSync,

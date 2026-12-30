@@ -1,4 +1,8 @@
 /* eslint-disable max-lines */
+import {
+  SESSION_TERMS_BY_MONTH,
+  SESSION_TERMS_DICT,
+} from '@shared/business/entities/EntityConstants';
 import { RawTrialSession } from '@shared/business/entities/trialSessions/TrialSession';
 import { RawTrialSessionWorkingCopy } from '@shared/business/entities/trialSessions/TrialSessionWorkingCopy';
 import {
@@ -6,9 +10,16 @@ import {
   calculateISODate,
   createISODateAtStartOfDayEST,
   createISODateString,
+  deconstructDate,
   formatDateString,
   FORMATS,
 } from '@shared/business/utilities/DateHandler';
+import {
+  SEEDED_DOCKET_NUMBERS_STJ,
+  STJ_SEED_CALENDARED_TRIAL_SESSION_ID,
+  STJ_SEED_TRIAL_LOCATION,
+  STJ_SEED_UNCALENDARED_TRIAL_SESSION_ID,
+} from '@web-api/persistence/postgres/utils/seed/fixtures/cases/casesStjTrialSession';
 import { TrialSessionCaseKysely } from '@web-api/persistence/postgres/trialSessions/schema';
 
 const today = createISODateAtStartOfDayEST();
@@ -18,6 +29,26 @@ const thirtyDaysFromToday = calculateISODate({
   howMuch: 30,
   units: 'days',
 });
+const nextMonthStartDate = calculateISODate({
+  dateString: today,
+  howMuch: 1,
+  units: 'months',
+});
+const nextMonthEstimatedEndDate = calculateISODate({
+  dateString: nextMonthStartDate,
+  howMuch: 30,
+  units: 'days',
+});
+const nextMonthDateParts = deconstructDate(nextMonthStartDate);
+const nextMonthAsNumber = Number(nextMonthDateParts?.month);
+const nextMonthTermYear = nextMonthDateParts?.year ?? todayTermYear;
+const nextMonthTerm = SESSION_TERMS_BY_MONTH.winter.includes(nextMonthAsNumber)
+  ? SESSION_TERMS_DICT.WINTER
+  : SESSION_TERMS_BY_MONTH.spring.includes(nextMonthAsNumber)
+    ? SESSION_TERMS_DICT.SPRING
+    : SESSION_TERMS_BY_MONTH.summer.includes(nextMonthAsNumber)
+      ? SESSION_TERMS_DICT.SUMMER
+      : SESSION_TERMS_DICT.FALL;
 
 export const trialSessions: RawTrialSession[] = [
   {
@@ -1180,6 +1211,57 @@ export const trialSessionWorkingCopies: RawTrialSessionWorkingCopy[] = [
   },
 ];
 
+const stjSeedTrialSessions: RawTrialSession[] = [
+  {
+    caseOrder: [],
+    createdAt: createISODateString(),
+    estimatedEndDate: nextMonthEstimatedEndDate,
+    hasNottBeenServed: false,
+    isCalendared: false,
+    judge: {
+      name: 'Colvin',
+      userId: 'dabbad00-18d0-43ec-bafb-654e83405416',
+    },
+    maxCases: 100,
+    paperServicePdfs: [],
+    proceedingType: 'In Person',
+    sessionScope: 'Location-based',
+    sessionStatus: 'New',
+    sessionType: 'Regular',
+    startDate: nextMonthStartDate,
+    startTime: '10:00',
+    term: nextMonthTerm,
+    termYear: nextMonthTermYear,
+    trialLocation: STJ_SEED_TRIAL_LOCATION,
+    trialSessionId: STJ_SEED_UNCALENDARED_TRIAL_SESSION_ID,
+  },
+  {
+    caseOrder: [],
+    createdAt: createISODateString(),
+    estimatedEndDate: nextMonthEstimatedEndDate,
+    hasNottBeenServed: false,
+    isCalendared: true,
+    judge: {
+      name: 'Colvin',
+      userId: 'dabbad00-18d0-43ec-bafb-654e83405416',
+    },
+    maxCases: 100,
+    paperServicePdfs: [],
+    proceedingType: 'In Person',
+    sessionScope: 'Location-based',
+    sessionStatus: 'Open',
+    sessionType: 'Regular',
+    startDate: nextMonthStartDate,
+    startTime: '10:00',
+    term: nextMonthTerm,
+    termYear: nextMonthTermYear,
+    trialLocation: STJ_SEED_TRIAL_LOCATION,
+    trialSessionId: STJ_SEED_CALENDARED_TRIAL_SESSION_ID,
+  },
+];
+
+trialSessions.push(...stjSeedTrialSessions);
+
 export const trialSessionCase: TrialSessionCaseKysely[] = [
   {
     docketNumber: '108-19',
@@ -1246,5 +1328,49 @@ export const trialSessionCase: TrialSessionCaseKysely[] = [
     calendarNotes: null,
     disposition: null,
     removedFromTrialDate: null,
+  },
+  {
+    docketNumber: SEEDED_DOCKET_NUMBERS_STJ['462-26'],
+    addedToSessionAt: calculateDate({ dateString: createISODateString() }),
+    isManuallyAdded: false,
+    trialSessionId: STJ_SEED_CALENDARED_TRIAL_SESSION_ID,
+    removedFromTrial: false,
+    isHearing: false,
+    calendarNotes: null,
+    disposition: null,
+    removedFromTrialDate: null,
+  },
+  {
+    docketNumber: SEEDED_DOCKET_NUMBERS_STJ['466-26'],
+    addedToSessionAt: calculateDate({ dateString: createISODateString() }),
+    isManuallyAdded: false,
+    trialSessionId: STJ_SEED_CALENDARED_TRIAL_SESSION_ID,
+    removedFromTrial: false,
+    isHearing: false,
+    calendarNotes: null,
+    disposition: null,
+    removedFromTrialDate: null,
+  },
+  {
+    docketNumber: SEEDED_DOCKET_NUMBERS_STJ['467-26'],
+    addedToSessionAt: calculateDate({ dateString: createISODateString() }),
+    isManuallyAdded: false,
+    trialSessionId: STJ_SEED_CALENDARED_TRIAL_SESSION_ID,
+    removedFromTrial: true,
+    isHearing: false,
+    calendarNotes: null,
+    disposition: 'Removed from trial for STJ seed coverage',
+    removedFromTrialDate: calculateDate({ dateString: createISODateString() }),
+  },
+  {
+    docketNumber: SEEDED_DOCKET_NUMBERS_STJ['463-26'],
+    addedToSessionAt: calculateDate({ dateString: createISODateString() }),
+    isManuallyAdded: false,
+    trialSessionId: STJ_SEED_CALENDARED_TRIAL_SESSION_ID,
+    removedFromTrial: true,
+    isHearing: false,
+    calendarNotes: null,
+    disposition: 'Removed from trial for STJ seed coverage',
+    removedFromTrialDate: calculateDate({ dateString: createISODateString() }),
   },
 ];

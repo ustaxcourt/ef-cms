@@ -1,12 +1,19 @@
 import { download, generateCsv, mkConfig } from 'export-to-csv';
+import { EligibleCase } from '@shared/business/entities/cases/EligibleCase';
 
 export const exportTrialLocationEligibleCasesToCsvAction = ({
   props,
-}: ActionProps) => {
+}: ActionProps<{
+  eligibleCases: (EligibleCase & { caseTitle: string })[];
+  fileName: string;
+}>): void => {
   const casesForCsv = props.eligibleCases.map(c => ({
-    ...c,
+    docketNumberWithSuffix: c.docketNumberWithSuffix,
+    caseTitle: c.caseTitle,
     privatePractitioners: c.privatePractitioners?.map(p => p.name).join(' '),
     irsPractitioners: c.irsPractitioners?.map(p => p.name).join(' '),
+    caseType: c.caseType,
+    stjEligibility: c.isStjEligible ? 'Eligible' : 'Not Eligible',
   }));
 
   const csvConfig = mkConfig({
@@ -30,6 +37,10 @@ export const exportTrialLocationEligibleCasesToCsvAction = ({
       {
         displayLabel: 'Case Type',
         key: 'caseType',
+      },
+      {
+        displayLabel: 'STJ Eligibility',
+        key: 'stjEligibility',
       },
     ],
     filename: props.fileName,
