@@ -83,7 +83,7 @@ async function app() {
     { captureStdout: false, streamStdout: true },
   );
 
-  // todo: add scanning logic here
+  // Scan the baseline and candidate Docker images for vulnerabilities
   const baselineImage =
     `${accountId}.dkr.ecr.${region}.amazonaws.com/` +
     `${batchDockerImageName}:latest`;
@@ -113,8 +113,6 @@ async function app() {
       streamStdout: true,
     },
   );
-
-  console.log(`Batch vulnerability report: ${outputDir}/comparison.json`);
 }
 
 void app();
