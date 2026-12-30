@@ -1,3 +1,21 @@
+<details><summary>8949 - Add Logging from Lambda to Kibana</summary>
+
+## Manual Deployment Steps
+
+## After Deployment
+
+use environment switcher to select the correct environment
+
+replace the env placeholder with your environment name, e.g., `dev`
+```bash
+scripts/cloudwatch/create-missing-log-groups.sh <env>
+```
+```bash
+npm run deploy:account-specific
+```
+
+</details>
+
 <details><summary>Dependency Updates - Week of 2026-12-07</summary>
 
 ## Manual Deployment Steps
