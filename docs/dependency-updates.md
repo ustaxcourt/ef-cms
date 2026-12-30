@@ -286,6 +286,7 @@ If an OpenSearch update is available, we'll need to update OpenSearch in deploye
    ```bash
    scripts/reports/indices.ts
    ```
+1. Set the default OpenSearch version for new environments and accounts in `scripts/secrets/create-env-secrets.helpers.ts` (and its test) and `scripts/secrets/create-account-secrets.ts`.
 1. Describe the required manual steps in the dependency updates pull request. Be sure to indicate that `test` and `prod` will also need an `account-specific` deployment to update their `info` clusters' OpenSearch engine version as well. See [PR #9427](https://github.com/ustaxcourt/ef-cms/pull/9427) for an example.
 1. Describe the same manual steps in the `CHANGES.md` file. See [c702a02](https://github.com/ustaxcourt/ef-cms/commit/c702a02cd267d0325884febc739c04ceb6b0e0d2) for an example.
 
@@ -311,7 +312,7 @@ If an OpenSearch update is available, we'll need to update OpenSearch in github 
 
 > **As of 12/09/2026:** Amazon OpenSearch Service added **OpenSearch 3.8 and 3.9** on November 20, 2026 ([release notes](https://docs.aws.amazon.com/opensearch-service/latest/developerguide/release-notes.html)). Repo pins are still **3.7** (`ES_ENGINE_VERSION`, local Docker, and GitHub Actions). The engine upgrade was not part of this rotation, which also moves Node.js to a new major version. Plan the §6.1–§6.3 upgrade on its own, and revisit the `@opensearch-project/opensearch` client hold at the same time.
 
-> **As of 12/30/2026:** Upgraded from **3.7** to **3.9**, the newest version that AWS supports. Updated `ES_ENGINE_VERSION` in **dev**, both Docker Compose files, and `opensearch-version` in `.github/actions/dawson-app-setup/action.yml`. The steps for the other environments are in `CHANGES.md`. The `@opensearch-project/opensearch` client is still held at **3.6.0**.
+> **As of 12/30/2026:** Upgraded from **3.7** to **3.9**, the newest version that AWS supports. Updated `ES_ENGINE_VERSION` in **dev**, the defaults in `scripts/secrets/create-env-secrets.helpers.ts` and `scripts/secrets/create-account-secrets.ts`, both Docker Compose files, and `opensearch-version` in `.github/actions/dawson-app-setup/action.yml`. The steps for the other environments are in `CHANGES.md`. The `@opensearch-project/opensearch` client is still held at **3.6.0**.
 
 ### 7. Wrap up
 
@@ -676,7 +677,7 @@ error: too many arguments. Expected 0 arguments but got 2.
 - `exceljs` uses `unzipper` only to read workbooks. DAWSON writes the trial session calendaring workbook (`writeTrialSessionDataToExcel.ts`), and its unit test reads the generated workbook back with `xlsx.load` and `xlsx.readFile`, which exercises the overridden `unzipper`. Remove the override once `exceljs` depends on a patched `unzipper`.
 
 ### glob override
-**Installed Version: 15.0.3**
+**Installed Version: 15.0.20**
 
 - The root `overrides` block maps `glob` to `$glob`, so every transitive consumer gets our direct `glob` version, including Jest, `test-exclude`, `archiver-utils`, and `rimraf`.
 - As of 12/09/2026: upgraded from 14.0.6 to **15.0.3** (major). glob 15 removed `globStream()`, `globStreamSync()`, and `Glob#stream()`/`streamSync()`. No installed consumer calls them; they call `glob.sync`, `globSync`, or `glob.hasMagic`, which glob 15 still exports. If a future dependency needs the stream API, scope the override instead of reverting glob.
