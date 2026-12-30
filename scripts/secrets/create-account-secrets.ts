@@ -59,7 +59,7 @@ const scriptConfig: ScriptConfig = {
       type: 'string',
     },
     opensearchLogsEngineVersion: {
-      default: 'OpenSearch_3.7',
+      default: 'OpenSearch_3.9',
       long: 'opensearch-logs-engine-version',
       type: 'string',
     },

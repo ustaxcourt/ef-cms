@@ -66,7 +66,7 @@ export const createEnvSecretsScriptConfig: ScriptConfig = {
       type: 'string',
     },
     opensearchEngineVersion: {
-      default: 'OpenSearch_3.7',
+      default: 'OpenSearch_3.9',
       long: 'opensearch-engine-version',
       type: 'string',
     },
