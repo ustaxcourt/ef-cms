@@ -39,12 +39,14 @@ describe('groupConsolidatedWorkItems', () => {
     leadDocketNumber,
     multiDocketedOn = ['101-18', '202-18'],
     workItemId,
+    isCaseSealed = false,
   }: {
     docketEntryId?: string;
     docketNumber: string;
     leadDocketNumber?: string;
     multiDocketedOn?: string[];
     workItemId: string;
+    isCaseSealed?: boolean;
   }): RawWorkItemWithCaseAndDocketEntryInfo => ({
     ...baseWorkItem,
     docketEntry: {
@@ -55,6 +57,7 @@ describe('groupConsolidatedWorkItems', () => {
     docketNumber,
     leadDocketNumber,
     workItemId,
+    isCaseSealed,
   });
 
   it('should return work items with unique docketEntryIds untouched', () => {
@@ -82,22 +85,26 @@ describe('groupConsolidatedWorkItems', () => {
       docketNumber: '101-18',
       leadDocketNumber: '101-18',
       workItemId: 'lead-work-item',
+      isCaseSealed: false,
     });
     const memberItem = consolidatedWorkItem({
       docketNumber: '202-18',
       leadDocketNumber: '101-18',
       workItemId: 'member-work-item',
+      isCaseSealed: true,
     });
 
     const result = groupConsolidatedWorkItems([leadItem, memberItem]);
 
     expect(result.length).toEqual(1);
     expect(result[0].workItemId).toEqual('lead-work-item');
+    expect(result[0].isCaseSealed).toEqual(false);
     expect(result[0].groupedMemberCases).toEqual([
       {
         docketNumber: '202-18',
         inLeadCase: false,
         workItemId: 'member-work-item',
+        isCaseSealed: true,
       },
     ]);
   });
@@ -123,6 +130,7 @@ describe('groupConsolidatedWorkItems', () => {
         docketNumber: '202-18',
         inLeadCase: true,
         workItemId: 'lead-work-item',
+        isCaseSealed: false,
       },
     ]);
   });

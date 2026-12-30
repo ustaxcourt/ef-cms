@@ -43,7 +43,7 @@ table,
 
   tr.aged-cases {
     background: $red-error;
-    
+
     &:hover {
       background: $red-error;
       box-shadow: 5px 0 0 0 $red-primary inset;
@@ -770,4 +770,9 @@ table.case-list tbody tr:nth-child(even) td {
   display: flex;
   flex-direction: column;
   gap: 8px;
+}
+
+.consolidated-case-links-padding {
+  padding-top: 3px;
+  padding-bottom: 5px;
 }

@@ -4,6 +4,7 @@ import { state } from '@web-client/presenter/app.cerebral';
 import React from 'react';
 import { ConsolidatedCaseIcon } from '@web-client/ustc-ui/Icon/ConsolidatedCaseIcon';
 import { isLeadCase } from '@shared/business/entities/cases/Case';
+import { WrappedIcon } from '@web-client/ustc-ui/Icon/Icon';
 
 export const IndividualWorkQueueInProgress = connect(
   {
@@ -48,6 +49,11 @@ export const IndividualWorkQueueInProgress = connect(
                   data-testid={`${item.docketNumber}-qc-item-row`}
                 >
                   <td className="consolidated-case-column">
+                    <WrappedIcon
+                      icon={'lock'}
+                      iconClass={`sealed-docket-entry ${item.isCaseSealed ? '' : 'sealed-hide-lock'}`}
+                      title={'Sealed'}
+                    />
                     <ConsolidatedCaseIcon
                       consolidatedIconTooltipText={
                         item.consolidatedIconTooltipText
