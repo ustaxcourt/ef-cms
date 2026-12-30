@@ -106,6 +106,7 @@ When updating Node.js, keep in mind:
   - AWS Lambda supports `nodejs26.x`, and the pinned AWS Terraform provider (**6.75.0**) already accepts it for `runtime` (`web-api/terraform/modules/lambda/lambda.tf`) and `compatible_runtimes` (`web-api/terraform/modules/api/layers.tf`), so the provider does not need to change. Node 26.15.0 bundles npm 11.21.3, which fits the existing npm range. `@types/node` moves to the latest 26.x.
   - Docker images: `cypress/browsers:node-26.15.0-chrome-158.0.8127.107-1-ff-162.0-edge-158.0.4370.61-1` was published 12/09/2026 (Debian 13 trixie, so the `postgres:17.5-trixie` pins in §5.2 are unaffected). On 12/09/2026 Docker Hub had no `node:26.15.0`, `node:26.15.0-slim`, or `cimg/node:26.15.0` tags yet (`nodejs/docker-node` merged the 26.15.0 bump that morning; 26.14.0 tags exist). The `docker-image-zipper` job (`cimg/node`), the Puppeteer runtime `Dockerfile` (`node:*-slim`), and the Batch `Dockerfile` (`node:*`) must move with the Lambda runtime, because `esbuildLambda.mjs` bundles native `.node` files into the Lambda zips and `NODE_MODULE_VERSION` changes to 147 on Node 26.
   - Node 25 and 26 breaking changes reviewed: `_stream_*` modules and `http.Server.prototype.writeHeader()` removed, `module.register()` runtime-deprecated, Undici 8. Node 26 also enforces non-configurable globals in `vm` contexts, so unit tests that `delete` jsdom's `window` or `document` throw `TypeError: Cannot delete property`; `setUserAction.test.ts` and `getScannerInterface.test.ts` were rewritten this rotation to avoid that and pass on both 24 and 26. On 26.15.0 the full lint, type-check, unit suites, client/public builds, Lambda bundles, local stack, client integration suite, and Cypress smoke specs all passed with those two fixes.
+- As of 12/30/2026: Node is **26.15.1**, from the 12/21/2026 rotation. It is the latest 26.x release.
 
 #### 2.2 Update `Dockerfile` as needed
 
@@ -123,6 +124,7 @@ Check if updates are necessary for the main `Dockerfile`. We base this image on 
   - Change the version of the `awscliv2.zip` that we retrieve in `./DockerFile`
 
 - As of 12/09/2026: AWS CLI updated from 2.43.2 to **2.43.5**. Terraform was not changed this rotation, per operator direction; **1.17.3** is still the latest release.
+- As of 12/30/2026: AWS CLI updated from 2.44.5 to **2.44.10**. Terraform **1.17.3** is still the latest release. The CI image tag is **4.3.110**, because the 12/21/2026 rotation uses 4.3.109. Before you choose a tag, check the open dependency PRs for tags that are already in use.
 
 #### 2.3 Publish new ECR docker image if needed
 
