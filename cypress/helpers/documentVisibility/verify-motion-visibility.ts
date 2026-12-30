@@ -136,10 +136,6 @@ export function verifyDocumentCanBeViewedPublic(
     }) => {
       cy.visit(`${url}/case-detail/${dn}`);
 
-      cy.window().then(win => {
-        cy.stub(win, 'open').as('windowOpen');
-      });
-
       cy.get(`[data-testid="public-docket-record-no-${index}"]`)
         .find('[data-testid="Filing-and-Proceedings-link-to-docket-entry"]')
         .should('exist');

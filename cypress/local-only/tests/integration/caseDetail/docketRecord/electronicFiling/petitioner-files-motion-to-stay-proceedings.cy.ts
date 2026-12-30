@@ -44,7 +44,8 @@ describe('Private Practitioner requests to represent a party to a case', () => {
 
       cy.get('[data-testid="filed-by-option"]').contains('Petitioner').click();
 
-      cy.get('[data-testid="objections-No"').click();
+      cy.get('[data-testid="objections-No"]').should('be.visible').click();
+      cy.get('#objections-No').should('be.checked');
 
       cy.get('[data-testid="upload-pdf-button"]').click();
       attachFile({

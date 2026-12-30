@@ -3,6 +3,8 @@ import '@web-api/persistence/postgres/docketEntries/mocks.jest';
 import '@web-api/persistence/postgres/workitems/mocks.jest';
 import '@web-api/persistence/postgres/users/mocks.jest';
 import '@web-api/persistence/postgres/utils/mocks.jest';
+import { getDocketEntriesByDocumentIds } from '@web-api/persistence/postgres/docketEntries/getDocketEntriesByDocumentIds';
+import { InvalidRequest } from '@web-api/errors/errors';
 import {
   CASE_STATUS_TYPES,
   CASE_TYPES_MAP,
@@ -128,6 +130,65 @@ describe('createCaseInteractor', () => {
       applicationContext.getUseCaseHelpers().createCaseAndAssociations,
     ).not.toHaveBeenCalled();
     expect(upsertWorkItems).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['petitionFileId', { stinFileId: 'stin-1' }],
+    ['stinFileId', { petitionFileId: 'petition-1' }],
+  ])(
+    'should throw InvalidRequest and not create the case when %s is missing',
+    async (_missingField, fileIds) => {
+      await expect(
+        createCaseInteractor(
+          applicationContext,
+          {
+            ...fileIds,
+            petitionMetadata: mockPetitionMetadata,
+          } as any,
+          user,
+        ),
+      ).rejects.toThrow(
+        new InvalidRequest('petitionFileId and stinFileId are required'),
+      );
+
+      expect(getDocketEntriesByDocumentIds).not.toHaveBeenCalled();
+      expect(
+        applicationContext.getUseCaseHelpers().createCaseAndAssociations,
+      ).not.toHaveBeenCalled();
+    },
+  );
+
+  it('should throw InvalidRequest and not create the case when a supplied file id is already attached to a docket entry', async () => {
+    jest.mocked(getDocketEntriesByDocumentIds).mockResolvedValueOnce([
+      {
+        docketEntryId: 'existing-entry',
+        docketNumber: '101-20',
+        documentContentsId: null,
+        documentIdBeforeSignature: null,
+        documentStorageId: 'existing-storage',
+      },
+    ]);
+
+    await expect(
+      createCaseInteractor(
+        applicationContext,
+        {
+          attachmentToPetitionFileIds: ['atp-1', 'atp-2'],
+          corporateDisclosureFileId: 'cds-1',
+          petitionFileId: 'petition-1',
+          petitionMetadata: mockPetitionMetadata,
+          stinFileId: 'stin-1',
+        } as any,
+        user,
+      ),
+    ).rejects.toThrow(InvalidRequest);
+
+    expect(getDocketEntriesByDocumentIds).toHaveBeenCalledWith({
+      documentIds: ['petition-1', 'stin-1', 'cds-1', 'atp-1', 'atp-2'],
+    });
+    expect(
+      applicationContext.getUseCaseHelpers().createCaseAndAssociations,
+    ).not.toHaveBeenCalled();
   });
 
   it('should create a case (with a case status history) successfully as a petitioner', async () => {

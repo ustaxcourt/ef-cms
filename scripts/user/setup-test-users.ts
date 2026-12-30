@@ -5,6 +5,7 @@ import {
   type ScriptConfig,
   parseArgsAndEnvVars,
 } from '../helpers/parseArgsAndEnvVars';
+import { PRODUCTION_ENVIRONMENT_CODE } from '../github-actions/deployment-environment.helpers';
 import {
   ServerApplicationContext,
   createApplicationContext,
@@ -25,7 +26,7 @@ const scriptConfig: ScriptConfig = {
   environment: {
     password: 'DEFAULT_ACCOUNT_PASS',
   },
-  preventExecutionAgainst: ['prod'],
+  preventExecutionAgainst: [PRODUCTION_ENVIRONMENT_CODE],
   requireActiveAwsSession: true,
 };
 const { password } = parseArgsAndEnvVars(scriptConfig) as {

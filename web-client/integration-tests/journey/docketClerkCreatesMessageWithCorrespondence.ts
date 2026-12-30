@@ -35,10 +35,11 @@ export const docketClerkCreatesMessageWithCorrespondence = cerebralTest => {
         c.correspondenceId ===
         cerebralTest.correspondenceDocument.correspondenceId,
     );
+    expect(correspondence).toBeDefined();
 
     await cerebralTest.runSequence('updateMessageModalAttachmentsSequence', {
       action: 'add',
-      documentId: correspondence.correspondenceId,
+      documentId: correspondence?.correspondenceId,
     });
 
     await cerebralTest.runSequence('updateModalFormValueSequence', {

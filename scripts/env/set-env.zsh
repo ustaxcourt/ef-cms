@@ -64,7 +64,7 @@ if [[ -n "$AWS_ONLY" ]]; then
 fi
 
 if [[ $environment != "local" ]]; then
-  source "./scripts/env/environments/00-common"
+  source "./scripts/env/environments/00-common" || return $?
 
   if [[ $sshhh -eq 0 ]] && [[ -n "$CURRENT_COLOR" ]]; then
     echo "  ___   ___      _____  ___  _  _ ";

@@ -30,6 +30,14 @@ export const ALL_OMITTABLE_CASE_FIELDS = [
 
 export type OmittableCaseFields = (typeof ALL_OMITTABLE_CASE_FIELDS)[number];
 
+export function formatNotFoundCasesMessage(notFoundCases: string[]): string {
+  const docketNumbers = notFoundCases.join(', ');
+
+  return notFoundCases.length === 1
+    ? `Case ${docketNumbers} was not found.`
+    : `Cases ${docketNumbers} not found`;
+}
+
 /**
  * Returns subsets of case data based on excludeFields. If excludeFields is not passed in,
  * it fetches all case-related data except consolidated cases.
@@ -103,7 +111,7 @@ async function getAllCaseData<T extends OmittableCaseFields[]>({
     cases.map(c => c.docketNumber),
   );
   if (!isEmpty(notFoundCases)) {
-    throw new NotFoundError(`Cases ${notFoundCases.join(', ')} not found`);
+    throw new NotFoundError(formatNotFoundCasesMessage(notFoundCases));
   }
 
   const caseMap: Map<string, EnrichedCaseRow> = new Map();
@@ -126,21 +134,21 @@ async function getAllCaseData<T extends OmittableCaseFields[]>({
   docketEntriesFromDb.forEach(docketEntryInfo => {
     const caseInfo = caseMap.get(docketEntryInfo.docketNumber)!;
     if (docketEntryInfo.archived) {
-      const archivedDocketEntries = caseInfo.archivedDocketEntries ?? [];
+      const { archivedDocketEntries } = caseInfo;
       archivedDocketEntries.push(docketEntryInfo);
       caseMap.set(docketEntryInfo.docketNumber, {
         ...caseInfo,
         archivedDocketEntries,
       });
     } else {
-      const docketEntries = caseInfo.docketEntries ?? [];
+      const { docketEntries } = caseInfo;
       docketEntries.push(docketEntryInfo);
       caseMap.set(docketEntryInfo.docketNumber, { ...caseInfo, docketEntries });
     }
   });
   privatePractitioners.forEach(privatePractitioner => {
     const caseInfo = caseMap.get(privatePractitioner.docketNumber)!;
-    const existingPrivatePractitioners = caseInfo.privatePractitioners ?? [];
+    const { privatePractitioners: existingPrivatePractitioners } = caseInfo;
     existingPrivatePractitioners.push(privatePractitioner);
     caseMap.set(privatePractitioner.docketNumber, {
       ...caseInfo,
@@ -153,7 +161,7 @@ async function getAllCaseData<T extends OmittableCaseFields[]>({
   });
   irsPractitioners.forEach(irsPractitioner => {
     const caseInfo = caseMap.get(irsPractitioner.docketNumber)!;
-    const existingIrsPractitioners = caseInfo.irsPractitioners ?? [];
+    const { irsPractitioners: existingIrsPractitioners } = caseInfo;
     existingIrsPractitioners.push(irsPractitioner);
     caseMap.set(irsPractitioner.docketNumber, {
       ...caseInfo,
@@ -167,14 +175,14 @@ async function getAllCaseData<T extends OmittableCaseFields[]>({
   caseCorrespondences.forEach(correspondence => {
     const caseInfo = caseMap.get(correspondence.docketNumber!)!;
     if (correspondence.archived) {
-      const archivedCorrespondences = caseInfo.archivedCorrespondences ?? [];
+      const { archivedCorrespondences } = caseInfo;
       archivedCorrespondences.push(correspondence);
       caseMap.set(correspondence.docketNumber!, {
         ...caseInfo,
         archivedCorrespondences,
       });
     } else {
-      const correspondences = caseInfo.correspondence ?? [];
+      const { correspondence: correspondences } = caseInfo;
       correspondences.push(correspondence);
       caseMap.set(correspondence.docketNumber!, {
         ...caseInfo,
@@ -228,7 +236,7 @@ function convertDbCaseToRawCase(
     correspondence: dbCase.correspondence.map(cc =>
       fromKyselyCaseCorrespondence(cc),
     ),
-    archivedCorrespondences: dbCase.archivedCorrespondences?.map(cc =>
+    archivedCorrespondences: dbCase.archivedCorrespondences.map(cc =>
       fromKyselyCaseCorrespondence(cc),
     ),
     irsPractitioners: dbCase.irsPractitioners.map(ip => fromKyselyUser(ip)),

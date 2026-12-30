@@ -1,0 +1,167 @@
+[
+  {
+    "branch": "develop",
+    "canSourceEcrImage": true,
+    "code": "dev",
+    "elasticsearchInstanceType": "t3.small.search",
+    "forcePushProtected": false,
+    "isIrs": false,
+    "isProduction": false,
+    "isStaging": false,
+    "isTest": false
+  },
+  {
+    "branch": "experimental1",
+    "canSourceEcrImage": true,
+    "code": "exp1",
+    "elasticsearchInstanceType": "t3.small.search",
+    "forcePushProtected": false,
+    "isIrs": false,
+    "isProduction": false,
+    "isStaging": false,
+    "isTest": false
+  },
+  {
+    "branch": "experimental2",
+    "canSourceEcrImage": true,
+    "code": "exp2",
+    "elasticsearchInstanceType": "t3.small.search",
+    "forcePushProtected": false,
+    "isIrs": false,
+    "isProduction": false,
+    "isStaging": false,
+    "isTest": false
+  },
+  {
+    "branch": "experimental3",
+    "canSourceEcrImage": true,
+    "code": "exp3",
+    "elasticsearchInstanceType": "t3.small.search",
+    "forcePushProtected": false,
+    "isIrs": false,
+    "isProduction": false,
+    "isStaging": false,
+    "isTest": false
+  },
+  {
+    "branch": "experimental4",
+    "canSourceEcrImage": true,
+    "code": "exp4",
+    "elasticsearchInstanceType": "t3.small.search",
+    "forcePushProtected": false,
+    "isIrs": false,
+    "isProduction": false,
+    "isStaging": false,
+    "isTest": false
+  },
+  {
+    "branch": "experimental5",
+    "canSourceEcrImage": true,
+    "code": "exp5",
+    "elasticsearchInstanceType": "t3.small.search",
+    "forcePushProtected": false,
+    "isIrs": false,
+    "isProduction": false,
+    "isStaging": false,
+    "isTest": false
+  },
+  {
+    "branch": "experimental6",
+    "canSourceEcrImage": true,
+    "code": "exp6",
+    "elasticsearchInstanceType": "t3.small.search",
+    "forcePushProtected": false,
+    "isIrs": false,
+    "isProduction": false,
+    "isStaging": false,
+    "isTest": false
+  },
+  {
+    "branch": "experimental7",
+    "canSourceEcrImage": true,
+    "code": "exp7",
+    "elasticsearchInstanceType": "t3.small.search",
+    "forcePushProtected": false,
+    "isIrs": false,
+    "isProduction": false,
+    "isStaging": false,
+    "isTest": false
+  },
+  {
+    "branch": "experimental8",
+    "canSourceEcrImage": true,
+    "code": "exp8",
+    "elasticsearchInstanceType": "t3.small.search",
+    "forcePushProtected": false,
+    "isIrs": false,
+    "isProduction": false,
+    "isStaging": false,
+    "isTest": false
+  },
+  {
+    "branch": "experimental9",
+    "canSourceEcrImage": true,
+    "code": "exp9",
+    "elasticsearchInstanceType": "t3.small.search",
+    "forcePushProtected": false,
+    "isIrs": false,
+    "isProduction": false,
+    "isStaging": false,
+    "isTest": false
+  },
+  {
+    "branch": "irs",
+    "canSourceEcrImage": false,
+    "code": "irs",
+    "elasticsearchInstanceType": "t3.small.search",
+    "forcePushProtected": false,
+    "isIrs": true,
+    "isProduction": false,
+    "isStaging": false,
+    "isTest": false
+  },
+  {
+    "branch": "migration",
+    "canSourceEcrImage": false,
+    "code": "mig",
+    "elasticsearchInstanceType": "r7g.large.search",
+    "forcePushProtected": false,
+    "isIrs": false,
+    "isProduction": false,
+    "isStaging": false,
+    "isTest": false
+  },
+  {
+    "branch": "prod",
+    "canSourceEcrImage": false,
+    "code": "prod",
+    "elasticsearchInstanceType": "r7g.large.search",
+    "forcePushProtected": true,
+    "isIrs": false,
+    "isProduction": true,
+    "isStaging": false,
+    "isTest": false
+  },
+  {
+    "branch": "staging",
+    "canSourceEcrImage": true,
+    "code": "stg",
+    "elasticsearchInstanceType": "t2.medium.elasticsearch",
+    "forcePushProtected": true,
+    "isIrs": false,
+    "isProduction": false,
+    "isStaging": true,
+    "isTest": false
+  },
+  {
+    "branch": "test",
+    "canSourceEcrImage": true,
+    "code": "test",
+    "elasticsearchInstanceType": "r7g.large.search",
+    "forcePushProtected": true,
+    "isIrs": false,
+    "isProduction": false,
+    "isStaging": false,
+    "isTest": true
+  }
+]

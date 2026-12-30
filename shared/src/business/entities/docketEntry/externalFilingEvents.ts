@@ -3051,3 +3051,10 @@ export const EXTERNAL_FILING_EVENTS: AllExternalFilingEvents = {
     },
   ],
 };
+
+export const FIRST_IRS_DOCUMENT_EVENT_CODES = Object.values(
+  EXTERNAL_FILING_EVENTS,
+)
+  .flat()
+  .filter(event => event.canBeFirstIrsDocument)
+  .map(event => event.eventCode);

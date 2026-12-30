@@ -9,7 +9,11 @@ import { Case, getContactPrimary } from '@shared/business/entities/cases/Case';
 import { MOCK_CASE } from '@shared/test/mockCase';
 import { MOCK_DOCUMENTS } from '@shared/test/mockDocketEntry';
 import { applicationContext } from '@shared/business/test/createTestApplicationContext';
-import { mockPetitionsClerkUser } from '@shared/test/mockAuthUsers';
+import { deleteDocketEntry } from '@web-api/persistence/postgres/docketEntries/deleteDocketEntry';
+import {
+  mockDocketClerkUser,
+  mockPetitionsClerkUser,
+} from '@shared/test/mockAuthUsers';
 import { updateInitialFilingDocuments } from './updateInitialFilingDocuments';
 
 describe('addNewInitialFilingToCase', () => {
@@ -225,6 +229,74 @@ describe('addNewInitialFilingToCase', () => {
     expect(rqtFile).toBeUndefined();
   });
 
+  describe('STIN visibility', () => {
+    const mockUnservedPetition = { ...mockPetition, servedAt: undefined };
+
+    beforeEach(() => {
+      jest.mocked(deleteDocketEntry).mockClear();
+      applicationContext.getPersistenceGateway().deleteDocumentFile.mockClear();
+    });
+
+    it('should not remove the STIN from the case when the authorized user cannot view the STIN and the form does not contain it', async () => {
+      mockOriginalCase = new Case(
+        {
+          ...MOCK_CASE,
+          docketEntries: [mockUnservedPetition, mockSTIN],
+        },
+        { authorizedUser: mockDocketClerkUser },
+      );
+      mockCaseToUpdate = { ...MOCK_CASE, docketEntries: [] };
+
+      await updateInitialFilingDocuments({
+        applicationContext,
+        authorizedUser: mockDocketClerkUser,
+        caseEntity: mockOriginalCase,
+        caseToUpdate: mockCaseToUpdate,
+      });
+
+      const stinFile = mockOriginalCase.docketEntries.find(
+        d => d.eventCode === INITIAL_DOCUMENT_TYPES.stin.eventCode,
+      );
+      expect(stinFile).toBeDefined();
+      expect(deleteDocketEntry).not.toHaveBeenCalled();
+      expect(
+        applicationContext.getPersistenceGateway().deleteDocumentFile,
+      ).not.toHaveBeenCalled();
+    });
+
+    it('should remove the STIN from the case when the authorized user can view the STIN and the form does not contain it', async () => {
+      mockOriginalCase = new Case(
+        {
+          ...MOCK_CASE,
+          docketEntries: [mockUnservedPetition, mockSTIN],
+        },
+        { authorizedUser: mockPetitionsClerkUser },
+      );
+      mockCaseToUpdate = { ...MOCK_CASE, docketEntries: [] };
+
+      await updateInitialFilingDocuments({
+        applicationContext,
+        authorizedUser: mockPetitionsClerkUser,
+        caseEntity: mockOriginalCase,
+        caseToUpdate: mockCaseToUpdate,
+      });
+
+      const stinFile = mockOriginalCase.docketEntries.find(
+        d => d.eventCode === INITIAL_DOCUMENT_TYPES.stin.eventCode,
+      );
+      expect(stinFile).toBeUndefined();
+      expect(deleteDocketEntry).toHaveBeenCalledWith({
+        docketEntryId: mockSTIN.docketEntryId,
+        docketNumber: mockOriginalCase.docketNumber,
+      });
+      expect(
+        applicationContext.getPersistenceGateway().deleteDocumentFile,
+      ).toHaveBeenCalledWith(
+        expect.objectContaining({ key: mockSTIN.documentStorageId }),
+      );
+    });
+  });
+
   it('should remove the original document and add the new one to the case when the document has been re-added', async () => {
     mockOriginalCase = new Case(
       { ...MOCK_CASE, docketEntries: [...MOCK_CASE.docketEntries, mockRQT] },
@@ -260,5 +332,137 @@ describe('addNewInitialFilingToCase', () => {
     );
     expect(newRqtFile).toBeDefined();
     expect(newRqtFile.index).toBeDefined();
+  });
+
+  describe('multiple Attachment to Petition documents', () => {
+    const mockFirstAtp = {
+      docketEntryId: 'c3d4e5f6-1e47-423a-8caf-6d2fdc3d3851',
+      documentStorageId: 'c3d4e5f6-1e47-423a-8caf-6d2fdc3d3851',
+      documentType: INITIAL_DOCUMENT_TYPES.attachmentToPetition.documentType,
+      eventCode: INITIAL_DOCUMENT_TYPES.attachmentToPetition.eventCode,
+      filedBy: 'Test Petitioner',
+      userId: '50c62fa0-dd90-4244-b7c7-9cb2302d7688',
+    };
+    const mockSecondAtp = {
+      ...mockFirstAtp,
+      docketEntryId: 'c3d4e5f6-1e47-423a-8caf-6d2fdc3d3852',
+      documentStorageId: 'c3d4e5f6-1e47-423a-8caf-6d2fdc3d3852',
+    };
+
+    beforeEach(() => {
+      jest.mocked(deleteDocketEntry).mockClear();
+      applicationContext.getPersistenceGateway().deleteDocumentFile.mockClear();
+    });
+
+    it('should remove only the second ATP when that docket entry is absent from the form', async () => {
+      mockOriginalCase = new Case(
+        {
+          ...MOCK_CASE,
+          docketEntries: [mockPetition, mockFirstAtp, mockSecondAtp],
+        },
+        { authorizedUser: mockPetitionsClerkUser },
+      );
+      mockCaseToUpdate = {
+        ...MOCK_CASE,
+        docketEntries: [mockPetition, mockFirstAtp],
+      };
+
+      await updateInitialFilingDocuments({
+        applicationContext,
+        authorizedUser: mockPetitionsClerkUser,
+        caseEntity: mockOriginalCase,
+        caseToUpdate: mockCaseToUpdate,
+      });
+
+      expect(
+        mockOriginalCase.docketEntries.find(
+          d => d.docketEntryId === mockFirstAtp.docketEntryId,
+        ),
+      ).toBeDefined();
+      expect(
+        mockOriginalCase.docketEntries.find(
+          d => d.docketEntryId === mockSecondAtp.docketEntryId,
+        ),
+      ).toBeUndefined();
+      expect(deleteDocketEntry).toHaveBeenCalledTimes(1);
+      expect(deleteDocketEntry).toHaveBeenCalledWith({
+        docketEntryId: mockSecondAtp.docketEntryId,
+        docketNumber: mockOriginalCase.docketNumber,
+      });
+      expect(
+        applicationContext.getPersistenceGateway().deleteDocumentFile,
+      ).toHaveBeenCalledWith(
+        expect.objectContaining({ key: mockSecondAtp.documentStorageId }),
+      );
+    });
+
+    it('should leave both ATPs on the case when the form retains the same docket entry ids', async () => {
+      mockOriginalCase = new Case(
+        {
+          ...MOCK_CASE,
+          docketEntries: [mockPetition, mockFirstAtp, mockSecondAtp],
+        },
+        { authorizedUser: mockPetitionsClerkUser },
+      );
+      mockCaseToUpdate = {
+        ...MOCK_CASE,
+        docketEntries: [mockPetition, mockFirstAtp, mockSecondAtp],
+      };
+
+      await updateInitialFilingDocuments({
+        applicationContext,
+        authorizedUser: mockPetitionsClerkUser,
+        caseEntity: mockOriginalCase,
+        caseToUpdate: mockCaseToUpdate,
+      });
+
+      expect(
+        mockOriginalCase.docketEntries.find(
+          d => d.docketEntryId === mockFirstAtp.docketEntryId,
+        ),
+      ).toBeDefined();
+      expect(
+        mockOriginalCase.docketEntries.find(
+          d => d.docketEntryId === mockSecondAtp.docketEntryId,
+        ),
+      ).toBeDefined();
+      expect(deleteDocketEntry).not.toHaveBeenCalled();
+      expect(
+        applicationContext.getPersistenceGateway().deleteDocumentFile,
+      ).not.toHaveBeenCalled();
+    });
+
+    it('should add a new ATP when the form includes an ATP docket entry id not on the original case', async () => {
+      mockOriginalCase = new Case(
+        {
+          ...MOCK_CASE,
+          docketEntries: [mockPetition, mockFirstAtp],
+        },
+        { authorizedUser: mockPetitionsClerkUser },
+      );
+      mockCaseToUpdate = {
+        ...MOCK_CASE,
+        docketEntries: [mockPetition, mockFirstAtp, mockSecondAtp],
+      };
+
+      await updateInitialFilingDocuments({
+        applicationContext,
+        authorizedUser: mockPetitionsClerkUser,
+        caseEntity: mockOriginalCase,
+        caseToUpdate: mockCaseToUpdate,
+      });
+
+      expect(
+        mockOriginalCase.docketEntries.find(
+          d => d.docketEntryId === mockFirstAtp.docketEntryId,
+        ),
+      ).toBeDefined();
+      expect(
+        mockOriginalCase.docketEntries.find(
+          d => d.docketEntryId === mockSecondAtp.docketEntryId,
+        ),
+      ).toBeDefined();
+      expect(deleteDocketEntry).not.toHaveBeenCalled();
+    });
   });
 });

@@ -4,13 +4,11 @@ import 'cypress-file-upload';
 before(() => {
   // Skip subsequent tests in spec when one fails.
   (cy.state('runnable').ctx as Mocha.Context).currentTest?.parent?.bail(true);
-  // Only intercept requests to our own API. cy.intercept() will cause file corruption errors on upload if s3 requests are intercepted.
-  cy.intercept('https://*api-*.*.*.*/**', req => {
-    req.headers['x-test-user'] = 'true';
-  });
 });
 
 beforeEach(() => {
+  // Cypress resets intercepts between tests; register this route for each test.
+  // Keep the matcher limited to our APIs because intercepting S3 corrupts uploads.
   cy.intercept('https://*api-*.*.*.*/**', req => {
     req.headers['x-test-user'] = 'true';
   });

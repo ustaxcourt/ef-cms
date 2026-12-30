@@ -226,7 +226,10 @@ export const MessageDetail = connect(
 
           <div className="grid-row grid-gap-5">
             <div className="grid-col-4 document-viewer--documents-list-container">
-              <div className="border border-base-lighter document-viewer--documents document-viewer--documents-list" data-testid="message-attachments">
+              <div
+                className="border border-base-lighter document-viewer--documents document-viewer--documents-list"
+                data-testid="message-attachments"
+              >
                 {!formattedMessageDetail.attachments.length && (
                   <div className="padding-2">There are no attachments</div>
                 )}
@@ -237,11 +240,11 @@ export const MessageDetail = connect(
                       <Button
                         className={classNames(
                           'usa-button--unstyled attachment-viewer-button',
-                          messageViewerDocumentToDisplay.documentId ===
+                          messageViewerDocumentToDisplay?.documentId ===
                             attachment.documentId && 'active',
                         )}
                         isActive={
-                          messageViewerDocumentToDisplay.documentId ===
+                          messageViewerDocumentToDisplay?.documentId ===
                           attachment.documentId
                         }
                         key={`attachment-button-${attachment.documentId}`}

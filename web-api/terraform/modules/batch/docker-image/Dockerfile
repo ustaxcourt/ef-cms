@@ -1,5 +1,5 @@
 ARG TARGETARCH=amd64
-FROM node:24.22.1
+FROM public.ecr.aws/docker/library/node:24.22.1
 
 RUN apt-get update && \
 	apt-get install -y awscli && \

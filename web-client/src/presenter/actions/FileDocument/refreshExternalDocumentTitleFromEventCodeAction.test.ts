@@ -26,6 +26,26 @@ describe('refreshExternalDocumentTitleFromEventCodeAction', () => {
     expect(result.state.form.documentTitle).toEqual(mockDocumentTitle);
   });
 
+  it('sets the notice of receipt of petition title for NOTR', async () => {
+    const result = await runAction(
+      refreshExternalDocumentTitleFromEventCodeAction,
+      {
+        modules: { presenter },
+        state: {
+          form: {
+            category: 'Notice',
+            documentTitle: 'Previous title',
+            eventCode: 'NOTR',
+          },
+        },
+      },
+    );
+
+    expect(result.state.form.documentTitle).toEqual(
+      'Notice of Receipt of Petition',
+    );
+  });
+
   it('should set the state.form.secondaryDocument.documentTitle secondaryDocument eventCode and category is defined', async () => {
     const result = await runAction(
       refreshExternalDocumentTitleFromEventCodeAction,

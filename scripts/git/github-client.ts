@@ -3,6 +3,10 @@ import {
   type CoverageSummary,
 } from '../github-actions/suite-coverage.helpers';
 import { getCoverageSummary as getStoredCoverageSummary } from '../github-actions/suite-coverage.helpers';
+import {
+  PRODUCTION_ENVIRONMENT_BRANCH,
+  STAGING_ENVIRONMENT_BRANCH,
+} from '../github-actions/deployment-environment.helpers';
 import { runCommand } from '../helpers/runCommand';
 
 export type GitHubLabel = {
@@ -178,7 +182,7 @@ export class GhCliGitHubClient implements GitHubClient {
         'pr',
         'list',
         '--base',
-        'prod',
+        PRODUCTION_ENVIRONMENT_BRANCH,
         '--state',
         'merged',
         '--limit',
@@ -198,7 +202,7 @@ export class GhCliGitHubClient implements GitHubClient {
 
     if (!latestProdPullRequest) {
       throw new Error(
-        'Unable to determine the latest merged prod pull request timestamp.',
+        `Unable to determine the latest merged ${PRODUCTION_ENVIRONMENT_BRANCH} pull request timestamp.`,
       );
     }
 
@@ -308,7 +312,7 @@ export class GhCliGitHubClient implements GitHubClient {
         'pr',
         'list',
         '--base',
-        'staging',
+        STAGING_ENVIRONMENT_BRANCH,
         '--state',
         'merged',
         '--search',

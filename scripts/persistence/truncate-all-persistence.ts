@@ -6,6 +6,11 @@ import {
   type ScriptConfig,
   parseArgsAndEnvVars,
 } from '../helpers/parseArgsAndEnvVars';
+import {
+  IRS_ENVIRONMENT_CODE,
+  PRODUCTION_ENVIRONMENT_CODE,
+  TEST_ENVIRONMENT_CODE,
+} from '../github-actions/deployment-environment.helpers';
 import { truncateAllCognitoUsers } from './truncate-cognito.helpers';
 import { truncateAllOpenSearchIndices } from './truncate-opensearch.helpers';
 import { truncateAllPostgresTables } from './truncate-postgres.helpers';
@@ -22,7 +27,11 @@ const scriptConfig: ScriptConfig = {
     environmentName: 'ENV',
     region: 'REGION',
   },
-  preventExecutionAgainst: ['prod', 'test', 'irs'],
+  preventExecutionAgainst: [
+    PRODUCTION_ENVIRONMENT_CODE,
+    TEST_ENVIRONMENT_CODE,
+    IRS_ENVIRONMENT_CODE,
+  ],
   requireActiveAwsSession: true,
 };
 

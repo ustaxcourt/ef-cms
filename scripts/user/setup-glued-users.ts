@@ -6,6 +6,10 @@ import {
   type ScriptConfig,
   parseArgsAndEnvVars,
 } from '../helpers/parseArgsAndEnvVars';
+import {
+  LOCAL_ENVIRONMENT_CODE,
+  PRODUCTION_ENVIRONMENT_CODE,
+} from '../github-actions/deployment-environment.helpers';
 import { getDbReader } from '@web-api/persistence/postgres/database';
 import { pgDeleteFrom } from '@web-api/persistence/postgres/utils/operation/pgDeleteFrom';
 import { RawUser } from '@shared/business/entities/User';
@@ -19,7 +23,10 @@ const scriptConfig: ScriptConfig = {
     UserPoolId: 'USER_POOL_ID',
     region: 'REGION',
   },
-  preventExecutionAgainst: ['local', 'prod'],
+  preventExecutionAgainst: [
+    LOCAL_ENVIRONMENT_CODE,
+    PRODUCTION_ENVIRONMENT_CODE,
+  ],
   requireActiveAwsSession: true,
 };
 const { Password, UserPoolId, region } = parseArgsAndEnvVars(scriptConfig) as {

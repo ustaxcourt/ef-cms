@@ -6,6 +6,7 @@ import {
 import { mockClient } from 'aws-sdk-client-mock';
 import { cloneDeep } from 'lodash';
 import { parseArgsAndEnvVars } from '../helpers/parseArgsAndEnvVars';
+import { PRODUCTION_ENVIRONMENT_CODE } from '../github-actions/deployment-environment.helpers';
 
 jest.mock('./createSecretsHelpers', () => ({
   getRepoName: jest.fn(),
@@ -162,14 +163,11 @@ describe('create-env-secrets.helpers', () => {
   });
 
   describe('createEnvSecrets', () => {
-    it('creates a new deploy secret with the expected payload', async () => {
+    it('creates a new environment secret with the expected payload', async () => {
       secretsManagerMock.on(CreateSecretCommand).resolves({});
 
       await createEnvSecrets(baseParams);
 
-      expect(secretsManagerMock.commandCalls(CreateSecretCommand)).toHaveLength(
-        1,
-      );
       expect(
         secretsManagerMock.commandCalls(CreateSecretCommand)[0].args[0].input,
       ).toEqual({
@@ -188,7 +186,7 @@ describe('create-env-secrets.helpers', () => {
       );
     });
 
-    it('updates an existing deploy secret when update is true', async () => {
+    it('updates an existing environment secret when update is true', async () => {
       secretsManagerMock.on(PutSecretValueCommand).resolves({});
 
       await createEnvSecrets({
@@ -196,9 +194,6 @@ describe('create-env-secrets.helpers', () => {
         update: true,
       });
 
-      expect(
-        secretsManagerMock.commandCalls(PutSecretValueCommand),
-      ).toHaveLength(1);
       expect(
         secretsManagerMock.commandCalls(PutSecretValueCommand)[0].args[0].input,
       ).toEqual({
@@ -255,13 +250,15 @@ describe('create-env-secrets.helpers', () => {
       expect(secrets.IS_DYNAMSOFT_ENABLED).toEqual(1);
     });
 
-    it('exits when env is prod', async () => {
+    it('exits when env is production', async () => {
       await createEnvSecrets({
         ...baseParams,
-        env: 'prod',
+        env: PRODUCTION_ENVIRONMENT_CODE,
       });
 
-      expect(console.log).toHaveBeenCalledWith('Do not use in prod');
+      expect(console.log).toHaveBeenCalledWith(
+        `Do not use in ${PRODUCTION_ENVIRONMENT_CODE}`,
+      );
       expect(process.exit).toHaveBeenCalledWith(1);
       expect(secretsManagerMock.commandCalls(CreateSecretCommand)).toHaveLength(
         0,

@@ -35,6 +35,10 @@ import riotRoute from 'riot-route';
 import { getDbReader } from '@web-api/persistence/postgres/database';
 import { ModuleDefinition } from 'cerebral';
 import { pgInsertInto } from '@web-api/persistence/postgres/utils/operation/pgInsertInto';
+import { CopyObjectCommand } from '@aws-sdk/client-s3';
+import { environment } from '@web-api/environment';
+import { getStorageClient } from '@web-api/persistence/s3/getStorageClient';
+import { v4 as uuidv4 } from 'uuid';
 
 const applicationContext = clientApplicationContext as any;
 
@@ -471,6 +475,25 @@ export const uploadExternalAdministrativeRecord = async cerebralTest => {
   await cerebralTest.runSequence('submitExternalDocumentSequence');
 };
 
+const SEEDED_PETITION_FILE_ID = '1f1aa3f7-e2e3-43e6-885d-4ce341588c76';
+const SEEDED_STIN_FILE_ID = '2efcd272-da92-4e31-bedc-28cdad2e08b0';
+
+const copySeededDocumentToNewKey = async (
+  sourceKey: string,
+): Promise<string> => {
+  const newKey = uuidv4();
+
+  await getStorageClient().send(
+    new CopyObjectCommand({
+      Bucket: environment.documentsBucketName,
+      CopySource: `${environment.documentsBucketName}/${sourceKey}`,
+      Key: newKey,
+    }),
+  );
+
+  return newKey;
+};
+
 export const uploadPetition = async (
   cerebralTest,
   overrides: any = {},
@@ -515,21 +538,30 @@ export const uploadPetition = async (
     stinFileSize: 1,
   };
 
-  const petitionFileId = '1f1aa3f7-e2e3-43e6-885d-4ce341588c76';
-  const stinFileId = '2efcd272-da92-4e31-bedc-28cdad2e08b0';
+  // The API rejects file ids already attached to a docket entry, so each
+  // petition needs fresh ids. Copy the seeded fixture PDFs to new keys so the
+  // coversheet worker has a real document to read.
+  const petitionFileId = await copySeededDocumentToNewKey(
+    SEEDED_PETITION_FILE_ID,
+  );
+  const stinFileId = await copySeededDocumentToNewKey(SEEDED_STIN_FILE_ID);
 
   //create token
   const userToken = jwt.sign(user, 'secret');
 
   const data = {
-    corporateDisclosureFileId: undefined,
+    corporateDisclosureFileId: undefined as string | undefined,
     petitionFileId,
     petitionMetadata,
     stinFileId,
   };
 
   if (overrides.corporateDisclosureFileId) {
-    data.corporateDisclosureFileId = overrides.corporateDisclosureFileId;
+    // The override names a seeded document to use as the source, not the id
+    // to file under: copy it to a fresh key for the same reason as above.
+    data.corporateDisclosureFileId = await copySeededDocumentToNewKey(
+      overrides.corporateDisclosureFileId,
+    );
   }
 
   const response = await axios.post('http://localhost:4000/cases', data, {

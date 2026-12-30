@@ -4,6 +4,7 @@ import '@web-api/persistence/postgres/messages/mocks.jest';
 import '@web-api/persistence/postgres/docketEntries/mocks.jest';
 import '@web-api/persistence/postgres/workitems/mocks.jest';
 import '@web-api/persistence/postgres/utils/mocks.jest';
+import { getDocketEntriesByDocumentIds } from '@web-api/persistence/postgres/docketEntries/getDocketEntriesByDocumentIds';
 jest.mock(
   '@web-api/business/useCaseHelper/caseAssociation/updateCaseAndAssociations',
 );
@@ -19,7 +20,10 @@ import {
   ROLES,
   STATUS_REPORT_ORDER_OPTIONS,
 } from '@shared/business/entities/EntityConstants';
-import { ServiceUnavailableError } from '@web-api/errors/errors';
+import {
+  InvalidRequest,
+  ServiceUnavailableError,
+} from '@web-api/errors/errors';
 import { applicationContext } from '@shared/business/test/createTestApplicationContext';
 import { fileCourtIssuedOrderInteractor } from './fileCourtIssuedOrderInteractor';
 import { getMessageThreadByParentId } from '@web-api/persistence/postgres/messages/getMessageThreadByParentId';
@@ -125,6 +129,104 @@ describe('fileCourtIssuedOrderInteractor', () => {
         mockPetitionerUser,
       ),
     ).rejects.toThrow('Unauthorized');
+  });
+
+  it('should throw InvalidRequest and not update the case when primaryDocumentFileId is already attached to a docket entry', async () => {
+    jest.mocked(getDocketEntriesByDocumentIds).mockResolvedValueOnce([
+      {
+        docketEntryId: 'existing-entry',
+        docketNumber: '101-20',
+        documentContentsId: null,
+        documentIdBeforeSignature: null,
+        documentStorageId: 'existing-storage',
+      },
+    ]);
+
+    await expect(
+      fileCourtIssuedOrderInteractor(
+        applicationContext,
+        {
+          documentMetadata: {
+            docketNumber: caseRecord.docketNumber,
+            documentType: 'Order to Show Cause',
+            eventCode: 'OSC',
+          },
+          primaryDocumentFileId: 'existing-storage',
+        },
+        mockDocketClerkUser,
+      ),
+    ).rejects.toThrow(InvalidRequest);
+
+    expect(getDocketEntriesByDocumentIds).toHaveBeenCalledWith({
+      documentIds: ['existing-storage'],
+    });
+    expect(getCaseByDocketNumber).not.toHaveBeenCalled();
+    expect(updateCaseAndAssociations).not.toHaveBeenCalled();
+  });
+
+  it('should ignore client-supplied storage ids in documentMetadata', async () => {
+    const primaryDocumentFileId = '7d3f0a52-6b1e-4f7a-9c1d-2e8b4a6f9c10';
+
+    await fileCourtIssuedOrderInteractor(
+      applicationContext,
+      {
+        documentMetadata: {
+          docketNumber: caseRecord.docketNumber,
+          documentContentsId: 'spoofed-contents-id',
+          documentIdBeforeSignature: 'spoofed-before-signature-id',
+          documentStorageId: 'spoofed-storage-id',
+          documentType: 'Order to Show Cause',
+          eventCode: 'OSC',
+          signedAt: '2019-03-01T21:40:46.415Z',
+          signedByUserId: mockUserId,
+          signedJudgeName: 'Dredd',
+        },
+        primaryDocumentFileId,
+      },
+      mockDocketClerkUser,
+    );
+
+    const savedEntry =
+      updateCaseAndAssociations.mock.calls[0][0].caseToUpdate.docketEntries.find(
+        d => d.docketEntryId === primaryDocumentFileId,
+      );
+    expect(savedEntry).toMatchObject({
+      documentStorageId: primaryDocumentFileId,
+    });
+    expect(savedEntry?.documentContentsId).toBeUndefined();
+    expect(savedEntry?.documentIdBeforeSignature).toBeUndefined();
+  });
+
+  it('should use the server-generated documentContentsId instead of one in documentMetadata', async () => {
+    const primaryDocumentFileId = '7d3f0a52-6b1e-4f7a-9c1d-2e8b4a6f9c10';
+    const generatedContentsId = '0e1c1c8f-5e6a-4c55-8d2a-7a1f1c2b3d4e';
+    jest
+      .mocked(applicationContext.getUniqueId)
+      .mockReturnValue(generatedContentsId);
+
+    await fileCourtIssuedOrderInteractor(
+      applicationContext,
+      {
+        documentMetadata: {
+          docketNumber: caseRecord.docketNumber,
+          documentContents: 'some order text',
+          documentContentsId: 'spoofed-contents-id',
+          documentType: 'Order to Show Cause',
+          eventCode: 'OSC',
+          signedAt: '2019-03-01T21:40:46.415Z',
+          signedByUserId: mockUserId,
+          signedJudgeName: 'Dredd',
+        },
+        primaryDocumentFileId,
+      },
+      mockDocketClerkUser,
+    );
+
+    const savedEntry =
+      updateCaseAndAssociations.mock.calls[0][0].caseToUpdate.docketEntries.find(
+        d => d.docketEntryId === primaryDocumentFileId,
+      );
+    expect(savedEntry?.documentContentsId).toEqual(generatedContentsId);
   });
 
   it('should add order document to case', async () => {

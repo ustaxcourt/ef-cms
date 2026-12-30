@@ -43,3 +43,8 @@ jest.mock(
   '@web-api/persistence/postgres/docketEntries/updateDocketEntryProcessingStatus',
   () => mockFactory('updateDocketEntryProcessingStatus'),
 );
+
+jest.mock(
+  '@web-api/persistence/postgres/docketEntries/getDocketEntriesByDocumentIds',
+  () => mockFactory('getDocketEntriesByDocumentIds', []),
+);

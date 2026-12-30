@@ -72,6 +72,105 @@ describe('saveCaseDetailInternalEditAction', () => {
     ).toEqual(mockDocketEntry.documentStorageId);
   });
 
+  it('should replace an existing attachment to petition file keyed by docket entry id', async () => {
+    const atpDocketEntryId = 'atp-docket-entry-id';
+    const atpDocumentStorageId = 'atp-document-storage-id';
+    const caseDetail = {
+      ...MOCK_CASE,
+      createdAt: '2019-03-01T21:40:46.415Z',
+      status: CASE_STATUS_TYPES.new,
+    };
+    applicationContext
+      .getUseCases()
+      .saveCaseDetailInternalEditInteractor.mockReturnValue(caseDetail);
+
+    await runAction(saveCaseDetailInternalEditAction, {
+      modules: {
+        presenter,
+      },
+      props: {
+        fileUploadProgressMap: {
+          [atpDocketEntryId]: uploadProgressInfo,
+        },
+      },
+      state: {
+        caseDetail: {
+          ...caseDetail,
+          docketEntries: [
+            {
+              docketEntryId: atpDocketEntryId,
+              documentStorageId: atpDocumentStorageId,
+              eventCode: INITIAL_DOCUMENT_TYPES.attachmentToPetition.eventCode,
+            },
+            {
+              docketEntryId: 'atp-docket-entry-id-2',
+              documentStorageId: 'atp-document-storage-id-2',
+              eventCode: INITIAL_DOCUMENT_TYPES.attachmentToPetition.eventCode,
+            },
+          ],
+        },
+        form: caseDetail,
+      },
+    });
+
+    expect(
+      applicationContext.getUseCases().uploadDocumentAndMakeSafeInteractor,
+    ).toHaveBeenCalledTimes(1);
+    expect(
+      applicationContext.getUseCases().uploadDocumentAndMakeSafeInteractor.mock
+        .calls[0][1],
+    ).toMatchObject({
+      document: uploadProgressInfo.file,
+      key: atpDocumentStorageId,
+    });
+    expect(
+      applicationContext.getUseCases().saveCaseDetailInternalEditInteractor.mock
+        .calls[0][1].caseToUpdate.docketEntries,
+    ).toEqual(caseDetail.docketEntries);
+  });
+
+  it('should keep an ATP on caseToUpdate after remove-and-replace keyed by docket entry id', async () => {
+    const atpDocketEntryId = 'atp-docket-entry-id';
+    const atpDocument = {
+      docketEntryId: atpDocketEntryId,
+      documentStorageId: 'atp-document-storage-id',
+      documentType: INITIAL_DOCUMENT_TYPES.attachmentToPetition.documentType,
+      eventCode: INITIAL_DOCUMENT_TYPES.attachmentToPetition.eventCode,
+    };
+    const caseDetail = {
+      ...MOCK_CASE,
+      createdAt: '2019-03-01T21:40:46.415Z',
+      docketEntries: [atpDocument],
+      status: CASE_STATUS_TYPES.new,
+    };
+    applicationContext
+      .getUseCases()
+      .saveCaseDetailInternalEditInteractor.mockReturnValue(caseDetail);
+
+    await runAction(saveCaseDetailInternalEditAction, {
+      modules: {
+        presenter,
+      },
+      props: {
+        fileUploadProgressMap: {
+          [atpDocketEntryId]: uploadProgressInfo,
+        },
+      },
+      state: {
+        caseDetail,
+        form: {
+          ...caseDetail,
+          docketEntries: [],
+        },
+      },
+    });
+
+    expect(
+      applicationContext.getUseCases().saveCaseDetailInternalEditInteractor.mock
+        .calls[0][1].caseToUpdate.docketEntries,
+    ).toEqual(expect.arrayContaining([atpDocument]));
+  });
+
   it('should not replace an initial filing document if it is not a petition document file', async () => {
     const caseDetail = {
       ...MOCK_CASE,

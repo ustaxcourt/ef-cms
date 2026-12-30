@@ -5,6 +5,7 @@ import {
   type ScriptConfig,
   parseArgsAndEnvVars,
 } from '../helpers/parseArgsAndEnvVars';
+import { PRODUCTION_ENVIRONMENT_CODE } from '../github-actions/deployment-environment.helpers';
 import { truncateAllCognitoUsers } from '../persistence/truncate-cognito.helpers';
 
 const scriptConfig: ScriptConfig = {
@@ -14,7 +15,7 @@ const scriptConfig: ScriptConfig = {
     UserPoolId: 'USER_POOL_ID',
     region: 'REGION',
   },
-  preventExecutionAgainst: ['prod'],
+  preventExecutionAgainst: [PRODUCTION_ENVIRONMENT_CODE],
   requireActiveAwsSession: true,
 };
 

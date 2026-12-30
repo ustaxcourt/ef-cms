@@ -12,7 +12,11 @@ import {
 } from 'lodash';
 import { COURT_ISSUED_EVENTS } from '@shared/business/entities/docketEntry/courtIssuedEventCodes';
 import { EXTERNAL_FILING_EVENTS } from '@shared/business/entities/docketEntry/externalFilingEvents';
-import { INTERNAL_FILING_EVENTS } from '@shared/business/entities/docketEntry/internalFilingEvents';
+import { ProcessPaymentResponse } from 'node_modules/@ustaxcourt/payment-portal/dist';
+import {
+  INTERNAL_FILING_EVENTS,
+  InternalFilingEvent,
+} from '@shared/business/entities/docketEntry/internalFilingEvents';
 
 export const STATE_KEYS = {
   DOCKET_RECORD_TABLE_SORT: 'DOCKET_RECORD_TABLE_SORT',
@@ -108,7 +112,9 @@ export const MULTI_SELECT_PLACEHOLDER = '- Select one or more -';
 export const TRIAL_SESSION_PROCEEDING_TYPES = {
   inPerson: 'In Person',
   remote: 'Remote',
+  reporting: 'Reporting',
 } as const;
+
 export type TrialSessionProceedingType =
   (typeof TRIAL_SESSION_PROCEEDING_TYPES)[keyof typeof TRIAL_SESSION_PROCEEDING_TYPES];
 
@@ -116,6 +122,7 @@ export const TRIAL_SESSION_SCOPE_TYPES = {
   locationBased: 'Location-based',
   standaloneRemote: 'Standalone Remote',
 } as const;
+
 export type TrialSessionScope =
   (typeof TRIAL_SESSION_SCOPE_TYPES)[keyof typeof TRIAL_SESSION_SCOPE_TYPES];
 
@@ -182,6 +189,9 @@ export const ALLOWLIST_FEATURE_FLAGS = {
   },
   NEW_TRIAL_CITIES: {
     key: 'new-trial-cities',
+  },
+  REPORTING_CALENDARS: {
+    key: 'reporting-calendars',
   },
   RESTRICTED_EVENT_CODES: {
     key: 'restricted-event-codes',
@@ -657,6 +667,10 @@ export const MOTION_EVENT_CODES = [
   }),
 ];
 
+export const MOTION_DOCUMENT_TYPES = INTERNAL_FILING_EVENTS['Motion'].map(
+  entry => entry.documentType,
+);
+
 export const NOTICE_EVENT_CODES = [
   ...INTERNAL_FILING_EVENTS['Notice'].map(entry => {
     return entry.eventCode;
@@ -700,6 +714,15 @@ export const POLICY_DATE_IMPACTED_EVENTCODES = [
 ];
 
 export const PUBLIC_SUPPORTING_EVENT_CODES_FOR_MOTIONS = ['BRF', 'MISP'];
+
+export const PUBLIC_MOTION_RESPONSE_EVENT_CODES = [
+  'NNOB',
+  'NOB',
+  'OBJE',
+  'OBJN',
+  'OPPO',
+  'RSP',
+];
 
 export const SCENARIOS = [
   'Standard',
@@ -1080,18 +1103,24 @@ export const SYSTEM_GENERATED_DOCUMENT_TYPES = {
   ...AUTO_GENERATED_DEADLINE_DOCUMENT_TYPES_WITH_NAMES,
 };
 
-export const INTERNAL_DOCUMENT_TYPES_AND_NOTR = [
-  ...INTERNAL_DOCUMENTS_ARRAY.map(doc => ({
+export type InternalDocketEntryEditDocumentType = Pick<
+  InternalFilingEvent,
+  'documentTitle' | 'documentType' | 'eventCode'
+> &
+  Partial<InternalFilingEvent> & {
+    label: string;
+    value: string;
+  };
+
+export const INTERNAL_DOCKET_ENTRY_EDIT_FORM_DOCUMENT_TYPES: InternalDocketEntryEditDocumentType[] =
+  [
+    ...INTERNAL_DOCUMENTS_ARRAY,
+    SYSTEM_GENERATED_DOCUMENT_TYPES.noticeOfReceiptOfPetition,
+  ].map(doc => ({
     ...doc,
     label: doc.documentType,
     value: doc.eventCode,
-  })),
-  {
-    ...SYSTEM_GENERATED_DOCUMENT_TYPES.noticeOfReceiptOfPetition,
-    label:
-      SYSTEM_GENERATED_DOCUMENT_TYPES.noticeOfReceiptOfPetition.documentType,
-  },
-];
+  }));
 
 export const AUTO_GENERATED_DEADLINE_DOCUMENT_TYPES = flatten(
   Object.values(AUTO_GENERATED_DEADLINE_DOCUMENT_TYPES_WITH_NAMES),
@@ -1157,6 +1186,11 @@ export const PRACTITIONER_ASSOCIATION_DOCUMENT_TYPES_MAP = [
 
 export const PRACTITIONER_ASSOCIATION_DOCUMENT_TYPES =
   PRACTITIONER_ASSOCIATION_DOCUMENT_TYPES_MAP.map(d => d.documentType);
+
+export const IMMEDIATE_ASSOCIATION_EVENT_CODES =
+  PRACTITIONER_ASSOCIATION_DOCUMENT_TYPES_MAP.filter(
+    d => d.allowImmediateAssociation,
+  ).map(d => d.eventCode);
 
 export const PAY_GOV_METHOD = 'Pay.gov';
 
@@ -2427,3 +2461,17 @@ export const GRAPH_COLORS = {
   DARK_RED: '#B50909',
   GREEN: '#2E8540',
 };
+
+type PaymentMethod = NonNullable<
+  ProcessPaymentResponse['transactions'][number]['paymentMethod']
+>;
+
+export const DEFAULT_PAYMENT_DECLINED_MESSAGES: Record<PaymentMethod, string> =
+  {
+    ACH: 'ACH payment failed',
+    'Credit/Debit Card': 'Credit card payment failed',
+    PayPal: 'PayPal payment failed',
+  };
+
+export const DEFAULT_PAYMENT_FAILED_MESSAGE =
+  'Something went wrong when paying the filing fee';

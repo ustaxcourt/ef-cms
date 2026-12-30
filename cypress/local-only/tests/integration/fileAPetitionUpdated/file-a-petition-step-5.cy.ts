@@ -3,6 +3,7 @@ import {
   fillIrsNoticeInformation,
   fillPetitionFileInformation,
   fillPetitionerInformation,
+  fillStinInformation,
 } from './petition-helper';
 import {
   loginAsPetitioner,
@@ -39,10 +40,10 @@ describe('File a petition - Step 5 Statement of Taxpayer Identification Number',
     });
 
     it('should allow user to go to step 6 if stin file is uploaded', () => {
-      cy.get('[data-testid="stin-file"]').attachFile(VALID_FILE);
-
-      cy.get('[data-testid="step-5-next-button"]').click();
-      cy.get('[data-testid="step-indicator-current-step-6-icon"]');
+      fillStinInformation(VALID_FILE);
+      cy.get('[data-testid="step-indicator-current-step-6-icon"]').should(
+        'be.visible',
+      );
     });
   });
 

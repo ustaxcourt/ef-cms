@@ -18,7 +18,7 @@ terraform {
   required_providers {
     aws = {
       source  = "hashicorp/aws"
-      version = "6.73.0"
+      version = "6.74.0"
     }
     opensearch = {
       source  = "opensearch-project/opensearch"
@@ -36,8 +36,9 @@ module "api-gateway-global-logging-permissions" {
 }
 
 module "ci-cd" {
-  source                  = "../../modules/ci-cd"
-  lower_env_restore_roles = var.lower_env_restore_roles
+  source                     = "../../modules/ci-cd"
+  lower_env_restore_roles    = var.lower_env_restore_roles
+  github_actions_environment = var.deployment_environment
 }
 
 module "kibana" {

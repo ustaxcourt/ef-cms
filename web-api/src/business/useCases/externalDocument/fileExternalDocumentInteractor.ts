@@ -2,6 +2,7 @@ import {
   DOCKET_SECTION,
   DOCUMENT_RELATIONSHIPS,
   PRACTITIONER_ASSOCIATION_DOCUMENT_TYPES_MAP,
+  PUBLIC_MOTION_RESPONSE_EVENT_CODES,
   ROLES,
 } from '@shared/business/entities/EntityConstants';
 import {
@@ -33,6 +34,7 @@ import { getCasesByDocketNumbers } from '@web-api/persistence/postgres/cases/get
 import { retrySettled } from '@web-api/utilities/retrySettled';
 import { settlePromises } from '@web-api/utilities/settlePromises';
 import { getUserById } from '@web-api/persistence/postgres/users/getUserById';
+import { verifyUploadedDocumentIdsAreUnused } from '@web-api/business/useCaseHelper/caseAssociation/verifyUploadedDocumentIdsAreUnused';
 import { updateCaseAndAssociations } from '@web-api/business/useCaseHelper/caseAssociation/updateCaseAndAssociations';
 import {
   onTransactionCommit,
@@ -111,6 +113,15 @@ export const fileExternalDocument = async (
     supportingDocuments,
     ...primaryDocumentMetadata
   } = documentMetadata;
+
+  setVerifiedMotionResponseTargetType({
+    caseEntity: currentCaseEntity,
+    metadata: primaryDocumentMetadata,
+  });
+  setVerifiedMotionResponseTargetType({
+    caseEntity: currentCaseEntity,
+    metadata: secondaryDocument,
+  });
 
   const baseMetadata = pick(primaryDocumentMetadata, [
     'filers',
@@ -214,6 +225,8 @@ export const fileExternalDocument = async (
     .map(([docketEntryId]) => docketEntryId)
     .filter((id): id is string => !!id);
 
+  await verifyUploadedDocumentIdsAreUnused({ documentIds: docketEntryIds });
+
   const BATCH_SIZE = 3;
   for (let i = 0; i < docketEntryIds.length; i += BATCH_SIZE) {
     const batch = docketEntryIds.slice(i, i + BATCH_SIZE);
@@ -248,6 +261,8 @@ export const fileExternalDocument = async (
               ...baseMetadata,
               ...metadata,
               docketEntryId,
+              documentContentsId: undefined,
+              documentIdBeforeSignature: undefined,
               documentStorageId: docketEntryId,
               multiDocketedOn: docketNumbers.length > 1 ? docketNumbers : [],
               originallyFiledDocketNumber: docketNumber,
@@ -369,4 +384,35 @@ const validateSupportingDocumentParents = ({
       'Secondary supporting documents require a valid secondary document docketEntryId',
     );
   }
+};
+
+// the public visibility rule for motion responses reads previousDocument.documentType
+// when the target is not on a case (a consolidated filing); only trust a type taken
+// from the target docket entry on the filing case, never the submitted one
+const setVerifiedMotionResponseTargetType = ({
+  caseEntity,
+  metadata,
+}: {
+  caseEntity: Case;
+  metadata?: {
+    eventCode?: string;
+    previousDocument?: { docketEntryId?: string; documentType?: string };
+  };
+}): void => {
+  if (
+    !metadata?.previousDocument ||
+    !PUBLIC_MOTION_RESPONSE_EVENT_CODES.includes(metadata.eventCode!)
+  ) {
+    return;
+  }
+
+  const { docketEntryId } = metadata.previousDocument;
+  const target = docketEntryId
+    ? caseEntity.docketEntries.find(de => de.docketEntryId === docketEntryId)
+    : undefined;
+
+  metadata.previousDocument = {
+    ...metadata.previousDocument,
+    documentType: target?.documentType,
+  };
 };

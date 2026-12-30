@@ -21,8 +21,8 @@ export const messageDocumentHelper = (
   const caseDetail = get(state.caseDetail);
   const parentMessageId = get(state.parentMessageId);
   const viewerDocumentToDisplayDocumentId = get(
-    state.messageViewerDocumentToDisplay.documentId,
-  );
+    state.messageViewerDocumentToDisplay,
+  )?.documentId;
 
   if (!viewerDocumentToDisplayDocumentId) {
     return {};

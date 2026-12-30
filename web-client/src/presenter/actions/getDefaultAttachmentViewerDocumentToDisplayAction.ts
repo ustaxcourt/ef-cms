@@ -1,3 +1,4 @@
+import { ViewerDocument } from '@web-client/presenter/state';
 import { state } from '@web-client/presenter/app.cerebral';
 import { formatMessage } from '../computeds/formattedMessageDetail';
 
@@ -5,7 +6,9 @@ export const getDefaultAttachmentViewerDocumentToDisplayAction = ({
   applicationContext,
   get,
   props,
-}: ActionProps) => {
+}: ActionProps): {
+  messageViewerDocumentToDisplay: ViewerDocument | null;
+} => {
   const viewerDocumentToDisplayFromState = get(
     state.messageViewerDocumentToDisplay,
   );
@@ -16,11 +19,7 @@ export const getDefaultAttachmentViewerDocumentToDisplayAction = ({
   }
   const existingDocumentId = viewerDocumentToDisplayFromState?.documentId;
 
-  if (
-    viewerDocumentToDisplayFromState &&
-    (!existingDocumentId ||
-      (existingDocumentId && existingDocumentId === documentId))
-  ) {
+  if (existingDocumentId && existingDocumentId === documentId) {
     return { messageViewerDocumentToDisplay: viewerDocumentToDisplayFromState };
   }
 
@@ -54,6 +53,6 @@ export const getDefaultAttachmentViewerDocumentToDisplayAction = ({
   }
 
   return {
-    messageViewerDocumentToDisplay: messageViewerDocumentToDisplay || {},
+    messageViewerDocumentToDisplay: messageViewerDocumentToDisplay || null,
   };
 };

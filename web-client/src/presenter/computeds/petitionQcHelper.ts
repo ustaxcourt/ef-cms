@@ -26,7 +26,12 @@ export const petitionQcHelper = (
   );
 
   const isPetitionFile =
-    documentSelectedForPreview === INITIAL_DOCUMENT_TYPES_FILE_MAP.petition;
+    documentSelectedForPreview === INITIAL_DOCUMENT_TYPES_FILE_MAP.petition ||
+    documents.some(
+      doc =>
+        doc.docketEntryId === documentSelectedForPreview &&
+        doc.eventCode === INITIAL_DOCUMENT_TYPES.petition.eventCode,
+    );
 
   const hasDocumentSelectedForPreviewKey =
     typeof documentSelectedForPreview === 'string' &&

@@ -1,6 +1,7 @@
 import { Button } from '../../ustc-ui/Button/Button';
 import { ConfirmInitiateServiceModal } from '../ConfirmInitiateServiceModal';
 import { PdfViewer } from '../../ustc-ui/PdfPreview/PdfViewer';
+import { ViewerDocument } from '@web-client/presenter/state';
 import { connect } from '@web-client/presenter/shared.cerebral';
 import { sequences } from '@web-client/presenter/app.cerebral';
 import { state } from '@web-client/presenter/app.cerebral';
@@ -52,7 +53,9 @@ export const MessageDocument = connect(
     servePaperFiledDocumentSequence,
     showModal,
   }) {
-    const messageDocumentActions = () => (
+    const messageDocumentActions = (
+      viewerDocument: ViewerDocument,
+    ): React.JSX.Element => (
       <div className="message-document-actions">
         {messageDocumentHelper.showEditButtonNotSigned && (
           <Button
@@ -78,7 +81,7 @@ export const MessageDocument = connect(
             icon="edit"
             onClick={() =>
               openConfirmEditModalSequence({
-                docketEntryIdToEdit: messageViewerDocumentToDisplay.documentId,
+                docketEntryIdToEdit: viewerDocument.documentId,
                 docketNumber: caseDetail.docketNumber,
                 parentMessageId,
                 redirectUrl: messageDocumentHelper.messageDetailLink,
@@ -112,7 +115,7 @@ export const MessageDocument = connect(
             icon="pencil-alt"
             onClick={() =>
               openConfirmRemoveSignatureModalSequence({
-                docketEntryIdToEdit: messageViewerDocumentToDisplay.documentId,
+                docketEntryIdToEdit: viewerDocument.documentId,
               })
             }
           >
@@ -135,7 +138,7 @@ export const MessageDocument = connect(
             iconColor="white"
             onClick={() => {
               openConfirmServeCourtIssuedDocumentSequence({
-                docketEntryId: messageViewerDocumentToDisplay.documentId,
+                docketEntryId: viewerDocument.documentId,
                 redirectUrl: messageDocumentHelper.messageDetailLink,
               });
             }}
@@ -150,7 +153,7 @@ export const MessageDocument = connect(
             iconColor="white"
             onClick={() => {
               openConfirmServePaperFiledDocumentSequence({
-                docketEntryId: messageViewerDocumentToDisplay.documentId,
+                docketEntryId: viewerDocument.documentId,
                 redirectUrl: messageDocumentHelper.messageDetailLink,
               });
             }}
@@ -230,7 +233,7 @@ export const MessageDocument = connect(
           iconColor="white"
           onClick={() =>
             openCaseDocumentDownloadUrlSequence({
-              docketEntryId: messageViewerDocumentToDisplay.documentId,
+              docketEntryId: viewerDocument.documentId,
               docketNumber: caseDetail.docketNumber,
             })
           }
@@ -278,7 +281,7 @@ export const MessageDocument = connect(
 
         {messageViewerDocumentToDisplay && !messageDocumentHelper.archived && (
           <>
-            {messageDocumentActions()}
+            {messageDocumentActions(messageViewerDocumentToDisplay)}
 
             {!process.env.CI && (
               <PdfViewer

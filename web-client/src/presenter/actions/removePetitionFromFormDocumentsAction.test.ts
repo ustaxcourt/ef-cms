@@ -15,6 +15,7 @@ describe('removePetitionFromFormDocumentsAction', () => {
               documentType: 'Statement of Taxpayer Identification',
             },
           ],
+          petitionFile: { name: 'replacement' },
         },
       },
     });
@@ -23,6 +24,7 @@ describe('removePetitionFromFormDocumentsAction', () => {
         documentType: 'Statement of Taxpayer Identification',
       },
     ]);
+    expect(state.form.petitionFile).toBeUndefined();
   });
   it('state form docket entries remains unchanged if Petition not found in form.docketEntries array', async () => {
     const { state } = await runAction(removePetitionFromFormDocumentsAction, {

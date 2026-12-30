@@ -7,11 +7,11 @@ variable "cognito_user_pool" {
 }
 
 variable "dawson_dev_trusted_role_arns" {
-  type    = set(string)
+  type = set(string)
 }
 
 variable "es_logs_cluster_arn" {
-  type    = string
+  type = string
 }
 
 variable "es_logs_consumer_account_ids" {
@@ -25,7 +25,7 @@ variable "es_logs_ebs_volume_size_gb" {
 }
 
 variable "es_logs_endpoint" {
-  type    = string
+  type = string
 }
 
 variable "es_logs_engine_version" {
@@ -54,6 +54,11 @@ variable "log_snapshot_bucket_name" {
 
 variable "lower_env_restore_roles" {
   type = set(string)
+}
+
+variable "deployment_environment" {
+  description = "The canonical GitHub Environment name for the DAWSON environment in this AWS account."
+  type        = string
 }
 
 variable "number_of_days_to_keep_info_logs" {
