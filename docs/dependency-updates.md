@@ -22,6 +22,7 @@ At the moment, the only task we rotate is updating dependencies. As an open-sour
 
    - As of 11/09/2026, the script and docs are in sync; `recharts` and `@recharts/devtools` were removed from the script's `caveats` array after `@recharts/devtools@0.0.19` began accepting `recharts ^3.9.0` (which includes our pinned **3.10.1**).
    - As of 12/09/2026, the script and docs are in sync; no `caveats` changes this rotation.
+   - As of 12/30/2026, the script and docs are in sync; `@typescript/native`, `inquirer`, and `@codegenie/serverless-express` were added to the script's `caveats` array. The script now also matches aliased packages, which `npm outdated` reports as `<alias>:<package>@<version>`.
 
 1. You can use the `upgrade-npm-packages.ts` script for this process if you would like. Run the script in each directory containing a package.json:
    ```bash
@@ -53,11 +54,15 @@ This command informs us of known security vulnerabilities. If transitive depende
 > **Why am I seeing a vulnerability for `aws-sdk` v2 or `cognito-local`?**
 > These are dev dependencies with known vulnerabilities. The aws-sdk v2 vulnerability doesn't affect our use case as it's related to region parameter validation and we're only using it for local development/testing.
 
+> **Why am I seeing a low severity for `koa` or `s3rver`?**
+> `koa` 2.x is a dependency of `s3rver` **4.0.4**, which we use only as the local S3 server. `s3rver` **5.x** uses `koa` 3, so a major upgrade of `s3rver` can clear this finding. `npm outdated` does not report `s3rver`, because we install it from GitHub, so check its releases manually.
+
 #### 1.3 Approve or deny scripts as needed
 
 Once we upgrade to `npm` v12, package install scripts will be opt-in instead of automatically being allowed to run. As of v11, we can approve deny scripts using `npm approve-scripts <pkg>` or `npm deny-scripts <pkg>`, so for the week of 7/13/2026 we approved the following packages and denied the rest: `cypress` and `puppeteer`. Note the approvals are version-specific, so these packages will likely have to be reapproved when they are upgraded.
 
 - As of 12/09/2026: re-approved `cypress@16.5.1` and `puppeteer@25.19.0` with `npm install-scripts approve cypress puppeteer` (npm 11.21 also accepts `npm approve-scripts`). The command replaces the stale entries for the old versions in `allowScripts`. Run `npm install-scripts ls` afterwards; it should report no packages with unreviewed install scripts.
+- As of 12/30/2026: re-approved `cypress@16.7.0`. `puppeteer` did not change.
 
 ### 2. Update third-party dependencies
 
@@ -587,7 +592,11 @@ If an update is available for DWT:
 - Direct dependency for the local websocket server in `web-api/src/app-local.ts` and for the integration-test WebSocket polyfill in `web-client/integration-tests/helpers.ts`. Verify local stack websocket behavior after upgrading.
 
 ### @babel/*
-**Current Installed Versions: 7.29.7** (`@babel/core`, `@babel/preset-env`, `@babel/preset-react`, `@babel/preset-typescript`)
+**Current Installed Versions:**
+**@babel/core: 7.29.21**
+**@babel/preset-env: 7.29.20**
+**@babel/preset-react: 7.29.17**
+**@babel/preset-typescript: 7.29.17**
 
 - Update on July 13, 2026: `@babel/core` v8.x is available, but upgrading is blocked by `esbuild-plugin-babel-cached@0.2.3`, which has versions below v8 listed as peer dependencies. `esbuild-plugin-babel` has been archived. `esbuild-plugin-babel-cached` appears to be a fork we developed, so we could update this ourselves to support `babel` v8, or find another solution that doesn't use this plugin.
 - As of July 27, 2026: `@babel/core` **v8.0.x** is available on npm. Still blocked by `esbuild-plugin-babel-cached@0.2.3`, which publishes peer `@babel/core@^7.0.0` only. The nested-override approach noted in prior rotations remains untested.
@@ -597,6 +606,7 @@ If an update is available for DWT:
 - As of 11/09/2026: `@babel/core` **8.0.7** is still the latest 8.x. Still blocked; `esbuild-plugin-babel-cached@0.2.3` still peers `@babel/core@^7.0.0`. Stay on **7.29.7**.
 - As of 11/19/2026: `@babel/core` **8.1.2** is available. Still blocked; `esbuild-plugin-babel-cached@0.2.3` still peers `@babel/core@^7.0.0`. Held at **7.29.7**.
 - As of 12/09/2026: `@babel/core` **8.1.5** is available. Still blocked; `esbuild-plugin-babel-cached@0.2.3` still peers `@babel/core@^7.0.0`. Held at **7.29.7**.
+- As of 12/30/2026: updated the four packages to their latest 7.29.x releases. `@babel/core` **8.1.9** is available but still blocked; `esbuild-plugin-babel-cached@0.2.3` still peers `@babel/core@^7.0.0`. The hold applies only to version 8, so check for new 7.x releases each rotation.
 
 ### @types/node
 **Installed Version: 24.19.5**
@@ -648,11 +658,12 @@ Use the latest compatible `@types/node` release within Node’s major version. T
 
 - Ensure the pinned version of ts-node globally installed in `web-api/terraform/modules/batch/docker-image/Dockerfile` matches the project-wide version.
 
-### cross-spawn and zod overrides
-**Override Versions: cross-spawn 7.1.2, zod 4.6.7**
+### cross-spawn override
+**Override Version: 7.1.2**
 
 - On 12/03/2026 we added `overrides` for `cross-spawn` (root `package.json`) and `zod` (root `package.json` and `web-api/runtimes/puppeteer/package.json`) to resolve `npm audit` vulnerabilities in transitive dependencies.
 - As of 12/09/2026: moved the `cross-spawn` override from 7.1.0 to **7.1.2**. 7.1.0 is inside the range for [GHSA-w3gc-668g-rf8f](https://github.com/advisories/GHSA-w3gc-668g-rf8f) (high; command injection on Windows, affecting `>=7.0.0 <7.1.1`). The `zod` overrides are unchanged. Puppeteer 25.19.0's `chromium-bidi` now requests `zod ^4.6.5`, so check whether they can be removed without new `npm audit` findings.
+- As of 12/30/2026: removed the `zod` overrides from root `package.json` and `web-api/runtimes/puppeteer/package.json`. Without them, npm still installs `zod` **4.6.7** and `npm audit` reports no `zod` findings.
 
 ### Commander override for s3rver
 **Current Installed Version: 12.1.0 (Override Version, see notes below)**
@@ -663,6 +674,12 @@ Use the latest compatible `@types/node` release within Node’s major version. T
 npm run start:s3rver
 error: too many arguments. Expected 0 arguments but got 2.
 ```
+
+### parse5 override for jsdom
+**Override Version: 8.1.1**
+
+- On 12/30/2026 we added a `parse5` override for [GHSA-wp8c-jm64-5g84](https://github.com/advisories/GHSA-wp8c-jm64-5g84) (high; denial of service, affecting `>=7.0.0 <8.1.1`). There is no patched 7.x release, and `jsdom` 26 (through `jest-environment-jsdom` 30.5.2) requests 7.x, so the override forces a newer major version than `jsdom` requests.
+- Only unit tests use it. Remove the override once `jest-environment-jsdom` depends on a patched `parse5`.
 
 ### unzipper override for exceljs
 **Override Version: 0.12.5 (scoped to `exceljs`)**
@@ -688,7 +705,7 @@ error: too many arguments. Expected 0 arguments but got 2.
 - July 13, 2026: it was decided to no longer update these packages outside of a vulnerability, due to the reasons above. Seeing as these packages are mostly CSS, it is unlikely any vulnerabilities will come up.
 
 ### minimatch, a 3rd party dependency of several of our packages
-**Installed Versions: 3.1.5 and 11.0.12**
+**Installed Versions: 3.1.5 and 11.0.31**
 - A high severity vulnerability was found affecting all minimatch versions below 10.2.2 outlined [here](https://github.com/advisories/GHSA-3ppc-4f35-3m26). This significantly increased the number of vulnerabilities counted when running npm i
 - minimatch is a dependency for glob which is a dependency of a handful of packages in our code base. The full list can be found by running:
 ```bash
@@ -702,6 +719,7 @@ error: too many arguments. Expected 0 arguments but got 2.
 - As of July 27, 2026: `npm audit` still flags `minimatch` 2.0.0–10.0.2 (high) via the `brace-expansion` advisory ([GHSA-7r86-64r9-qc3w](https://github.com/advisories/GHSA-7r86-64r9-qc3w), DoS via unbounded expansion length). A `brace-expansion` override above 5.0.7 clears most of the cascade through `minimatch`, `glob`, and the Jest/Babel/ESLint dependency trees. Upstream packages migrating to minimatch 10.x remains the long-term fix.
 - As of 12/02/2026: Scoped overrides resolve `minimatch@>=5` requests to **11.0.8** (with `brace-expansion@5` → **5.0.12**), clearing [GHSA-g3hv-75wg-m249](https://github.com/advisories/GHSA-g3hv-75wg-m249) (`>=7.0.0 <11.0.1`). Consumers that request 3.x, including ESLint and its React and accessibility plugins, stay on **3.1.5** with `brace-expansion@1` → **1.1.22** because those plugins depend on the callable CommonJS export from minimatch 3.x. `npm audit` reports 0 `minimatch`/`brace-expansion` vulnerabilities. Revisit the overrides once upstream consumers support minimatch 11.
 - As of 12/09/2026: moved the `minimatch@>=5` override from 11.0.8 to **11.0.12**. 11.0.8 is inside the range for [GHSA-3924-r96c-gp9w](https://github.com/advisories/GHSA-3924-r96c-gp9w) (low; affects `>=11.0.6 <=11.0.9`), which `npm audit` reports through `glob`, Jest, `typescript-eslint`, `exceljs`, and `nodemon`. `brace-expansion@5` stays at **5.0.12**, which satisfies minimatch 11.0.12's `^5.0.12`.
+- As of 12/30/2026: moved the `minimatch@>=5` override from 11.0.12 to **11.0.31**. 11.0.12 is inside the range for [GHSA-p9q2-3w37-w9wr](https://github.com/advisories/GHSA-p9q2-3w37-w9wr) (moderate; affects `>=11.0.0 <11.0.25`). minimatch 11.0.31 requests `brace-expansion ^5.1.6`, so the `brace-expansion@5` override moved from 5.0.12 to **5.1.6**.
 
 ### eslint and @eslint/js
 **Installed Versions:**
@@ -721,7 +739,7 @@ error: too many arguments. Expected 0 arguments but got 2.
 - As of 12/09/2026: eslint **10.16.0** is available. Still blocked; `eslint-plugin-react@7.37.5` and `eslint-plugin-jsx-a11y@6.10.2` are still the latest releases and do not accept eslint 10. Held at **9.39.5**.
 
 ### cypress
-**Installed Version: 16.5.1**
+**Installed Version: 16.7.0**
 
 - As of 11/18/2026: Attempted to update to **16.3.0** as part of routine dependency bumps, but reverted to **16.2.1**. On **16.3.0**, `cy.task()` calls made from inside the global `afterEach` hook (`cypress/local-only/support/index.ts`) and from `cypress-axe`'s `violationCallback` (`terminalLog` in `cypress/helpers/cypressTasks/logs.ts`) fail with `CypressError: cy.task() must only be invoked from the spec file or support file`, breaking every public-facing spec on CI: `integration/public/terminal-user.cy.ts`, `integration/public/caseDetail/amended-and-redacted-brief-visibility.cy.ts`, `accessibility/public/maintenance/no-user.cy.ts`, and `accessibility/public/trialSessions/trial-session-details.cy.ts`. Verified all 4 specs pass on **16.2.1**. Revisit upgrading past **16.2.1** once the `cy.task()` regression is fixed upstream.
 - 11/30/2026: Updated to **16.4.0**, this includes some fixes for the `cy.task()` issue and another issue where on the second test of a spec cypress would throw an error `* is not a valid URL`.
@@ -792,6 +810,18 @@ The issue is with Jest. Jest doesn't work with mjs, so in our config we need to 
 - As of 11/19/2026: **3.10.0** is now the latest on npm; AWS OpenSearch Service still supports up to **3.7**. Still held at **3.6.0**.
 - As of 12/09/2026: **3.10.0** is still the latest on npm. AWS OpenSearch Service now supports up to **3.9** (added 11/20/2026), but our domains still run **3.7**. Held at **3.6.0**. Revisit with the OpenSearch engine upgrade (§6).
 
+### @codegenie/serverless-express
+**Installed Version: 5.0.0**
+
+- As of 12/30/2026: **5.2.0** is available. Held at **5.0.0**. From **5.0.1**, `getCurrentInvoke()` returns a new empty object on each call outside a Lambda invocation. `app.ts` and `app-public.ts` set mock values on that object when the API runs locally, and `lambdaWrapper.ts` reads them back. With 5.0.1 or later, every local API request fails with `Cannot read properties of undefined (reading 'queryStringParameters')`.
+- The unit tests mock `getCurrentInvoke`, so they pass with the broken version. Start the local API and request `http://localhost:4000/api/swagger` before removing this hold.
+
+### inquirer
+**Installed Version: 15.0.0**
+
+- Used by `choose` in `scripts/helpers/prompts.ts` for the select prompts in our scripts.
+- As of 12/30/2026: **16.0.3** is available. Held at **15.0.0**. Version 16 depends on `@inquirer/external-editor` 5.x, which uses `import.meta`. Patch **4.0.1** of that package, which `inquirer` 15 accepts, has the same problem, so an entry in `overrides` keeps `@inquirer/external-editor` at **4.0.0**. Remove the override together with this hold. Our Babel transform for Jest cannot convert `import.meta` to CommonJS, so `scripts/helpers/prompts.test.ts` fails with `Must use import to load ES Module`. Run that test before removing this hold.
+
 ### he
 **Installed Version: 2.0.0**
 
@@ -805,7 +835,7 @@ The issue is with Jest. Jest doesn't work with mjs, so in our config we need to 
 - As of 10/13/2026: upgraded from 7.2.0 to **8.0.0**. The API is unchanged, but v8 compares colors with a new metric (OKLab/HyAB instead of YIQ), so pixel-difference counts differ from v7 at the same `threshold`. If visual PDF tests start failing right after a pixelmatch upgrade, compare against the previous version before re-baselining the expected images.
 
 ### stylelint
-**Installed Version: 18.1.0**
+**Installed Version: 18.3.0**
 
 - As of 11/03/2026, the next major version of `stylelint` `18.0.0` is available. `stylelint-config-standard` has an update to `41.0.0` that lists the new version of `stylelint` as a peer dependency, however, `stylelint-config-standard-scss` still lists version `17` as a peer, so they upgrade needs to wait until this package is updated as well. It appears to be updated often so we shouldn't have to wait too long. `stylelint-config-idiomatic-order` does not receive frequent updates, but it does not list a specific version of `stylelint` as a peer, so it shouldn't block the upgrade.
 - As of 11/09/2026: `stylelint` **18.0.0** is available. Still blocked — `stylelint-config-standard-scss@17.0.0` still peers `stylelint ^17.0.0`. Held at **17.16.0**.

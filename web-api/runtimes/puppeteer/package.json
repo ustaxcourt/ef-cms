@@ -11,7 +11,7 @@
     "@sparticuz/chromium": "158.0.1",
     "pug": "3.0.4",
     "puppeteer-core": "25.19.0",
-    "sass": "1.109.0"
+    "sass": "2.3.0"
   },
   "scripts": {},
   "main": "index.js",
@@ -20,8 +20,7 @@
     "Layers"
   ],
   "overrides": {
-    "immutable": "5.1.9",
-    "zod": "4.6.7"
+    "immutable": "5.1.9"
   },
   "allowScripts": {
     "@parcel/watcher": false
