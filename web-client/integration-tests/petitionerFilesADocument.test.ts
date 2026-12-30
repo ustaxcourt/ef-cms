@@ -17,7 +17,7 @@ describe('petitioner files document', () => {
   petitionerCancelsCreateCase(cerebralTest);
   it('login as a petitioner and create a case', async () => {
     const caseDetail = await uploadPetition(cerebralTest, {
-      caseType: 'Whistleblower',
+      caseType: 'Passport',
     });
     expect(caseDetail.docketNumber).toBeDefined();
     cerebralTest.docketNumber = caseDetail.docketNumber;

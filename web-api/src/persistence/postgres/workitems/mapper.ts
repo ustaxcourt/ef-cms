@@ -58,6 +58,7 @@ export function fromKyselyWorkItemAndCase(
     }).toRawObject(),
     caseTitle: Case.getCaseTitle(dbWorkItem.caption),
     caseStatus: dbWorkItem.status || undefined,
+    isCaseSealed: dbWorkItem.isSealed || undefined,
     leadDocketNumber: dbWorkItem?.leadDocketNumber || undefined,
     trialDate: dbWorkItem?.trialDate?.toISOString(),
     trialLocation: dbWorkItem?.trialLocation || undefined,

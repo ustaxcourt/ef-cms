@@ -1,4 +1,8 @@
-import { PROCEDURE_TYPES_MAP } from '../../../../shared/src/business/entities/EntityConstants';
+import {
+  CASE_TYPES_MAP,
+  CaseType,
+  PROCEDURE_TYPES_MAP,
+} from '../../../../shared/src/business/entities/EntityConstants';
 import { attachFile } from '../../../helpers/file/upload-file';
 import { faker } from '@faker-js/faker';
 import { getCreateACaseButton } from './document-qc';
@@ -32,13 +36,16 @@ export const postPaperPetition = () => {
 
 export const fillInCreateCaseFromPaperForm = (
   testData?: {
-    testPetitionerName: string;
+    testPetitionerName?: string;
+    caseType?: CaseType;
   },
   files: {
     attachmentToPetitionFile: string;
     petitionFile: string;
     requestForPlaceOfTrialFile: string;
     stinFile: string;
+    apwFile?: string;
+    cdsFile?: string;
   } = {
     attachmentToPetitionFile: 'sample.pdf',
     petitionFile: 'sample.pdf',
@@ -46,12 +53,11 @@ export const fillInCreateCaseFromPaperForm = (
     stinFile: 'sample.pdf',
   },
 ): void => {
-  const petitionerName = `${faker.person.firstName()} ${faker.person.lastName()}`;
+  const petitionerName =
+    testData?.testPetitionerName ||
+    `${faker.person.firstName()} ${faker.person.lastName()}`;
   cy.get('#party-type').select('Petitioner');
   cy.get('#name').type(petitionerName);
-  if (testData) {
-    testData.testPetitionerName = petitionerName;
-  }
   cy.get('input[name="contactPrimary.address1"]').type(
     faker.location.streetAddress(),
   );
@@ -82,25 +88,32 @@ export const fillInCreateCaseFromPaperForm = (
   cy.get('label[for="order-for-ratification"]').scrollIntoView();
   cy.get('label[for="order-for-ratification"]').click();
 
+  const caseType = testData?.caseType
+    ? testData?.caseType
+    : CASE_TYPES_MAP.deficiency;
+
   cy.get('#tab-irs-notice').click();
   cy.get('#case-type').scrollIntoView();
-  cy.get('#case-type').select('Deficiency');
+  cy.get('#case-type').select(caseType);
   cy.get('#has-irs-verified-notice-yes').click();
-  cy.get('#year-0').type('1995');
 
-  const deficiencyAmount = '120,035';
-  const deficiencyAmountWithoutComma = deficiencyAmount.replace(',', '');
-  cy.get('[data-testid="deficiency-amount-0"]').type(
-    deficiencyAmountWithoutComma,
-  );
-  cy.get('[data-testid="deficiency-amount-0"]').should(
-    'have.value',
-    `$${deficiencyAmount}.00`,
-  );
+  if (caseType === CASE_TYPES_MAP.deficiency) {
+    cy.get('#year-0').type('1995');
 
-  cy.get('button.calculate-penalties').click();
-  cy.get('#penalty_0').type('0');
-  cy.get('button#modal-button-confirm').click();
+    const deficiencyAmount = '120,035';
+    const deficiencyAmountWithoutComma = deficiencyAmount.replace(',', '');
+    cy.get('[data-testid="deficiency-amount-0"]').type(
+      deficiencyAmountWithoutComma,
+    );
+    cy.get('[data-testid="deficiency-amount-0"]').should(
+      'have.value',
+      `$${deficiencyAmount}.00`,
+    );
+
+    cy.get('button.calculate-penalties').click();
+    cy.get('#penalty_0').type('0');
+    cy.get('button#modal-button-confirm').click();
+  }
 
   // petition
   cy.get('[data-testid="upload-pdf-button"]').click();
@@ -144,6 +157,34 @@ export const fillInCreateCaseFromPaperForm = (
   });
 
   cy.get('[data-testid="remove-pdf"]');
+
+  // apw
+  if (files.apwFile) {
+    cy.get(
+      '[data-testid="tabButton-applicationForWaiverOfFilingFeeFile"]',
+    ).click();
+    cy.get('[data-testid="upload-pdf-button"]').click();
+    attachFile({
+      filePath: files.apwFile,
+      selector: 'input#applicationForWaiverOfFilingFeeFile-file',
+      selectorToAwaitOnSuccess: '[data-testid="remove-pdf"]',
+    });
+
+    cy.get('[data-testid="remove-pdf"]');
+  }
+
+  // cds
+  if (files.cdsFile) {
+    cy.get('[data-testid="tabButton-corporateDisclosureFile"]').click();
+    cy.get('[data-testid="upload-pdf-button"]').click();
+    attachFile({
+      filePath: files.cdsFile,
+      selector: 'input#corporateDisclosureFile-file',
+      selectorToAwaitOnSuccess: '[data-testid="remove-pdf"]',
+    });
+
+    cy.get('[data-testid="remove-pdf"]');
+  }
 };
 
 export const replacePaperPetitionPdf = ({

@@ -319,41 +319,43 @@ export const DocketRecord = connect(
                         {entry.showServed && entry.servedPartiesCode}
                       </td>
                       {docketRecordHelper.showEditOrSealDocketRecordEntry && (
-                        <td className="seal-and-edit-col">
-                          {entry.showEditDocketRecordEntry && (
-                            <Button
-                              link
-                              data-testid={`edit-${entry.eventCode}`}
-                              href={entry.editDocketEntryMetaLink}
-                              icon="edit"
-                            >
-                              Edit
-                            </Button>
-                          )}
-                          {entry.showSealDocketRecordEntry && (
-                            <Button
-                              link
-                              className={entry.isSealed && 'red-warning'}
-                              data-testid={`seal-docket-entry-button-${entry.index}`}
-                              icon={entry.sealIcon}
-                              tooltip={entry.sealButtonTooltip}
-                              onClick={() => {
-                                if (entry.isSealed) {
-                                  openUnsealDocketEntryModalSequence({
-                                    docketEntryId: entry.docketEntryId,
-                                    showModal: 'UnsealDocketEntryModal',
-                                  });
-                                } else {
-                                  openSealDocketEntryModalSequence({
-                                    docketEntryId: entry.docketEntryId,
-                                    showModal: 'SealDocketEntryModal',
-                                  });
-                                }
-                              }}
-                            >
-                              {entry.sealButtonText}
-                            </Button>
-                          )}
+                        <td>
+                          <div className="seal-and-edit-col">
+                            {entry.showEditDocketRecordEntry && (
+                              <Button
+                                link
+                                data-testid={`edit-${entry.eventCode}`}
+                                href={entry.editDocketEntryMetaLink}
+                                icon="edit"
+                              >
+                                Edit
+                              </Button>
+                            )}
+                            {entry.showSealDocketRecordEntry && (
+                              <Button
+                                link
+                                className={entry.isSealed && 'red-warning'}
+                                data-testid={`seal-docket-entry-button-${entry.index}`}
+                                icon={entry.sealIcon}
+                                tooltip={entry.sealButtonTooltip}
+                                onClick={() => {
+                                  if (entry.isSealed) {
+                                    openUnsealDocketEntryModalSequence({
+                                      docketEntryId: entry.docketEntryId,
+                                      showModal: 'UnsealDocketEntryModal',
+                                    });
+                                  } else {
+                                    openSealDocketEntryModalSequence({
+                                      docketEntryId: entry.docketEntryId,
+                                      showModal: 'SealDocketEntryModal',
+                                    });
+                                  }
+                                }}
+                              >
+                                {entry.sealButtonText}
+                              </Button>
+                            )}
+                          </div>
                         </td>
                       )}
                     </tr>
