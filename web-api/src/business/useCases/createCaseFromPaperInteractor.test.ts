@@ -1,3 +1,4 @@
+/* eslint-disable max-lines */
 import '@web-api/persistence/postgres/cases/mocks.jest';
 import '@web-api/persistence/postgres/docketEntries/mocks.jest';
 import '@web-api/persistence/postgres/users/mocks.jest';
@@ -264,6 +265,7 @@ describe('createCaseFromPaperInteractor', () => {
 
     expect(caseFromPaper.caseDetail).toMatchObject({
       caseStatusHistory: [expectedCaseStatus],
+      isStjEligible: true,
     });
   });
 
