@@ -33,6 +33,7 @@ SET
             OR (
               case_type = 'Deficiency'
               AND stats.docket_number IS NULL
+              AND STATISTICS is not null
             )
           )
       )

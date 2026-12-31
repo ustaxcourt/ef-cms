@@ -660,7 +660,7 @@ describe('updateCaseAndAssociations', () => {
     it('should evaluate STJ if procedureType has been updated', async () => {
       const stjEligibleCase = {
         ...StjIneligibleCase,
-        ProcedureType: PROCEDURE_TYPES_MAP.small,
+        procedureType: PROCEDURE_TYPES_MAP.small,
       };
       await updateCaseAndAssociations({
         authorizedUser: mockDocketClerkUser,
