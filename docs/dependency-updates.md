@@ -748,11 +748,12 @@ error: too many arguments. Expected 0 arguments but got 2.
 - As of 10/13/2026: updated to **14.0.3** (patch). The `uuid` override is `$uuid`, so it follows this direct dependency's version.
 
 ### js-yaml
-**Installed Version: 4.3.2**
+**Installed Version: 4.3.3**
 - On 06-16-2026, we added a `js-yaml` override to address the code injection vulnerability affecting versions below 3.14.2 and 4.1.1 ([GHSA-h67p-54hq-rp68](https://github.com/advisories/GHSA-h67p-54hq-rp68)).
 - July 27, 2026: moved the override from 4.2.0 to 4.3.0. The 4.2.0 pin sat inside the vulnerable range for merge-key chain quadratic CPU consumption ([GHSA-52cp-r559-cp3m](https://github.com/advisories/GHSA-52cp-r559-cp3m), CVE-2026-59869). Keep the override at 4.3.0 or later unless all transitive consumers are confirmed to resolve to a patched version.
 - As of 8/10/2026: moved the override from 4.3.0 to **4.3.1**. The 4.3.0 pin sat inside the vulnerable range for quadratic CPU consumption in `!!omap` resolution ([GHSA-5p4m-2wfm-xmqj](https://github.com/advisories/GHSA-5p4m-2wfm-xmqj), CVE-2026-59870). **5.2.3** is the latest overall but is a major jump for transitive consumers; **4.3.1** is the minimal patched version.
 - As of 9/17/2026: moved the override from 4.3.1 to **4.3.2**. The 4.3.1 pin sat inside the vulnerable range for `maxTotalMergeKeys` not limiting CPU use for empty merge sources ([GHSA-2883-xcg3-v3hh](https://github.com/advisories/GHSA-2883-xcg3-v3hh), affecting `>=4.0.0 <4.3.2`). **5.x** remains a major jump for transitive consumers; **4.3.2** is the minimal patched version.
+- As of 12/31/2026: moved the override from 4.3.2 to **4.3.3**. The 4.3.2 pin sat inside the vulnerable range for uncontrolled resource consumption ([GHSA-2xrw-5p2q-h55j](https://github.com/advisories/GHSA-2xrw-5p2q-h55j), high; affects `>=4.0.0 <4.3.3`). **5.x** remains a major jump for transitive consumers; **4.3.3** is the minimal patched version.
 
 ### image-blob-reduce and pica
 **Installed Versions:**

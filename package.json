@@ -277,7 +277,7 @@
     "axios": "$axios",
     "jsonwebtoken": "$jsonwebtoken",
     "canvas": "$canvas",
-    "js-yaml": "4.3.2",
+    "js-yaml": "4.3.3",
     "semver": "7.8.6",
     "cypress": "$cypress",
     "s3rver": {
