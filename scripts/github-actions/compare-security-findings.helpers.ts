@@ -29,6 +29,7 @@ export type ToolComparison = {
   branchCount: number | null;
   existingFindings: Finding[];
   fixedCount: number;
+  fixedFindings: Finding[];
   newFindings: Finding[];
   note?: string;
   regression: boolean;
@@ -113,6 +114,7 @@ export const compareToolFindings = ({
       ...counts,
       existingFindings: [],
       fixedCount: 0,
+      fixedFindings: [],
       newFindings: [],
       note: 'no report produced for this branch',
       regression: false,
@@ -123,6 +125,7 @@ export const compareToolFindings = ({
       ...counts,
       existingFindings: [],
       fixedCount: 0,
+      fixedFindings: [],
       newFindings: [],
       note: 'no staging baseline to compare against',
       regression: false,
@@ -136,12 +139,16 @@ export const compareToolFindings = ({
   const existingFindings = branchEntries
     .filter(([key]) => staging.has(key))
     .map(([, finding]) => finding);
-  const fixedCount = [...staging.keys()].filter(key => !branch.has(key)).length;
+  const fixedFindings = [...staging.entries()]
+    .filter(([key]) => !branch.has(key))
+    .map(([, finding]) => finding);
+  const fixedCount = fixedFindings.length;
 
   return {
     ...counts,
     existingFindings,
     fixedCount,
+    fixedFindings,
     newFindings,
     regression: newFindings.length > 0,
   };
