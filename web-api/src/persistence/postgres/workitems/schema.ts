@@ -34,12 +34,18 @@ export const DW_WORK_ITEM_COLUMNS = Object.keys(
 export type WorkItemWithCaseInfoKysely = WorkItemKysely &
   NullablePick<
     CaseKysely,
-    'status' | 'trialDate' | 'trialLocation' | 'leadDocketNumber' | 'caption'
+    | 'status'
+    | 'trialDate'
+    | 'trialLocation'
+    | 'leadDocketNumber'
+    | 'caption'
+    | 'isSealed'
   >;
 
 export type RawWorkItemWithCaseInfo = RawWorkItem & {
   caseTitle?: string;
   caseStatus?: string;
+  isCaseSealed?: boolean;
   leadDocketNumber?: string;
   trialDate?: string;
   trialLocation?: string;

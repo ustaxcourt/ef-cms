@@ -7,6 +7,7 @@ import {
 } from './authorizationClientService';
 import {
   mockAdcUser,
+  mockAdmissionsClerkUser,
   mockCaseServicesSupervisorUser,
   mockChambersUser,
   mockDocketClerkUser,
@@ -72,7 +73,7 @@ describe('Authorization client service', () => {
 
   it('should return false if the permission is definitely not in the user`s permission array', () => {
     const result = isAuthorized(
-      mockPetitionsClerkUser,
+      mockAdmissionsClerkUser,
       ROLE_PERMISSIONS.UNSEAL_CASE,
     );
     expect(result).toBe(false);

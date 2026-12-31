@@ -150,7 +150,7 @@ export const petitionsClerkUpdatesCaseDetail = cerebralTest => {
     //user changes value and hits save
     await cerebralTest.runSequence('updateFormValueSequence', {
       key: 'caseType',
-      value: CASE_TYPES_MAP.whistleblower,
+      value: CASE_TYPES_MAP.passport,
     });
     await cerebralTest.runSequence('updateFormValueSequence', {
       key: 'procedureType',

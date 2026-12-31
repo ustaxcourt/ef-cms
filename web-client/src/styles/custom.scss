@@ -1861,6 +1861,10 @@ button.change-scanner-button {
   color: color($theme-color-secondary-dark);
 }
 
+.sealed-hide-lock {
+  visibility: hidden;
+}
+
 .aged-case-flag {
   color: color($theme-color-secondary-dark);
 }

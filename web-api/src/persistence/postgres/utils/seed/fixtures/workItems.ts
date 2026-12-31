@@ -652,7 +652,7 @@ export const workItems: NewWorkItemKysely[] = [
     sentByUserId: '7805d1ab-18d0-43ec-bafb-654e83405416',
     updatedAt: calculateDate({ dateString: '2021-03-01T16:26:49.118Z' }),
     workItemId: '8a3a681a-d388-4799-bbe1-8efec124b45d',
-    docketEntryId: '1f1aa3f7-e2e3-43e6-885d-4ce341588c76',
+    docketEntryId: '9a869547-4e67-433e-a874-f9dd98358fc8',
   },
   {
     createdAt: calculateDate({ dateString: '2021-03-01T16:29:02.708Z' }),
@@ -2026,7 +2026,7 @@ export const workItems: NewWorkItemKysely[] = [
     sentByUserId: '7805d1ab-18d0-43ec-bafb-654e83405416',
     updatedAt: calculateDate({ dateString: '2019-07-12T17:09:41.027Z' }),
     workItemId: '85d71a2a-d1c8-448a-9c9f-2d5eb31784b7',
-    docketEntryId: '5bd2f4eb-e08a-41e4-8d18-13b9ffd4514c',
+    docketEntryId: '3feab5a0-5fe5-4a90-9364-7b804a2bf932',
   },
   {
     assigneeId: '4805d1ab-18d0-43ec-bafb-654e83405416',
@@ -2133,7 +2133,7 @@ export const workItems: NewWorkItemKysely[] = [
   },
   {
     createdAt: calculateDate({ dateString: '2020-06-25T20:40:13.685Z' }),
-    docketEntryId: '',
+    docketEntryId: '50dff202-ee2a-4cd8-b7b0-0e85ad78506b',
     docketNumber: '117-20',
     section: 'petitions',
     sentBy: 'Test Petitioner',
@@ -2143,7 +2143,7 @@ export const workItems: NewWorkItemKysely[] = [
   },
   {
     createdAt: calculateDate({ dateString: '2020-06-25T20:58:55.415Z' }),
-    docketEntryId: '',
+    docketEntryId: 'd1d5ea49-bbe5-4a63-bdff-20de1fed05d7',
     docketNumber: '120-20',
     section: 'petitions',
     sentBy: 'Test Petitioner',
@@ -2162,7 +2162,7 @@ export const workItems: NewWorkItemKysely[] = [
     sentByUserId: '3805d1ab-18d0-43ec-bafb-654e83405416',
     updatedAt: calculateDate({ dateString: '2020-08-10T17:16:49.188Z' }),
     workItemId: 'b99d6fab-d009-4f22-8bdf-e42157cecfe9',
-    docketEntryId: '1a92894e-83a5-48ba-9994-3ada44235deb',
+    docketEntryId: 'ad5e484e-6cbc-4a8f-a72c-81b730103889',
   },
   {
     createdAt: calculateDate({ dateString: '2020-09-25T19:27:00.206Z' }),
@@ -2172,7 +2172,7 @@ export const workItems: NewWorkItemKysely[] = [
     sentByUserId: '7805d1ab-18d0-43ec-bafb-654e83405416',
     updatedAt: calculateDate({ dateString: '2020-09-25T19:27:00.207Z' }),
     workItemId: '0fa2107f-84fa-4156-8b69-e96cb4330a5b',
-    docketEntryId: '1a92894e-83a5-48ba-9994-3ada44235deb',
+    docketEntryId: '7eed32c6-90f9-467c-a924-66f5a6fd9d79',
   },
   {
     createdAt: calculateDate({ dateString: '2020-09-30T20:22:10.387Z' }),
@@ -2182,7 +2182,7 @@ export const workItems: NewWorkItemKysely[] = [
     sentByUserId: '7805d1ab-18d0-43ec-bafb-654e83405416',
     updatedAt: calculateDate({ dateString: '2020-09-30T20:22:10.387Z' }),
     workItemId: 'e54995dd-bd20-4296-91da-81ae4d5d5f1a',
-    docketEntryId: '1a92894e-83a5-48ba-9994-3ada44235deb',
+    docketEntryId: '2d828383-2f74-49c7-8183-9f4110e6b9fe',
   },
   {
     assigneeId: '4805d1ab-18d0-43ec-bafb-654e83405416',
@@ -2209,7 +2209,7 @@ export const workItems: NewWorkItemKysely[] = [
     sentByUserId: '7805d1ab-18d0-43ec-bafb-654e83405416',
     updatedAt: calculateDate({ dateString: '2020-10-13T20:23:17.559Z' }),
     workItemId: 'b7e11e69-a529-4a97-977f-e5fd286838f2',
-    docketEntryId: '1a92894e-83a5-48ba-9994-3ada44235deb',
+    docketEntryId: '335a20ae-8a06-4523-bc07-68ac698b420b',
   },
   {
     createdAt: calculateDate({ dateString: '2020-10-16T15:19:38.087Z' }),
@@ -2219,7 +2219,7 @@ export const workItems: NewWorkItemKysely[] = [
     sentByUserId: '7805d1ab-18d0-43ec-bafb-654e83405416',
     updatedAt: calculateDate({ dateString: '2020-10-16T15:19:38.087Z' }),
     workItemId: '7150dc91-bdb6-472f-8f36-71138f80e478',
-    docketEntryId: '1a92894e-83a5-48ba-9994-3ada44235deb',
+    docketEntryId: '6bc2d120-c10b-4447-988e-99de62d5cb3a',
   },
   {
     createdAt: calculateDate({ dateString: '2020-11-18T19:32:11.465Z' }),
@@ -2229,7 +2229,7 @@ export const workItems: NewWorkItemKysely[] = [
     sentByUserId: '7805d1ab-18d0-43ec-bafb-654e83405416',
     updatedAt: calculateDate({ dateString: '2020-11-18T19:32:11.465Z' }),
     workItemId: 'b89f1796-d2c4-4bf4-ad37-6312d9ed8d9e',
-    docketEntryId: '1a92894e-83a5-48ba-9994-3ada44235deb',
+    docketEntryId: '7e897dbe-2c5d-438f-9f9a-24e2894c9336',
   },
   {
     createdAt: calculateDate({ dateString: '2020-11-30T21:58:13.409Z' }),
@@ -2239,7 +2239,7 @@ export const workItems: NewWorkItemKysely[] = [
     sentByUserId: '7805d1ab-18d0-43ec-bafb-654e83405416',
     updatedAt: calculateDate({ dateString: '2020-11-30T21:58:13.409Z' }),
     workItemId: '624ab651-c8df-4b8c-a332-fb11b9df7a9c',
-    docketEntryId: '1a92894e-83a5-48ba-9994-3ada44235deb',
+    docketEntryId: '87652e92-729e-4d7f-aeac-83d80d9b1eb2',
   },
   {
     assigneeId: '3805d1ab-18d0-43ec-bafb-654e83405416',
@@ -2266,7 +2266,7 @@ export const workItems: NewWorkItemKysely[] = [
     sentByUserId: '7805d1ab-18d0-43ec-bafb-654e83405416',
     updatedAt: calculateDate({ dateString: '2021-04-06T19:45:32.913Z' }),
     workItemId: '09ffd365-897e-426f-926e-2404b87aabd5',
-    docketEntryId: '1a92894e-83a5-48ba-9994-3ada44235deb',
+    docketEntryId: 'b3928c4a-1e71-4a98-87c9-1d885183446b',
   },
   {
     createdAt: calculateDate({ dateString: '2021-04-27T17:06:15.839Z' }),
@@ -2276,7 +2276,7 @@ export const workItems: NewWorkItemKysely[] = [
     sentByUserId: '7805d1ab-18d0-43ec-bafb-654e83405416',
     updatedAt: calculateDate({ dateString: '2021-04-27T17:06:15.840Z' }),
     workItemId: '8648ddac-282b-4596-b1a4-6fe4e33f190f',
-    docketEntryId: '6d83425c-8ef3-4c66-b776-6c7957c53f4d',
+    docketEntryId: '3982431b-a104-477b-bb81-169fde65a055',
   },
   {
     createdAt: calculateDate({ dateString: '2021-04-22T18:38:58.093Z' }),
@@ -2286,7 +2286,7 @@ export const workItems: NewWorkItemKysely[] = [
     sentByUserId: '7805d1ab-18d0-43ec-bafb-654e83405416',
     updatedAt: calculateDate({ dateString: '2021-04-22T18:38:58.093Z' }),
     workItemId: 'c5d064c5-fdc6-4733-933e-e4b064294cfe',
-    docketEntryId: '1a92894e-83a5-48ba-9994-3ada44235deb',
+    docketEntryId: '3982431b-a104-477b-bb81-169fde65a055',
   },
   {
     createdAt: calculateDate({ dateString: '2021-04-27T17:12:53.630Z' }),

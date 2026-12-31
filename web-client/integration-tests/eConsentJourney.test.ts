@@ -40,7 +40,7 @@ describe('E-Consent journey', () => {
         mailingDate: '12/27/1999',
         preferredTrialCity: 'Seattle, Washington',
         procedureType: 'Small',
-        caseType: CASE_TYPES_MAP.whistleblower,
+        caseType: CASE_TYPES_MAP.passport,
         partyType: PARTY_TYPES.petitioner,
         ['contactPrimary.countryType']: COUNTRY_TYPES.DOMESTIC,
         ['contactPrimary.name']: 'Margo Albert',

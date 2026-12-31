@@ -12,8 +12,8 @@ import { getCaseByDocketNumber as getCaseByDocketNumberMock } from '@web-api/per
 import { getDocketEntriesByDocketNumberAndDocketEntryId as getDocketEntriesByDocketNumberAndDocketEntryIdMock } from '@web-api/persistence/postgres/docketEntries/getDocketEntriesByDocketNumberAndDocketEntryId';
 import { getWorkItemByDocketNumberAndDocketEntryId as getWorkItemByDocketNumberAndDocketEntryIdMock } from '@web-api/persistence/postgres/workitems/getWorkItemByDocketNumberAndDocketEntryId';
 import {
+  mockAdmissionsClerkUser,
   mockDocketClerkUser,
-  mockPetitionsClerkUser,
 } from '@shared/test/mockAuthUsers';
 import { unsealDocketEntryInteractor } from './unsealDocketEntryInteractor';
 
@@ -25,14 +25,14 @@ describe('unsealDocketEntryInteractor', () => {
   const getWorkItemByDocketNumberAndDocketEntryId =
     getWorkItemByDocketNumberAndDocketEntryIdMock as jest.Mock;
 
-  it('should only allow docket clerks to unseal a docket entry', async () => {
+  it('should only allow docket and petitions clerks to unseal a docket entry', async () => {
     await expect(
       unsealDocketEntryInteractor(
         {
           docketEntryId: '8675309b-18d0-43ec-bafb-654e83405411',
           docketNumber: '101-20',
         },
-        mockPetitionsClerkUser,
+        mockAdmissionsClerkUser,
       ),
     ).rejects.toThrow('Unauthorized');
   });
