@@ -42,6 +42,7 @@ for COLOR in blue green; do
   process_group "/aws/lambda/websockets_disconnect_${ENV}_${COLOR}"
   process_group "/aws/lambda/send_emails_${ENV}_${COLOR}"
   process_group "/aws/lambda/set_trial_session_${ENV}_${COLOR}"
+  process_group "/aws/lambda/update_pending_petition_payments_${ENV}_${COLOR}"
 done
 process_group "/aws/lambda/migration_segments_lambda_${ENV}"
 process_group "/aws/lambda/cognito_authorizer_lambda_${ENV}"
