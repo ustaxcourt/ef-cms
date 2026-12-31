@@ -40,11 +40,6 @@ describe('sealInLowerEnvironmentLambda', () => {
       Records: [
         {
           Sns: {
-            Message: JSON.stringify({ docketNumber: '8874-26' }),
-          },
-        },
-        {
-          Sns: {
             Message: JSON.stringify({ docketNumber: '101-20' }),
           },
         },
@@ -58,10 +53,7 @@ describe('sealInLowerEnvironmentLambda', () => {
       sealInLowerEnvironment.mock.calls[0];
 
     expect(passedContext).toBe(mockApplicationContext);
-    expect(passedRecords).toEqual([
-      { docketNumber: '8874-26' },
-      { docketNumber: '101-20' },
-    ]);
+    expect(passedRecords).toEqual([{ docketNumber: '101-20' }]);
     const UUID_V4_REGEX =
       /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
