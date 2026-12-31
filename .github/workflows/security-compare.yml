@@ -27,7 +27,7 @@ env:
 jobs:
   compare:
     name: Findings vs comparison branch
-    if: ${{ !github.event.pull_request.draft }}
+    if: vars.GHA_SECURITY_SCANNING_ENABLED == 'true' && !github.event.pull_request.draft
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:

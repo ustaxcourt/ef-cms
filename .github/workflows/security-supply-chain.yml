@@ -25,7 +25,9 @@ permissions:
 jobs:
   dependency-review:
     name: Dependency Review (PR gate)
-    if: github.event_name == 'pull_request' && !github.event.pull_request.draft
+    if: >-
+      vars.GHA_SECURITY_SCANNING_ENABLED == 'true' &&
+      github.event_name == 'pull_request' && !github.event.pull_request.draft
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -43,7 +45,9 @@ jobs:
 
   lockfile-lint:
     name: Lockfile integrity
-    if: github.event_name == 'pull_request' && !github.event.pull_request.draft
+    if: >-
+      vars.GHA_SECURITY_SCANNING_ENABLED == 'true' &&
+      github.event_name == 'pull_request' && !github.event.pull_request.draft
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -67,7 +71,9 @@ jobs:
 
   npm-audit:
     name: npm audit (production deps)
-    if: github.event_name == 'pull_request' && !github.event.pull_request.draft
+    if: >-
+      vars.GHA_SECURITY_SCANNING_ENABLED == 'true' &&
+      github.event_name == 'pull_request' && !github.event.pull_request.draft
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -93,9 +99,10 @@ jobs:
     # Skips on PRs into prod: they bring only code that staging has already scanned, so
     # findings that are already on staging must not block a deployment.
     if: >-
-      github.event_name == 'push' ||
+      vars.GHA_SECURITY_SCANNING_ENABLED == 'true' &&
+      (github.event_name == 'push' ||
       (github.event_name == 'pull_request' && !github.event.pull_request.draft &&
-      github.base_ref != 'prod')
+      github.base_ref != 'prod'))
     runs-on: ubuntu-latest
     permissions:
       contents: read

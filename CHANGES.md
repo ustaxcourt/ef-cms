@@ -1,3 +1,17 @@
+<details><summary>DAW-37 - Security scanning feature flag</summary>
+
+## Repository Settings
+
+These are GitHub settings, not deployment steps. See
+[Turning scanning on and off](docs/security/remediation/README.md#turning-scanning-on-and-off).
+
+### When this merges
+
+No action. Do not set `GHA_SECURITY_SCANNING_ENABLED`: while it is unset, every security job
+skips, so current pipelines do not change. To turn scanning on later, follow
+[Turning scanning on upstream](docs/security/remediation/README.md#turning-scanning-on-upstream).
+
+</details>
 <details><summary>Dependency Updates - Week of 2026-12-07</summary>
 
 ## Manual Deployment Steps

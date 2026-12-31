@@ -103,6 +103,7 @@ Data flow: React view → Cerebral sequence → action → API call → Lambda h
 - Build & CI/CD
   - Bundle entrypoints: [`esbuild.config.mjs`](esbuild.config.mjs) (private) and [`esbuild.public.config.mjs`](esbuild.public.config.mjs) (public). These enforce the "no browser-only code in `shared/`" rule at bundle time.
   - CI/CD gates: All tests, except those which can only be performed on deployed environments, are run in GitHub Actions on all PRs to protected branches: [`.github/workflows/`](.github/workflows/).
+  - Security scanning: every job in `.github/workflows/security-*.yml` must start its `if:` with `vars.GHA_SECURITY_SCANNING_ENABLED == 'true'`, or with `always() &&` and then the flag. Anything after the flag must follow `&&`, with any `||` inside parentheses. [`scripts/github-actions/security-workflows-flag.test.ts`](scripts/github-actions/security-workflows-flag.test.ts) enforces this. See [Turning scanning on and off](docs/security/remediation/README.md#turning-scanning-on-and-off).
   - CI/CD: deployments are performed in CircleCI: [`.circleci/config.yml`](.circleci/config.yml).
 - Observability
   - Server-side logger: Winston, configured in [`web-api/src/createLogger.ts`](web-api/src/createLogger.ts) and wrapped by [`web-api/src/utilities/logger/getDawsonLogger.ts`](web-api/src/utilities/logger/getDawsonLogger.ts). Use the wrapper; do not call `console.log` from Lambda code.
