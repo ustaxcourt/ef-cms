@@ -382,6 +382,7 @@ describe('createCaseInteractor', () => {
     expect(result.privatePractitioners![0].representing).toEqual([
       getContactPrimary(result).contactId,
     ]);
+    expect(result.isStjEligible).toEqual(true);
     const petitionDocketEntry = result.docketEntries.find(
       d => d.eventCode === INITIAL_DOCUMENT_TYPES.petition.eventCode,
     );

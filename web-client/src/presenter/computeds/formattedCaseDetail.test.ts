@@ -219,4 +219,61 @@ describe('formattedCaseDetail', () => {
 
     expect(result.petitioners[0].isCurrentUser).toBeTruthy();
   });
+
+  it('should set isStjEligibleText to Eligible when the case isStjEligible', () => {
+    const result = runCompute(formattedCaseDetail, {
+      state: {
+        ...getBaseState(petitionsClerkUser),
+        caseDetail: {
+          ...MOCK_CASE,
+          isStjEligible: true,
+          petitioners: [
+            {
+              contactId: petitionsClerkUser.userId,
+            },
+          ],
+        },
+      },
+    });
+
+    expect(result.isStjEligibleText).toEqual('Eligible');
+  });
+
+  it('should set isStjEligibleText to Not Eligible when the case not isStjEligible', () => {
+    const result = runCompute(formattedCaseDetail, {
+      state: {
+        ...getBaseState(petitionsClerkUser),
+        caseDetail: {
+          ...MOCK_CASE,
+          isStjEligible: false,
+          petitioners: [
+            {
+              contactId: petitionsClerkUser.userId,
+            },
+          ],
+        },
+      },
+    });
+
+    expect(result.isStjEligibleText).toEqual('Not Eligible');
+  });
+
+  it('should set isStjEligibleText to blank when isStjEligible is undefined', () => {
+    const result = runCompute(formattedCaseDetail, {
+      state: {
+        ...getBaseState(petitionsClerkUser),
+        caseDetail: {
+          ...MOCK_CASE,
+          isStjEligible: undefined,
+          petitioners: [
+            {
+              contactId: petitionsClerkUser.userId,
+            },
+          ],
+        },
+      },
+    });
+
+    expect(result.isStjEligibleText).toEqual('');
+  });
 });
