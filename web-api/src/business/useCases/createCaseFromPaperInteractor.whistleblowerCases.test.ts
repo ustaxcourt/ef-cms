@@ -21,6 +21,7 @@ import { createISODateString } from '@shared/business/utilities/DateHandler';
 import { mockPetitionsClerkUser } from '@shared/test/mockAuthUsers';
 import { generateDocketNumber } from '@web-api/persistence/postgres/cases/generateDocketNumber';
 import { getUserById as getUserByIdMock } from '@web-api/persistence/postgres/users/getUserById';
+import { DbUser } from '@web-api/persistence/postgres/users/mapper';
 const getUserById = jest.mocked(getUserByIdMock);
 
 jest.mock('@shared/business/utilities/DateHandler', () => {
@@ -47,12 +48,12 @@ describe('createCaseFromPaperInteractor: Whistleblower Cases', () => {
       .getUseCaseHelpers()
       .createCaseAndAssociations.mockResolvedValue(null);
 
-    getUserById.mockReturnValue({
+    getUserById.mockResolvedValue({
       name: 'Test Petitionsclerk',
       role: ROLES.petitionsClerk,
       section: PETITIONS_SECTION,
       userId: '6805d1ab-18d0-43ec-bafb-654e83405416',
-    } as any);
+    } as DbUser);
 
     applicationContext.getUseCases().getUserInteractor.mockReturnValue({
       name: 'john doe',
