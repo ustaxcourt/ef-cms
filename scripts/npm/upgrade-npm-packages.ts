@@ -22,6 +22,7 @@ const caveats: string[] = [
   'ts-jest',
   '@types/node',
   'typescript',
+  '@typescript/native',
   'websocket',
   'dwt',
   'uuid',
@@ -38,6 +39,8 @@ const caveats: string[] = [
   '@babel/preset-typescript',
   '@joi/date',
   '@opensearch-project/opensearch',
+  'inquirer',
+  '@codegenie/serverless-express',
 ];
 
 // Function to run a shell command and capture output, even if it has a non-zero exit code
@@ -74,7 +77,9 @@ function upgradePackages(): void {
   const outdatedPackages = getOutdatedPackages();
 
   Object.entries(outdatedPackages).forEach(([pkg, details]) => {
-    if (!caveats.includes(pkg)) {
+    // npm reports aliased packages as `<alias>:<package>@<version>`
+    const [packageName] = pkg.split(':');
+    if (!caveats.includes(packageName)) {
       const latestVersion = details.latest;
       console.log(`Upgrading ${pkg} to version ${latestVersion}...`);
       execSync(`npm install ${pkg}@${latestVersion} --save-exact`, {
