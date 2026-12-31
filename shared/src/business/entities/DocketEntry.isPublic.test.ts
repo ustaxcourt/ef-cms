@@ -678,6 +678,11 @@ describe('DocketEntry isPublic', () => {
                   eventCode: supportingEventCode,
                   filingDate: afterMotionVisibilityChangeDate,
                   filedByRole: role,
+                  previousDocument: {
+                    documentType: '',
+                    documentTitle: '',
+                    docketEntryId: '1234abcd',
+                  },
                 },
                 {
                   rootDocument: {
@@ -686,6 +691,26 @@ describe('DocketEntry isPublic', () => {
                     filingDate: afterMotionVisibilityChangeDate,
                     filedByRole: role,
                   },
+                  docketEntries: [
+                    {
+                      ...baseDocketEntry,
+                      eventCode: supportingEventCode,
+                      filingDate: afterMotionVisibilityChangeDate,
+                      filedByRole: role,
+                      previousDocument: {
+                        documentType: '',
+                        documentTitle: '',
+                        docketEntryId: '1234abcd',
+                      },
+                    },
+                    {
+                      ...baseDocketEntry,
+                      docketEntryId: '1234abcd',
+                      eventCode: motionEventCode,
+                      filingDate: afterMotionVisibilityChangeDate,
+                      filedByRole: role,
+                    },
+                  ],
                   visibilityChangeDate,
                   motionVisibilityChangeDate,
                 },
@@ -695,7 +720,7 @@ describe('DocketEntry isPublic', () => {
             },
           );
           it.each(PUBLIC_SUPPORTING_EVENT_CODES_FOR_MOTIONS)(
-            `should return false for briefs or memoranda in support of a motion filed by a ${role} after the motion`,
+            `should return true for briefs or memoranda in support of a motion filed by a ${role} after the motion`,
             supportingEventCode => {
               const isPublic = DocketEntry.isPublic(
                 {
@@ -703,6 +728,11 @@ describe('DocketEntry isPublic', () => {
                   eventCode: supportingEventCode,
                   filingDate: afterMotionFilingDate,
                   filedByRole: role,
+                  previousDocument: {
+                    documentType: '',
+                    documentTitle: '',
+                    docketEntryId: '1234abcd',
+                  },
                 },
                 {
                   rootDocument: {
@@ -711,12 +741,32 @@ describe('DocketEntry isPublic', () => {
                     filingDate: afterMotionVisibilityChangeDate,
                     filedByRole: role,
                   },
+                  docketEntries: [
+                    {
+                      ...baseDocketEntry,
+                      eventCode: supportingEventCode,
+                      filingDate: afterMotionVisibilityChangeDate,
+                      filedByRole: role,
+                      previousDocument: {
+                        documentType: '',
+                        documentTitle: '',
+                        docketEntryId: '1234abcd',
+                      },
+                    },
+                    {
+                      ...baseDocketEntry,
+                      docketEntryId: '1234abcd',
+                      eventCode: motionEventCode,
+                      filingDate: afterMotionVisibilityChangeDate,
+                      filedByRole: role,
+                    },
+                  ],
                   visibilityChangeDate,
                   motionVisibilityChangeDate,
                 },
               );
 
-              expect(isPublic).toBe(false);
+              expect(isPublic).toBe(true);
             },
           );
           it.each(NON_PUBLIC_SAME_FILING_MOTION_SUPPORTING_EVENT_CODES)(
@@ -1183,6 +1233,11 @@ describe('DocketEntry isPublic', () => {
                   eventCode: supportingEventCode,
                   filingDate: motionVisibilityChangeDate,
                   filedByRole: role,
+                  previousDocument: {
+                    documentType: '',
+                    documentTitle: '',
+                    docketEntryId: '1234abcd',
+                  },
                 },
                 {
                   rootDocument: {
@@ -1191,6 +1246,26 @@ describe('DocketEntry isPublic', () => {
                     filingDate: motionVisibilityChangeDate,
                     filedByRole: role,
                   },
+                  docketEntries: [
+                    {
+                      ...baseDocketEntry,
+                      eventCode: supportingEventCode,
+                      filingDate: afterMotionVisibilityChangeDate,
+                      filedByRole: role,
+                      previousDocument: {
+                        documentType: '',
+                        documentTitle: '',
+                        docketEntryId: '1234abcd',
+                      },
+                    },
+                    {
+                      ...baseDocketEntry,
+                      docketEntryId: '1234abcd',
+                      eventCode: motionEventCode,
+                      filingDate: afterMotionVisibilityChangeDate,
+                      filedByRole: role,
+                    },
+                  ],
                   visibilityChangeDate,
                   motionVisibilityChangeDate,
                 },
