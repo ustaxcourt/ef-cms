@@ -62,13 +62,15 @@ describe('sealInLowerEnvironmentLambda', () => {
       { docketNumber: '8874-26' },
       { docketNumber: '101-20' },
     ]);
-    expect(passedUser).toEqual(
-      expect.objectContaining({
-        email: 'system@ustc.gov',
-        name: 'ustc automated system',
-        role: 'docketclerk',
-      }),
-    );
+    const UUID_V4_REGEX =
+      /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+    expect(passedUser).toEqual({
+      email: 'system@ustc.gov',
+      name: 'ustc automated system',
+      role: 'docketclerk',
+      userId: expect.stringMatching(UUID_V4_REGEX),
+    });
     expect(isAuthUser(passedUser)).toBe(true);
     expect(isAuthorized(passedUser, ROLE_PERMISSIONS.SEAL_CASE)).toBe(true);
     expect(mockAddUser).toHaveBeenCalledWith({ user: passedUser });
