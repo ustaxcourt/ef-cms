@@ -106,6 +106,7 @@ const createCaseMetadata = async (
     caseToAdd.getContactPrimary().contactId = user.userId;
   }
 
+  caseToAdd.isStjEligible = Case.isStjEligible(caseToAdd);
   caseToAdd.caseCaption = Case.getCaseCaption(caseToAdd);
   caseToAdd.initialCaption = caseToAdd.caseCaption;
 

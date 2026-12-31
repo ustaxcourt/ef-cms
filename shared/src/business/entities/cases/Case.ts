@@ -190,7 +190,7 @@ export class Case extends JoiValidationEntity {
     this.sortableDocketNumber =
       rawCase.sortableDocketNumber ||
       Case.getSortableDocketNumber(rawCase.docketNumber);
-    this.isStjEligible = rawCase.isStjEligible ?? Case.isStjEligible(rawCase);
+    this.isStjEligible = rawCase.isStjEligible;
 
     // assignContacts needs to come first before assignDocketEntries
     this.assignConsolidatedCases({ rawCase });

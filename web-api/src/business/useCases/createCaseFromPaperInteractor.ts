@@ -123,6 +123,7 @@ const createCaseMetadata = async (
     },
   );
 
+  caseToAdd.isStjEligible = Case.isStjEligible(caseToAdd);
   caseToAdd.caseCaption = petitionEntity.caseCaption;
 
   const isWhistleblowerCase =
