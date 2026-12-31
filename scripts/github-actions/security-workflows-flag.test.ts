@@ -8,11 +8,11 @@ import { resolve } from 'path';
 const WORKFLOWS_DIR = resolve(__dirname, '../../.github/workflows');
 const FLAG = "vars.GHA_SECURITY_SCANNING_ENABLED == 'true'";
 const FLAG_FIRST =
-  /^(?:always\(\) && )?vars\.GHA_SECURITY_SCANNING_ENABLED == 'true' && (.+)$/;
+  /^(?:always\(\) && )?vars\.GHA_SECURITY_SCANNING_ENABLED == 'true'(?: && (.+))?$/;
 
 const isGatedOnFlag = (condition?: string): boolean => {
-  const rest = condition?.match(FLAG_FIRST)?.[1];
-  return rest !== undefined && !hasOrOutsideParentheses(rest);
+  const match = condition?.match(FLAG_FIRST);
+  return !!match && !hasOrOutsideParentheses(match[1] ?? '');
 };
 
 const securityWorkflows = readdirSync(WORKFLOWS_DIR)
@@ -41,6 +41,8 @@ describe('security workflows feature flag', () => {
   );
 
   it.each([
+    FLAG,
+    `always() && ${FLAG}`,
     `${FLAG} && github.event_name == 'push'`,
     `always() && ${FLAG} && (github.event_name == 'push' || inputs.force)`,
   ])('accepts %j', condition => {
@@ -53,9 +55,9 @@ describe('security workflows feature flag', () => {
     `${FLAG} && github.event_name == 'push' || inputs.force`,
     `github.event_name == 'push' || ${FLAG} && inputs.force`,
     `github.event_name == 'push' && ${FLAG}`,
-    FLAG,
+    `${FLAG} || inputs.force`,
   ])(
-    'rejects %j, which does not start with "flag &&" and a safe remainder',
+    'rejects %j, which does not start with the flag and a safe remainder',
     condition => {
       expect(isGatedOnFlag(condition)).toBe(false);
     },
