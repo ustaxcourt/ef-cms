@@ -414,7 +414,7 @@ describe('DocketEntry isPublic - motion response visibility', () => {
       describe.each([ROLES.privatePractitioner, ROLES.irsPractitioner])(
         'filed by a %s',
         role => {
-          it('should return true when the target is a motion and the response is filed after the policy date', () => {
+          it('should return true when the target is a motion and the amended document is filed after the policy date', () => {
             const amended = buildSupport(amendedEventCode, {
               filedByRole: role,
               previousDocument: linkTo(MOTION_ID),
@@ -425,7 +425,7 @@ describe('DocketEntry isPublic - motion response visibility', () => {
             );
           });
 
-          it('should return true when the response is filed on the policy date', () => {
+          it('should return true when the amended document is filed on the policy date', () => {
             const amended = buildResponse(amendedEventCode, {
               filedByRole: role,
               filingDate: motionVisibilityChangeDate,
@@ -437,7 +437,7 @@ describe('DocketEntry isPublic - motion response visibility', () => {
             );
           });
 
-          it('should return false when the response is filed before the policy date', () => {
+          it('should return false when the amended document is filed before the policy date', () => {
             const amended = buildResponse(amendedEventCode, {
               filedByRole: role,
               filingDate: beforeMotionVisibilityChangeDate,
@@ -451,7 +451,7 @@ describe('DocketEntry isPublic - motion response visibility', () => {
         },
       );
 
-      it('should return false when the response is filed by a petitioner', () => {
+      it('should return false when the amended document is filed by a petitioner', () => {
         const amended = buildResponse(amendedEventCode, {
           filedByRole: ROLES.petitioner,
         });
@@ -459,7 +459,7 @@ describe('DocketEntry isPublic - motion response visibility', () => {
         expect(isPublic(amended, [motion, amended])).toBe(false);
       });
 
-      it('should return false when the response is paper filed', () => {
+      it('should return false when the amended document is paper filed', () => {
         const amended = buildResponse(amendedEventCode, { isPaper: true });
 
         expect(isPublic(amended, [motion, amended])).toBe(false);
@@ -515,7 +515,7 @@ describe('DocketEntry isPublic - motion response visibility', () => {
         expect(isPublic(amended, [brief, amended])).toBe(false);
       });
 
-      it('should return false when the response has no target', () => {
+      it('should return false when the amended document has no target', () => {
         const amended = buildResponse(amendedEventCode, {
           previousDocument: undefined,
         });
@@ -523,13 +523,13 @@ describe('DocketEntry isPublic - motion response visibility', () => {
         expect(isPublic(amended, [motion, amended])).toBe(false);
       });
 
-      it('should return false when the response is lodged', () => {
+      it('should return false when the amended document is lodged', () => {
         const amended = buildResponse(amendedEventCode, { lodged: true });
 
         expect(isPublic(amended, [motion, amended])).toBe(false);
       });
 
-      it('should return false when the response is sealed', () => {
+      it('should return false when the amended document is sealed', () => {
         const amended = buildResponse(amendedEventCode, { isSealed: true });
 
         expect(isPublic(amended, [motion, amended])).toBe(false);
@@ -543,13 +543,13 @@ describe('DocketEntry isPublic - motion response visibility', () => {
         ).toBe(false);
       });
 
-      it('should return false when the response is stricken', () => {
+      it('should return false when the amended document is stricken', () => {
         const amended = buildResponse(amendedEventCode, { isStricken: true });
 
         expect(isPublic(amended, [motion, amended])).toBe(false);
       });
 
-      it('should return false when the response is not served', () => {
+      it('should return false when the amended document is not served', () => {
         const amended = buildResponse(amendedEventCode, {
           servedAt: undefined,
         });
@@ -560,7 +560,7 @@ describe('DocketEntry isPublic - motion response visibility', () => {
       describe.each(PUBLIC_SUPPORTING_EVENT_CODES_FOR_MOTIONS)(
         'supporting document %s',
         supportingEventCode => {
-          it('should return true when filed in the same filing as a public response', () => {
+          it('should return true when filed in the same filing as a public amended document', () => {
             const amended = buildResponse(amendedEventCode);
             const support = buildSupport(supportingEventCode);
 
@@ -569,7 +569,7 @@ describe('DocketEntry isPublic - motion response visibility', () => {
             ).toBe(true);
           });
 
-          it('should return true when filed after the response', () => {
+          it('should return true when filed after the amended document', () => {
             const amended = buildResponse(amendedEventCode);
             const support = buildSupport(supportingEventCode, {
               filingDate: laterFilingDate,
@@ -593,7 +593,7 @@ describe('DocketEntry isPublic - motion response visibility', () => {
             ).toBe(false);
           });
 
-          it('should return false when the parent amended is lodged', () => {
+          it('should return false when the amended document is lodged', () => {
             const amended = buildResponse(amendedEventCode, {
               lodged: true,
             });
@@ -604,7 +604,7 @@ describe('DocketEntry isPublic - motion response visibility', () => {
             ).toBe(false);
           });
 
-          it('should return false when the parent amended does not target a motion', () => {
+          it('should return false when the amended document does not target a motion', () => {
             const brief: RawDocketEntry = {
               ...baseDocketEntry,
               docketEntryId: MOTION_ID,
