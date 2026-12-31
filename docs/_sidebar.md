@@ -8,6 +8,7 @@
 * [Dependency Updates](dependency-updates.md)
 * [Security Findings Remediation](security/remediation/README.md)
   * [Playbook](security/remediation/playbook.md)
+  * [Exploitability Assessment](security/remediation/exploitability-assessment.md)
   * [Weekly Triage](security/remediation/weekly-triage.md)
   * [Scanner Reference](security/remediation/scanner-reference.md)
 * [🆘 Story Lifecycle](story-life-cycle.md)
